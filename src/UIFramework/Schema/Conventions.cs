@@ -291,8 +291,16 @@ namespace UIFramework
         public readonly Dictionary<string, string> Texts = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>The language these texts are in; "en" is the language the games declare their texts in.</summary>
         public string Code = "en";
-        /// <summary>Another language than the games': what they declared is translated where these texts know it.</summary>
-        public bool Translates => Code != "en";
+        /// <summary>A language of the user's own (<see cref="OwnLanguage"/>) is laid over these texts.</summary>
+        public bool Own;
+        /// <summary>Another language than the games', or the user's own names over it: what they declared is
+        /// translated where these texts know it.</summary>
+        public bool Translates => Code != "en" || Own;
+        /// <summary>Section headings by the name the extension declared: they come before <see cref="Texts"/>, which
+        /// would word a page title or an option of the same name alike.</summary>
+        public readonly Dictionary<string, string> Sections = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>The headings of the groups of pages in the rail, by the group's id.</summary>
+        public readonly Dictionary<string, string> Groups = new Dictionary<string, string>(StringComparer.Ordinal);
 
         public static Lang Parse(JObject root)
         {
@@ -326,7 +334,18 @@ namespace UIFramework
             if (root["texts"] is JObject texts)
                 foreach (var p in texts.Properties())
                     Texts[p.Name] = p.Value.ToString();
+            if (root["sections"] is JObject sections)
+                foreach (var p in sections.Properties())
+                    Sections[p.Name] = p.Value.ToString();
+            if (root["groups"] is JObject groups)
+                foreach (var p in groups.Properties())
+                    Groups[p.Name] = p.Value.ToString();
         }
+
+        /// <summary>A declared section's heading in this language: its own entry, else as any declared text.</summary>
+        public string Section(string declared) => declared != null && Sections.TryGetValue(declared, out var text) ? text : Text(declared);
+        /// <summary>The heading this language has for a group of pages, or null.</summary>
+        public string Group(string id) => id != null && Groups.TryGetValue(id, out var text) ? text : null;
 
         /// <summary>The declared text in this language where the texts know it, else as declared (null stays null).</summary>
         public string Text(string declared) => declared != null && Texts.TryGetValue(declared, out var text) ? text : declared;

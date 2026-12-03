@@ -13,8 +13,24 @@ namespace UIFramework
     /// <summary>
     /// Renders a page from its settings: section headings where the section changes, numbers three to a row,
     /// switches two to a row, settings naming the same <c>row</c> side by side, everything else on its own line.
+    /// Sections the user's layout puts on one line stand side by side, each in a column of its own.
     /// Each kind maps to one of the <see cref="Fields"/>.
     /// </summary>
+    /// <summary>A section of a page as it is drawn: its heading and the fields under it.</summary>
+    public sealed class SectionRun
+    {
+        /// <summary>The name the extension declared, which the layout file knows the section by; null for the fields
+        /// before the first heading.</summary>
+        public string Id;
+        /// <summary>The heading as the window shows it, or null.</summary>
+        public string Title;
+        /// <summary>The line of sections the layout names for it, or null.</summary>
+        public string Row;
+        /// <summary>Which line of sections it is on, counted from 0, and how many sections that line holds.</summary>
+        public int Line, Columns = 1;
+        public readonly List<Setting> Fields = new List<Setting>();
+    }
+
     public static class SchemaPage
     {
         // A time of day is as short as a number and lines up with them.
@@ -40,7 +56,7 @@ namespace UIFramework
         {
             // The page as the window shows it, rows and all, every field in a draggable frame; hidden ones dimmed.
             string pageId = settings.Count > 0 ? settings[0].Page : "";
-            Fill(ctx, page, settings, true, (s, element) => Customize.Wrap(ctx, s, element, pageId));
+            Fill(ctx, page, settings, true, (s, element) => Customize.Wrap(ctx, s, element, pageId), pageId);
             if (settings.Count == 0)
                 page.Children.Add(Ui.Note(Text.T("cust.emptyPage")));
         }
@@ -75,10 +91,48 @@ namespace UIFramework
         /// <summary>Marks the box an action's answer goes into, so a row can put it under itself.</summary>
         private const string AnswerBox = "action-answer";
 
-        private static void Fill(PageContext ctx, StackPanel page, List<Setting> settings, bool firstHeading,
-            Func<Setting, FrameworkElement, FrameworkElement> wrap = null)
+        /// <summary>The sections of a page as it draws them, from its fields in their order: a new one wherever a field
+        /// names another section than the one in hand, the fields before the first heading as one without a title.
+        /// Sections whose rows (<see cref="Setting.SectionRow"/>) are the same, one after the other, share a line.</summary>
+        public static List<SectionRun> Runs(IEnumerable<Setting> ordered)
         {
+            var runs = new List<SectionRun>();
             string section = null;
+            SectionRun run = null;
+            foreach (var setting in ordered)
+            {
+                if (run == null || (setting.Section != null && setting.Section != section))
+                {
+                    bool headed = setting.Section != null;
+                    if (headed) section = setting.Section;
+                    run = new SectionRun { Id = headed ? setting.SectionId ?? setting.Section : null, Title = setting.Section, Row = headed ? setting.SectionRow : null };
+                    runs.Add(run);
+                }
+                run.Fields.Add(setting);
+            }
+            int line = -1;
+            for (int i = 0; i < runs.Count; i++)
+            {
+                if (i == 0 || string.IsNullOrEmpty(runs[i].Row) || runs[i].Row != runs[i - 1].Row) line++;
+                runs[i].Line = line;
+            }
+            foreach (var one in runs)
+                one.Columns = runs.Count(r => r.Line == one.Line);
+            return runs;
+        }
+
+        /// <summary>How many numbers share a line: three, two in a section that stands beside another, one beside two.</summary>
+        public static int NumbersPerLine(int columns) => columns <= 1 ? 3 : columns == 2 ? 2 : 1;
+
+        /// <summary>How many switches share a line: two, one in a section that stands beside another.</summary>
+        public static int SwitchesPerLine(int columns) => columns <= 1 ? 2 : 1;
+
+        private static void Fill(PageContext ctx, StackPanel page, List<Setting> settings, bool firstHeading,
+            Func<Setting, FrameworkElement, FrameworkElement> wrap = null, string pageId = null)
+        {
+            // Where the fields of the section in hand go: the page, or the section's own panel when it stands beside
+            // others, and in the customise mode, where that panel is what a dragged section is dropped on.
+            Panel into = page;
             var row = new List<FrameworkElement>();
             string rowKind = null;
             int rowMax = 1;
@@ -90,7 +144,7 @@ namespace UIFramework
                 if (row.Count == 0) return;
                 // A number on its own keeps a third of the width, as it would beside two others.
                 if (row.Count == 1 && rowKind != "bool" && rowKind != "number")
-                    page.Children.Add(row[0]);
+                    into.Children.Add(row[0]);
                 else
                 {
                     var cells = row.ToList();
@@ -129,11 +183,11 @@ namespace UIFramework
                                 }
                             }
                         }
-                    page.Children.Add(Ui.Row(weights, cells.ToArray()));
+                    into.Children.Add(Ui.Row(weights, cells.ToArray()));
                     foreach (var line in lines)
-                        page.Children.Add(line);
+                        into.Children.Add(line);
                     foreach (var box in answers)
-                        page.Children.Add(box);
+                        into.Children.Add(box);
                 }
                 row.Clear();
                 rowKind = null;
@@ -146,53 +200,80 @@ namespace UIFramework
                 VisibilityWatch.ShowWhileAnyVisible(heading, sectionFields.ToList());
             }
 
-            foreach (var setting in settings.Where(s => wrap != null || !s.Hidden).OrderBy(s => s.Order))
+            // The sections of the line in hand, when they stand side by side, and whether that line is the page's first.
+            var beside = new List<FrameworkElement>();
+            int sectionLine = -1;
+            bool top = false;
+            void EndLine()
             {
-                if (setting.Section != null && setting.Section != section)
+                if (beside.Count == 0) return;
+                page.Children.Add(Ui.Columns(beside.ToArray()));
+                beside.Clear();
+            }
+
+            foreach (var run in Runs(settings.Where(s => wrap != null || !s.Hidden).OrderBy(s => s.Order)))
+            {
+                if (run.Line != sectionLine)
                 {
-                    Flush();
-                    WatchSection();
-                    section = setting.Section;
-                    var title = Ui.Section(section, firstHeading && page.Children.Count == 0);
-                    heading = title;
-                    sectionFields.Clear();
-                    page.Children.Add(heading);
+                    EndLine();
+                    sectionLine = run.Line;
+                    top = firstHeading && page.Children.Count == 0;
+                }
+                bool framed = wrap != null && run.Title != null;
+                bool own = run.Columns > 1 || framed;
+                into = own ? new StackPanel() : (Panel)page;
+                heading = null;
+                sectionFields.Clear();
+                if (run.Title != null)
+                {
+                    var first = run.Fields[0];
+                    var title = Ui.Section(run.Title, top);
+                    heading = framed ? Customize.WrapHeading(ctx, run, title, pageId) : title;
+                    into.Children.Add(heading);
                     // A heading that reads otherwise while a condition holds (.Section(name, title:, titleWhen:)).
-                    var other = ctx.Spec?.SectionTitles.FirstOrDefault(t => t.Name == setting.SectionId && (t.Page == null || t.Page == setting.Page));
+                    var other = ctx.Spec?.SectionTitles.FirstOrDefault(t => t.Name == first.SectionId && (t.Page == null || t.Page == first.Page));
                     if (other != null && wrap == null)
                     {
-                        string plain = section, worded = ctx.Spec.Conventions?.Lang?.Text(other.Title) ?? other.Title;
+                        string plain = run.Title, worded = ctx.Spec.Conventions?.Lang?.Text(other.Title) ?? other.Title;
                         ctx.AfterBuild.Add(() => Requirement.Wire(ctx.Fields, ctx.Parts, other.When, on => title.Text = on ? worded : plain));
                     }
                 }
 
-                var element = Render(ctx, setting);
-                if (element == null)
-                    continue;
-                ctx.Parts.Elements[setting.Key] = element;
-                if (wrap != null)
-                    element = wrap(setting, element);
-                sectionFields.Add(element);
-
-                string kind = NumberKinds.Contains(setting.Kind) ? "number" : setting.Kind == "bool" ? "bool" : "single";
-                int max = kind == "number" ? 3 : kind == "bool" ? 2 : 1;
-                if (!string.IsNullOrEmpty(setting.Row))
+                foreach (var setting in run.Fields)
                 {
-                    // Settings naming the same row, one after the other, share it whatever their kind.
-                    kind = "row " + setting.Row;
-                    max = int.MaxValue;
-                    InRow(element);
+                    var element = Render(ctx, setting);
+                    if (element == null)
+                        continue;
+                    ctx.Parts.Elements[setting.Key] = element;
+                    if (wrap != null)
+                        element = wrap(setting, element);
+                    sectionFields.Add(element);
+
+                    string kind = NumberKinds.Contains(setting.Kind) ? "number" : setting.Kind == "bool" ? "bool" : "single";
+                    int max = kind == "number" ? NumbersPerLine(run.Columns) : kind == "bool" ? SwitchesPerLine(run.Columns) : 1;
+                    if (!string.IsNullOrEmpty(setting.Row))
+                    {
+                        // Settings naming the same row, one after the other, share it whatever their kind.
+                        kind = "row " + setting.Row;
+                        max = int.MaxValue;
+                        InRow(element);
+                    }
+                    if (kind == "single" || (rowKind != null && rowKind != kind) || row.Count >= rowMax)
+                        Flush();
+                    rowKind = kind;
+                    rowMax = max;
+                    row.Add(element);
+                    if (kind == "single")
+                        Flush();
                 }
-                if (kind == "single" || (rowKind != null && rowKind != kind) || row.Count >= rowMax)
-                    Flush();
-                rowKind = kind;
-                rowMax = max;
-                row.Add(element);
-                if (kind == "single")
-                    Flush();
+                Flush();
+                WatchSection();
+                if (!own) continue;
+                FrameworkElement cell = framed ? Customize.WrapSection(ctx, run, into, pageId) : into;
+                if (run.Columns > 1) beside.Add(cell);
+                else page.Children.Add(cell);
             }
-            Flush();
-            WatchSection();
+            EndLine();
         }
 
         /// <summary>A button or a switch beside labelled fields sits on their baseline. With a help line under it, the

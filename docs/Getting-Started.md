@@ -320,9 +320,9 @@ settings apply. The demo pays a win into that variable with `CPH.GetTwitchUserVa
 - A Messages page with placeholder chips and a live preview, sender switches, a cooldown group.
 - A Log page that follows your log folder as your project writes it (`.Log(folder, files)` in the window).
 - Reset to defaults, per page or all; unsaved-change tracking; dark and light theme; an accent colour.
-- The customise mode: users rename, move and hide fields and pages. Their changes go into
-  `uiframework.layout.json` next to the settings file and survive every import of your extension
-  ([Customize.md](Customize.md)).
+- The customise mode: users rename, move and hide fields and pages, and move sections or set them side by side.
+  Their changes go into `uiframework.layout.json` next to the settings file, the names they give into a language
+  file of their own beside it; both survive every import of your extension ([Customize.md](Customize.md)).
 - Export and import of the settings.
 - A red **i** in the header when the table or the window declares something the framework cannot use (an unknown
   kind, a requirement on a key that is not there) or something fails while the window is open. A click lists it

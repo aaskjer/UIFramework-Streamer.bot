@@ -151,6 +151,13 @@ namespace UIFramework
         /// (Lang("de") in its block, even with no texts, offers German from the conventions alone).</summary>
         public List<string> Languages = new List<string> { "en" };
 
+        /// <summary>The languages of the user's own next to the settings file (<see cref="UIFramework.OwnLanguage"/>);
+        /// their codes are among <see cref="Languages"/>.</summary>
+        public List<OwnLanguage> OwnLanguages = new List<OwnLanguage>();
+
+        /// <summary>The one of them the window is in, or null.</summary>
+        public OwnLanguage OwnLanguage;
+
         /// <summary>The game locked its layout: no customise mode, and the user's renames, moves, hidden fields and
         /// accent colour from uiframework.layout.json are not applied. Theme and language stay the user's.</summary>
         public bool Locked;

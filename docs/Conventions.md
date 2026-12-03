@@ -9,7 +9,7 @@ new ones to every project at once.
 |---|---|
 | [`conventions/keys.json`](../conventions/keys.json) | Standard pages (order, icon), the known keys (kind, default, page, options, limits, aliases), the framework's own keys and the known placeholders |
 | [`conventions/lang/en.json`](../conventions/lang/en.json) | English: labels and help of the known keys, page titles, placeholder help, and `ui`, every text of the window itself |
-| [`conventions/lang/de.json`](../conventions/lang/de.json), [`es.json`](../conventions/lang/es.json), [`fr.json`](../conventions/lang/fr.json), [`pt-BR.json`](../conventions/lang/pt-BR.json) | German, Spanish, French and Brazilian Portuguese in the same shape, plus `texts`: short English wordings (section headings, option labels, column headers) with their translation |
+| [`conventions/lang/de.json`](../conventions/lang/de.json), [`es.json`](../conventions/lang/es.json), [`fr.json`](../conventions/lang/fr.json), [`pt-BR.json`](../conventions/lang/pt-BR.json) | German, Spanish, French and Brazilian Portuguese in the same shape, plus `texts`: short English wordings (section headings, option labels, column headers) with their translation. Any language file may also carry `sections` (a section's heading by the name the project declares, ahead of `texts`) and `groups` (the heading of a group of pages by its id); a language of the user's own does ([Customize.md](Customize.md)) |
 | [`conventions/emotes/youtube.json`](../conventions/emotes/youtube.json) | YouTube's own emojis by `:shortcode:` and their picture, for emote fields and lists |
 | [`conventions/emotes/twitch.json`](../conventions/emotes/twitch.json) | Twitch's global emotes by name and their id, so Kappa and the like show their picture before Streamer.bot has a Twitch login; `tools/update-twitch-emotes.ps1` refreshes it |
 
@@ -220,9 +220,9 @@ is read and written back under the key.
 
 | File | Keys | Pages | Placeholders | Texts | Window texts |
 |---|---|---|---|---|---|
-| `lang/de.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 339 of 339 |
-| `lang/en.json` | 82 | 15 | 16 | 0 | 339 |
-| `lang/es.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 339 of 339 |
-| `lang/fr.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 339 of 339 |
-| `lang/pt-BR.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 339 of 339 |
+| `lang/de.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 357 of 357 |
+| `lang/en.json` | 82 | 15 | 16 | 0 | 357 |
+| `lang/es.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 357 of 357 |
+| `lang/fr.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 357 of 357 |
+| `lang/pt-BR.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 357 of 357 |
 <!-- generated:end -->

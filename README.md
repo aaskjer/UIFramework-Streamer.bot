@@ -64,10 +64,11 @@ first use, checked against its published SHA-256, and offers new releases when t
   Anyone can correct a translation with the
   [Fix a translation](https://github.com/aaskjer/UIFramework-Streamer.bot/issues/new?template=translation.yml)
   form, and French and Brazilian Portuguese need it most: both are new, and no native speaker has read them yet.
-- 🎨 **A customise mode.** Users drag fields into a new order or onto another page, sort the pages, and rename or
-  hide either with a right-click. They also pick the theme and the accent colour, and can have each field's help
-  as a line under it instead of a tooltip. All of it lives in the project's `uiframework.layout.json` and
-  survives every import of the project; `Lock()` turns the mode off for a project that wants its window exactly
+- 🎨 **A customise mode.** Users drag fields into a new order or onto another page, move whole sections and set
+  them side by side, sort the pages, and rename or hide fields and pages with a right-click. They also pick the
+  theme and the accent colour, and can have each field's help as a line under it instead of a tooltip. All of it
+  lives in the project's `uiframework.layout.json`, the names they give in a language file of their own beside
+  it, and both survive every import of the project; `Lock()` turns the mode off for a project that wants its window exactly
   as declared.
 - 🔎 **Search with Ctrl+F.** One bar finds every setting, message and page of a window by label, help or key
   and takes you to the field. A project can add a tour that shows new users around on the first open.
