@@ -6,6 +6,42 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
 follows it go to `lib/v2/latest.json`.
 
+## [2.8.0] - 2026-12-03
+
+The customise mode moves a whole section and sets sections side by side, and the names given in it are kept as a
+language of the user's own. All of it comes with the DLL: the host block and the settings action stay as they are
+(0.3.5), and `MinHostStub` stays 0.1.0.
+
+### Added
+
+- **A section moves as a whole.** In the customise mode every heading has a handle: dragged, it takes the section
+  along with all its fields. Dropped on the top or bottom half of another section it lands above or below it, on a
+  page in the rail it moves to the end of that page. The heading's menu has *Rename*, *Move to page*, *Move up*,
+  *Move down* and *Reset this section*, and Alt+Up and Alt+Down move the section from the keyboard. The fields
+  before a page's first heading stay on top.
+- **Sections side by side.** A section dropped on the left or right edge of another stands beside it, the two in
+  columns of the same width; *Beside the section above* and *On a line of its own* in the heading's menu do it
+  without the mouse. Beside another section two numbers share a line instead of three and a switch has a line to
+  itself. A window too narrow for the columns shows the sections under each other until there is room. The layout
+  file keeps it as `sections.<page>.<name>.row`; a locked window draws its sections as declared.
+- **A language of the user's own.** A name given in the customise mode (a field's label, a section's heading, the
+  title of a page or of a group of pages) goes into `uiframework.lang.<name>.json` next to the layout file. With
+  the first name the window asks what the language should be called and switches to it. The language picker lists
+  it under the others, and a right-click on the picker has *New language*, *Rename this language*, *Open its file*
+  and *Delete this language*. The file has the shape of a conventions language file and is laid over the language
+  the window was in; the layout file names it as `own:<name>`. With another language picked the declared names show
+  again.
+- **Rename by a double click or F2**, on a field, a section's heading and a page in the rail.
+- **`sections` and `groups` in a language file**: a section's heading by the name the project declares, ahead of
+  `texts`, and the heading of a group of pages by its id.
+
+### Changed
+
+- **A name given in the customise mode no longer goes into the layout file**, except in a window whose project
+  names its language (`InLanguage`), which offers no other. Names a layout file holds from before still apply, on
+  top of any language; what is renamed again loses its old name there. *Reset layout* leaves the names in a
+  language of the user's own alone, and takes back the lines the sections share with the rest.
+
 ## [2.7.0] - 2026-11-28
 
 A window can watch actions of Streamer.bot and follow, while it is open, whether each is there and enabled. It

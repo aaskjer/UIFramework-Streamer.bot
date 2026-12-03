@@ -92,7 +92,7 @@ namespace UIFramework
                     string keyHelp = text.Help != null && (declaredHelp == null || text.Help != english.Help) ? text.Help : null;
                     setting.Label = own.Label ?? ownLabel ?? keyLabel ?? lang.Text(setting.Label);
                     setting.Help = own.Help ?? ownHelp ?? keyHelp ?? lang.Text(setting.Help);
-                    setting.Section = lang.Text(setting.Section);
+                    setting.Section = lang.Section(setting.Section);
                     setting.Group = lang.Text(setting.Group);
                     setting.Hint = lang.Text(setting.Hint);
                     if (setting.Options != null)
@@ -110,7 +110,7 @@ namespace UIFramework
                 {
                     setting.Page = mine.Page ?? setting.Page;
                     setting.Label = mine.Label ?? setting.Label;
-                    setting.Section = mine.Section != null ? lang.Text(mine.Section) : setting.Section;
+                    setting.Section = mine.Section != null ? lang.Section(mine.Section) : setting.Section;
                     if (mine.Hidden.HasValue) setting.Hidden = mine.Hidden.Value;
                     if (mine.Order.HasValue)
                     {
@@ -408,6 +408,15 @@ namespace UIFramework
                     DeclaredGroup = declaredIn.TryGetValue(page.Id, out var declaredGroup) ? declaredGroup : null
                 });
             }
+
+            // 6. The user's layout for the sections, by the page each field ended up on: the line a section shares
+            // with others, and a heading of the user's where the names go into no language of their own.
+            foreach (var setting in settings)
+            {
+                var its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.SectionId);
+                setting.SectionRow = its?.Row;
+                if (its?.Title != null) setting.Section = its.Title;
+            }
         }
 
         /// <summary>The pages in the rail's order with the window's groups (<see cref="WindowSpec.Groups"/>): each group
@@ -466,6 +475,7 @@ namespace UIFramework
                 // A declared text, like a section's name: in another language through the project's texts. The user's
                 // name for the heading has the last word.
                 string title = string.IsNullOrWhiteSpace(group.Title) ? Conventions.Humanize(id) : lang.Translates ? lang.Text(group.Title) : group.Title;
+                if (lang.Translates) title = lang.Group(id) ?? title;
                 spec.RailGroups.Add(new PageGroup { Id = id, Title = layout?.Group(id)?.Title ?? title });
             }
 

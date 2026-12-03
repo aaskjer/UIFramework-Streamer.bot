@@ -135,11 +135,19 @@ namespace UIFramework
                 if (!spec.Languages.Contains(spec.Language))
                     spec.Languages.Add(spec.Language);
             }
+            // The languages of the user's own next to the settings file (OwnLanguage): each is laid over the language it
+            // names as its base, and is offered beside the others unless the window names its language itself.
+            var found = string.IsNullOrEmpty(spec.SettingsPath) ? new List<OwnLanguage>() : OwnLanguage.List(spec.SettingsPath);
+            var real = spec.Languages.ToList();
+            spec.OwnLanguages = string.IsNullOrEmpty(spec.Language) ? found.Where(o => o.Problem == null).ToList() : new List<OwnLanguage>();
+            spec.OwnLanguage = spec.OwnLanguages.FirstOrDefault(o => string.Equals(o.Code, layout.Language?.Trim(), StringComparison.OrdinalIgnoreCase));
+            spec.Languages.AddRange(spec.OwnLanguages.Select(o => o.Code));
+            var own = spec.OwnLanguage;
             // The layout file's code likewise ("pt-br", "pt", "de-AT"); one that stands for none of them is English.
-            string language = !string.IsNullOrEmpty(spec.Language) ? spec.Language : Conventions.Match(layout.Language, spec.Languages) ?? "en";
+            string language = !string.IsNullOrEmpty(spec.Language) ? spec.Language : Conventions.Match(own != null ? own.Base : layout.Language, real) ?? "en";
             // English is the DLL's, loaded once, unless UIFramework\lang has an en.json correcting it: that is read at
-            // every open, as any other language's file is.
-            var conventions = language == "en" && !System.IO.File.Exists(System.IO.Path.Combine(Conventions.ExternalFolder, "en.json"))
+            // every open, as any other language's file is. With the user's own names over it, it is a copy of its own.
+            var conventions = language == "en" && own == null && !System.IO.File.Exists(System.IO.Path.Combine(Conventions.ExternalFolder, "en.json"))
                 ? Conventions.Default : Conventions.Load(language);
             if (language != "en" && schema.Lang != null)
                 // The game's own translations over the conventions', its code in this very spelling last.
@@ -148,6 +156,12 @@ namespace UIFramework
                     conventions.Lang.Overlay((JObject)mine.Value, own: true);
                     conventions.Lang.Code = language;
                 }
+            // The user's own names last: they replace what the conventions and the project have for a key or a page.
+            if (own != null)
+            {
+                conventions.Lang.Overlay(own.Root, own: true);
+                conventions.Lang.Own = true;
+            }
             spec.Schema = schema;
             spec.Conventions = conventions;
             spec.Layout = layout;
@@ -155,6 +169,8 @@ namespace UIFramework
             Resolve.Apply(spec, schema, conventions, spec.Locked ? null : layout);
             if (conventions.LoadProblem != null)
                 spec.Problems.Add(conventions.LoadProblem);
+            foreach (var unread in found.Where(o => o.Problem != null))
+                spec.Problems.Add(unread.Problem);
         }
 
         /// <summary>Closes the window for a settings file without asking, for the host's Dispose.</summary>

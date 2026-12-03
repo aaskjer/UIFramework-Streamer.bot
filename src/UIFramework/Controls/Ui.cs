@@ -112,6 +112,42 @@ namespace UIFramework
             return grid;
         }
 
+        /// <summary>Sections side by side, each in a column of the same width. In a window too narrow for that
+        /// (less than <paramref name="least"/> per column) they go under each other instead, and back beside each
+        /// other once there is room.</summary>
+        public static Grid Columns(FrameworkElement[] cells, double least = 180, double gap = 16)
+        {
+            var grid = new Grid();
+            foreach (var cell in cells)
+                grid.Children.Add(cell);
+            bool? stacked = null;
+            void Arrange(bool under)
+            {
+                if (stacked == under) return;
+                stacked = under;
+                grid.ColumnDefinitions.Clear();
+                grid.RowDefinitions.Clear();
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    if (under)
+                        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    else
+                    {
+                        if (i > 0) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gap) });
+                        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    }
+                    Grid.SetRow(cells[i], under ? i : 0);
+                    Grid.SetColumn(cells[i], under ? 0 : i * 2);
+                }
+            }
+            Arrange(false);
+            grid.SizeChanged += (s, e) =>
+            {
+                if (e.WidthChanged) Arrange(e.NewSize.Width < cells.Length * least + (cells.Length - 1) * gap);
+            };
+            return grid;
+        }
+
         public static (int Value, string Label)[] Range(int from, int to)
         {
             var items = new (int, string)[to - from + 1];

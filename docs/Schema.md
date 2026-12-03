@@ -365,13 +365,14 @@ project wrote it. Pages are titled by id (`pages`) where the language has a titl
 language with only the English titles a page keeps the title it declares. Short declared texts are looked up by
 their English wording (`texts`): section headings, pill texts, page titles, option labels, message groups, list
 column headers, the log page's switch, and the help and about pages line by line (headings, notes, what a command
-does, link texts, the about page's credits). What nothing knows stays as declared, and the user's own layout (a
-renamed field or page) still has the last word.
+does, link texts, the about page's credits). What nothing knows stays as declared, and the user's own names (a
+language of the user's own, or a name the layout file keeps; [Customize.md](Customize.md)) still have the last word.
 
 Every language there are texts for is offered, in the language picker by its own name (Deutsch, Français):
 English, the languages the DLL carries (`conventions/lang/*.json`), a language file a user put into
 `UIFramework\lang\` beside Streamer.bot (`es.json` or `en.json` there corrects or extends the DLL's, `nl.json` adds
-Dutch without a release), and every language the project brings texts for with `Lang`. A code is matched in any
+Dutch without a release), every language the project brings texts for with `Lang`, and a language of the user's
+own next to the settings file, by the name the user gave it. A code is matched in any
 case: a regional code falls back to its language (`de-AT` is `de`), a language to its only regional file (`pt` is
 `pt-BR`), and a code that fits none to English. So a project's `Lang("pt", …)` adds to the conventions' `pt-BR`
 instead of offering a language of its own. A project without texts of its own gets what the conventions translate;

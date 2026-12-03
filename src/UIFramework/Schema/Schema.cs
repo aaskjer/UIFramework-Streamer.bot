@@ -222,6 +222,10 @@ namespace UIFramework
         /// <summary>The section the field sits in, by the name the game declared it (or the user's layout gave it),
         /// untranslated; filled in by Resolve. <see cref="Section"/> is what the window shows.</summary>
         public string SectionId;
+        /// <summary>The line of sections the user put this field's section on (<c>sections.&lt;page&gt;.&lt;id&gt;.row</c>
+        /// in the layout file): sections naming the same row, one after the other, stand side by side. Filled in by
+        /// <see cref="Resolve"/>; not part of the schema.</summary>
+        public string SectionRow;
 
         /// <summary>The kind a default value suggests when nothing says otherwise.</summary>
         public static string KindOf(JToken value)

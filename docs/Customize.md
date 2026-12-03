@@ -2,12 +2,13 @@
 
 The pen button at the bottom left turns the customise mode on. There the window can be rearranged without
 touching a script. Every change lands at once in `uiframework.layout.json` next to the extension's settings file
-and survives importing the extension again.
+and survives importing the extension again. The names given in the mode are kept apart, as a language of the
+user's own in a file beside it ([A language of your own](#a-language-of-your-own)).
 
 An extension can lock its layout (`Lock()` on its window, see [Schema.md](Schema.md)). A locked window has no pen
 button, and with it no export and import. It looks the way the extension declares it, whatever the layout file
-says about pages, fields and the accent colour. Dark or light theme, the language and the help under the fields
-stay the user's.
+says about pages, fields, sections and the accent colour. Dark or light theme, the language and the help under the
+fields stay the user's.
 
 <p align="center"><img src="images/customize-dark.png" width="420" alt="Blackjack's Table page in the customise mode"></p>
 <p align="center"><sub>The customise mode: a handle on every field, the bar with accent colour, language and the layout buttons.</sub></p>
@@ -22,9 +23,20 @@ stay the user's.
   no heading shows twice. Dropped on a page in the rail, it moves there as *Move to page* moves it: behind the last
   field of its own section there, else to the end of the page, on a line of its own if it sat in a row. About,
   Help, Log, Messages and pages the extension draws itself take no fields; *Move to page* leaves them out too.
-  Right-click: *Rename*, *Hide* / *Show*, *Move to page*, *Move up*, *Move down*, *Reset this field*. Values cannot
-  be edited in the mode.
-- **Pages** in the rail: dragging sorts the top group. Right-click: *Rename*, *Change icon* (an emoji, or a name
+  Right-click: *Rename* (a double click or F2 does the same), *Hide* / *Show*, *Move to page*, *Move up*,
+  *Move down*, *Reset this field*. Values cannot be edited in the mode.
+- **Sections** have a handle `⋮⋮` at their heading, which moves the heading with every field under it. Dropped on
+  the left or right edge of another section, a section goes beside it, the two in columns of the same width (an
+  accent edge shows which side); dropped on its top or bottom half, above or below it on a line of its own, and
+  above or below the whole line where that section shares one. Over the fields before the first heading or a gap
+  it lands between the sections there; those fields stay on top. Dropped on a page in the rail, it moves to the end
+  of that page with all its fields. In a section that stands beside another, two numbers share a line instead of
+  three and a switch has a line to itself; beside two others a number has one too. A window too narrow for the
+  columns (less than about 180 pixels each) shows the sections under each other until there is room again.
+  Right-click the heading: *Rename* (a double click or F2 does the same), *Move to page*, *Move up*, *Move down*
+  (one line at a time; out of a line it shares first), *Beside the section above*, *On a line of its own*,
+  *Reset this section*. The messages on the Messages page have no sections to move.
+- **Pages** in the rail: dragging sorts the top group. Right-click: *Rename* (or F2, or a double click), *Change icon* (an emoji, or a name
   like `gear`, `dice`, `coins`; a name the window does not know shows a dot), *Hide* / *Show*, *Move up*,
   *Move down*, *Reset this page*. *About* cannot be hidden. *Help* (*How to play* in the games), *Log* and *About*
   stay at the foot of the page list, under any page the extension puts there.
@@ -35,7 +47,8 @@ stay the user's.
   or on the heading (it becomes the group's first page), and step by step with *Move up* and *Move down*, which
   cross a group's edge. Right-click a heading: *Rename*, *Reset this group's name*. A group left without a page
   keeps its heading in the mode, to drop a page on.
-- **Without the mouse:** Tab reaches every field and every page. The Menu key (or Shift+F10) opens its menu;
+- **Without the mouse:** Tab reaches every field, every section's heading and every page. The Menu key (or
+  Shift+F10) opens its menu, F2 renames it;
   Alt+Up and Alt+Down move it one place and leave the keyboard on it, so it can be moved further. A field next to a
   section heading crosses it in one step, by key or menu alike: the first field of a section moves up into the
   section above, the last one down into the next. In the rail, Up and Down step through the pages and Enter or
@@ -48,9 +61,12 @@ stay the user's.
   rail, links and the bar itself. It holds for this extension's windows, since it is kept in the extension's
   layout file, and is taken once the picker closes or typing pauses: a hex code `#RRGGBB` or `#RGB`, or a
   colour's name such as `red`, `blue`, `yellow`; a code with an alpha is not taken. The language is picked by its
-  own name (English, Deutsch, Español, Français, Português (Brasil) …). The buttons: *Reset layout* takes back
-  every renamed, moved and hidden page and field, every changed icon and the help under the fields, while the
-  theme, the accent colour and the language stay; it is greyed while there is nothing to take back. *Export* and
+  own name (English, Deutsch, Español, Français, Português (Brasil) …); a language of the user's own stands under
+  them by the name the user gave it, and a right-click on the language has *New language*, *Rename this language*,
+  *Open its file* and *Delete this language*. The buttons: *Reset layout* takes back
+  every moved and hidden page and field, every moved section, every changed icon, the names the layout file keeps
+  and the help under the fields, while the theme, the accent colour, the language and the names in a language of
+  the user's own stay; it is greyed while there is nothing to take back. *Export* and
   *Import* handle the settings (see docs/Schema.md), *Open file* opens the layout file. Under the row sit the
   switch *Help under fields* and the hint with the number of changes, the switch counted among them. The switch
   shows each field's help as a small line under it instead of in its tooltip, the switches on the Messages and
@@ -64,6 +80,49 @@ instead. The window itself stays where it is.
 
 <p align="center"><img src="images/help-lines-dark.png" width="420" alt="The demo's Game page with the help as a line under each field"></p>
 
+## A language of your own
+
+A name given in the mode (a field's label, a section's heading, the title of a page or of a group of pages) is
+not written into the layout file. It goes into a language of the user's own, `uiframework.lang.<name>.json` next to
+the layout file. With the first name the window asks what that language should be called, makes the file and
+switches to it. From then on it is one more entry in the language list, and with another language picked the
+window shows the declared names again. An empty name takes a name back, and so do *Reset this field*,
+*Reset this page*, *Reset this section* and *Reset this group's name*.
+
+The file has the shape of a conventions language file ([Conventions.md](Conventions.md)) and is laid over the
+language the window was in when it was made:
+
+```json
+{
+  "name": "Mein Deutsch",
+  "base": "de",
+  "keys": { "hintEnabled": { "label": "Tipps geben" } },
+  "pages": { "words": "Wortliste" },
+  "sections": { "Hints": "Tipps" },
+  "groups": { "more": "Mehr" }
+}
+```
+
+| Key                         | Meaning                                                                         |
+|-----------------------------|---------------------------------------------------------------------------------|
+| `name`                      | the name in the language list; missing: the file's own                          |
+| `base`                      | the language underneath, by its code; missing, or one the window does not offer: `en` |
+| `keys.<key>.label`, `.help` | a field's label; a help text can be written in by hand                          |
+| `pages.<id>`                | a page's title                                                                  |
+| `sections.<name>`           | a section's heading, by the name the extension declares, on every page with a section of that name |
+| `groups.<id>`               | the heading of a group of pages                                                 |
+
+What else a language file holds (`ui`, `texts`, `placeholders`, `framework`) is read too, so the file can reword
+the window's own texts as well. The file is named after the language, in lower case with `-` for everything that
+is neither letter nor digit, and the layout file names it as `"language": "own:<that name>"`. Renaming the language
+in the window renames the file. A file that cannot be read is named among the window's problems and not offered.
+A locked window still offers these languages, as it does every other; a new one cannot be made there.
+
+A window whose extension names its language (`InLanguage`) offers no other, a language of the user's own neither.
+There a name goes into the layout file (`fields.<key>.label`, `pages.<id>.title`, `groups.<id>.title`,
+`sections.<page>.<name>.title`). Names a layout file holds from an earlier version still apply, on top of any
+language; what is renamed again loses its old name there.
+
 ## The file
 
 ```json
@@ -75,6 +134,12 @@ instead. The window itself stays where it is.
   "pages": {
     "table": { "title": "Tisch", "icon": "cards", "order": 10 },
     "duel":  { "hidden": true }
+  },
+  "sections": {
+    "table": {
+      "Shoe":   { "row": "row-numDecks" },
+      "Dealer": { "row": "row-numDecks" }
+    }
   },
   "fields": {
     "useBot":         { "page": "table", "order": 0, "label": "Bot sends" },
@@ -89,7 +154,7 @@ instead. The window itself stays where it is.
 | `theme.dark`                   | dark (`true`) or light; missing: dark                                        |
 | `theme.rainbow`                | rainbow mode, for one open only                                              |
 | `theme.accent`                 | the accent colour, `#rrggbb` or a name (`red`); empty: the default blue      |
-| `language`                     | `en`, `de`, `es`, `fr`, `pt-BR` or a language from `UIFramework\lang\`: the window's own texts (buttons, status line, dialogs, menus, the Messages, Log and About pages' own texts), the labels and help of the framework's standard settings, and the declared sections, page titles, pills, option labels and message groups that the framework or the extension translates (docs/Schema.md, *Languages*). The code is matched in any case; a regional code falls back to its language (`de-AT`: `de`) and a language to its only regional file (`pt`: `pt-BR`). Missing, or a code that matches none: `en`. What nothing translates stays as declared; the lines of the help and about pages translate through the extension's `Tx` |
+| `language`                     | `en`, `de`, `es`, `fr`, `pt-BR`, a language from `UIFramework\lang\`, or `own:<name>` for a language of the user's own (above): the window's own texts (buttons, status line, dialogs, menus, the Messages, Log and About pages' own texts), the labels and help of the framework's standard settings, and the declared sections, page titles, pills, option labels and message groups that the framework or the extension translates (docs/Schema.md, *Languages*). The code is matched in any case; a regional code falls back to its language (`de-AT`: `de`) and a language to its only regional file (`pt`: `pt-BR`). Missing, or a code that matches none: `en`. What nothing translates stays as declared; the lines of the help and about pages translate through the extension's `Tx` |
 | `autoUpdate`                   | `false`: the loader no longer asks about new versions when this extension's window opens. For every extension at once it goes into `<Streamer.bot>\UIFramework\loader.json` (docs/Loader.md) |
 | `updateNotices`                | `false`: this extension is left out of the update notice that comes once per Streamer.bot start (the switch *Tell me about updates* on its About page; docs/Schema.md, *Update notice*); missing: on |
 | `helpLines`                    | `true`: each field's help is a line under it instead of its tooltip (*Help under fields* in the bar); missing: tooltips |
@@ -105,7 +170,9 @@ instead. The window itself stays where it is.
 | `fields.<key>.page`            | which page the field belongs to                                              |
 | `fields.<key>.order`           | the order within the page. On a page with orders, a field that has none (new in an update, or given back by *Reset this field*) goes behind the field the extension declares before it. When that field sits in another section, it goes to the end of its own section instead, or to the end of the page when the page lacks that section |
 | `fields.<key>.row`             | the line the field sits on, beside the fields with the same name; `""` puts it on a line of its own, out of a row the extension declared |
-| `fields.<key>.label`, `.section` | the label, the section heading                                             |
+| `fields.<key>.label`, `.section` | the label, where the layout file keeps it (above), and the section the field was moved into, by the name the extension declares |
+| `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out for a section on a line of its own |
+| `sections.<page>.<name>.title` | the section's heading, where the layout file keeps the names (above)         |
 | `fields.<key>.hidden`          | `true`: the field is gone, its value stays in the settings file; `false`: a field the extension hides is shown |
 
 A value of the wrong type (`"order": "2"`, `"theme": "dark"`) is read as not set. A file that is not JSON at all

@@ -11,14 +11,18 @@ namespace UIFramework
 {
     /// <summary>
     /// The customise mode: fields get a grip and a menu (rename, hide, move, reset), rail entries too (rename,
-    /// icon, hide, reset), both can be dragged to reorder or a field dropped on a page. Every change goes into
-    /// the layout file at once and the window rebuilds from the four layers. Values cannot be edited while the
-    /// mode is on; that keeps "where it sits" apart from "what it is".
+    /// icon, hide, reset), both can be dragged to reorder or a field dropped on a page. A section moves by its
+    /// heading, with all its fields, and can stand beside another. Every change goes into the layout file at once
+    /// and the window rebuilds from the four layers; the names the user gives go into a language of their own
+    /// (<see cref="OwnLanguage"/>). Values cannot be edited while the mode is on; that keeps "where it sits" apart
+    /// from "what it is".
     /// </summary>
     public static class Customize
     {
         private const string FieldFormat = "UIFramework.Field";
         private const string PageFormat = "UIFramework.Page";
+        // A whole section, by the key of its first field.
+        private const string SectionFormat = "UIFramework.Section";
         // The layout file of the window a drag started in: with two games' windows open, a field or page dragged
         // from one is not dropped into the other (where a key of the same name would be moved instead).
         private const string OwnerFormat = "UIFramework.Layout";
@@ -44,6 +48,7 @@ namespace UIFramework
         // gets the keyboard back, so it can be moved on.
         [ThreadStatic] private static string _focusField;
         [ThreadStatic] private static string _focusPage;
+        [ThreadStatic] private static string _focusSection;
 
         public static FrameworkElement Wrap(PageContext ctx, Setting setting, FrameworkElement element, string pageId)
         {
@@ -90,13 +95,17 @@ namespace UIFramework
             };
 
             var menu = new ContextMenu();
-            menu.Items.Add(Item(Text.T("cust.rename"), () =>
+            // Also by a double click and by F2.
+            void Rename()
             {
                 string name = Prompt(box, Text.T("cust.rename.field", setting.Label), Text.T("cust.label"), setting.Label);
-                if (name == null) return;
-                ctx.Layout.SetField(setting.Key, "label", name.Trim().Length == 0 ? null : (JToken)name.Trim());
-                Commit(ctx, pageId);
-            }));
+                if (name == null || !NamesGoTo(ctx, box, name, out var own)) return;
+                NameField(ctx, own, setting.Key, name);
+                Commit(ctx, pageId, own);
+            }
+            var rename = Item(Text.T("cust.rename"), Rename);
+            rename.InputGestureText = "F2";
+            menu.Items.Add(rename);
             menu.Items.Add(Item(setting.Hidden ? Text.T("cust.show") : Text.T("cust.hide"), () =>
             {
                 ctx.Layout.SetField(setting.Key, "hidden", HiddenOverride(!setting.Hidden, HiddenByGame(ctx.Spec, setting.Key)));
@@ -111,7 +120,7 @@ namespace UIFramework
             else
             {
                 var move = new MenuItem { Header = Text.T("cust.moveTo") };
-                foreach (var page in ctx.Spec.Pages.Where(p => p.Build != null && p.Id != "about" && p.Id != "help" && p.Id != "log" && p.Id != "sblog" && p.Id != "messages"))
+                foreach (var page in PagesForFields(ctx))
                 {
                     string targetId = page.Id;
                     var entry = Item(page.Title, () => MoveToPage(ctx, setting, targetId));
@@ -157,14 +166,27 @@ namespace UIFramework
             menu.Items.Add(up);
             menu.Items.Add(down);
             menu.Items.Add(new Separator());
-            var reset = Item(Text.T("cust.resetField"), () => { ctx.Layout.ResetField(setting.Key); Commit(ctx, pageId); });
-            reset.IsEnabled = ctx.Layout.Field(setting.Key) != null;
+            // The name the user's own language has for the field goes with what the layout file says about it.
+            var reset = Item(Text.T("cust.resetField"), () =>
+            {
+                var own = ctx.Spec.OwnLanguage;
+                ctx.Layout.ResetField(setting.Key);
+                own?.SetLabel(setting.Key, null);
+                Commit(ctx, pageId, own);
+            });
+            reset.IsEnabled = ctx.Layout.Field(setting.Key) != null || ctx.Spec.OwnLanguage?.Label(setting.Key) != null;
             menu.Items.Add(reset);
             box.ContextMenu = menu;
             box.Focusable = true;
             box.KeyDown += (s, e) =>
             {
                 var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
+                {
+                    e.Handled = true;
+                    Rename();
+                    return;
+                }
                 if ((Keyboard.Modifiers & ModifierKeys.Alt) == 0 || (key != Key.Up && key != Key.Down)) return;
                 Move(key == Key.Up ? -1 : 1);
                 e.Handled = true;
@@ -177,7 +199,17 @@ namespace UIFramework
 
             // Drag: the key travels; drop on another field reorders, drop on a rail page moves.
             Point? pressed = null;
-            box.PreviewMouseLeftButtonDown += (s, e) => pressed = e.GetPosition(box);
+            box.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                if (e.ClickCount == 2)
+                {
+                    pressed = null;
+                    e.Handled = true;
+                    box.Dispatcher.BeginInvoke(new Action(Rename));
+                    return;
+                }
+                pressed = e.GetPosition(box);
+            };
             box.PreviewMouseMove += (s, e) =>
             {
                 if (pressed == null || e.LeftButton != MouseButtonState.Pressed) return;
@@ -195,6 +227,8 @@ namespace UIFramework
             void Plain() { box.BorderBrush = line; box.BorderThickness = new Thickness(1); }
             box.DragOver += (s, e) =>
             {
+                // A section on its way: the section this field is in shows where it would go.
+                if (Dragged(ctx, e.Data, SectionFormat) != null) return;
                 string over = Dragged(ctx, e.Data, FieldFormat);
                 bool field = over != null && over != setting.Key;
                 e.Effects = over != null ? DragDropEffects.Move : DragDropEffects.None;
@@ -266,18 +300,43 @@ namespace UIFramework
             scroll.AllowDrop = true;
             scroll.PreviewDragOver += (s, e) =>
             {
-                if (Dragged(ctx, e.Data, FieldFormat) == null) return;
+                if (Dragged(ctx, e.Data, FieldFormat) == null && Dragged(ctx, e.Data, SectionFormat) == null) return;
                 double y = e.GetPosition(scroll).Y;
                 if (y < 20) scroll.ScrollToVerticalOffset(scroll.VerticalOffset - 5);
                 else if (y > scroll.ActualHeight - 20) scroll.ScrollToVerticalOffset(scroll.VerticalOffset + 5);
             };
             scroll.DragOver += (s, e) =>
             {
-                e.Effects = Dragged(ctx, e.Data, FieldFormat) != null ? DragDropEffects.Move : DragDropEffects.None;
+                bool ours = Dragged(ctx, e.Data, FieldFormat) != null || (pageId != "messages" && Dragged(ctx, e.Data, SectionFormat) != null);
+                e.Effects = ours ? DragDropEffects.Move : DragDropEffects.None;
                 e.Handled = true;
             };
             scroll.Drop += (s, e) =>
             {
+                // A whole section: over another one, beside it (its left or right quarter) or above or below its line;
+                // over the fields without a heading or a gap, between the sections there, on a line of its own.
+                string section = Dragged(ctx, e.Data, SectionFormat);
+                if (section != null)
+                {
+                    e.Handled = true;
+                    var at = e.GetPosition(page);
+                    var onto = SectionAt(page, at);
+                    bool moved;
+                    if (onto != null)
+                    {
+                        var zone = Zone(onto, e.GetPosition(onto));
+                        moved = PlaceSection(ctx, pageId, section, ((SectionMark)onto.Tag).Head, zone == DropZone.Left || zone == DropZone.Above, zone == DropZone.Left || zone == DropZone.Right);
+                    }
+                    else
+                    {
+                        var blocks = Blocks(page).ToList();
+                        var next = blocks.FirstOrDefault(b => at.Y < b.TranslatePoint(new Point(0, 0), page).Y + b.ActualHeight / 2);
+                        var beside = next ?? blocks.LastOrDefault();
+                        moved = beside != null && PlaceSection(ctx, pageId, section, ((SectionMark)beside.Tag).Head, next != null, false);
+                    }
+                    if (moved) Commit(ctx, pageId);
+                    return;
+                }
                 string dragged = Dragged(ctx, e.Data, FieldFormat);
                 if (dragged == null) return;
                 double y = e.GetPosition(page).Y;
@@ -293,7 +352,10 @@ namespace UIFramework
                     return;
                 }
 
-                var boxes = Frames(page).ToList();
+                // Within a section's frame its fields are the ones to go between: beside another section, the fields of
+                // both are at the same height.
+                var within = SectionAt(page, e.GetPosition(page));
+                var boxes = (within?.Child is Panel held ? Frames(held) : Frames(page)).ToList();
                 int from = boxes.FindIndex(b => (string)b.Tag == dragged);
                 int over = boxes.FindIndex(b =>
                 {
@@ -321,22 +383,34 @@ namespace UIFramework
                         }
                     }
                 }
+                if (before == null && within != null && boxes.Count > 0)
+                {
+                    // Below the last field of a section that is not the page's last: to that section's end.
+                    string last = (string)boxes[boxes.Count - 1].Tag;
+                    if (last != dragged) PlaceField(ctx, pageId, dragged, last, false, false);
+                    return;
+                }
                 ReorderFields(ctx, pageId, dragged, before);
             };
         }
 
-        /// <summary>Every field frame of a page in reading order, rows included.</summary>
+        /// <summary>Every field frame of a page in reading order, rows and the frames of sections included.</summary>
         private static IEnumerable<Border> Frames(Panel panel)
         {
             foreach (UIElement child in panel.Children)
             {
+                var inner = child as Panel ?? (child as Border)?.Child as Panel;
                 if (child is Border b && b.Tag is string)
                     yield return b;
-                else if (child is Panel inner)
+                else if (inner != null)
                     foreach (var nested in Frames(inner))
                         yield return nested;
             }
         }
+
+        /// <summary>The pages a field or a section can be moved to: those the window draws from its fields.</summary>
+        private static IEnumerable<PageSpec> PagesForFields(PageContext ctx) =>
+            ctx.Spec.Pages.Where(p => p.Build != null && p.Id != "about" && p.Id != "help" && p.Id != "log" && p.Id != "sblog" && p.Id != "messages");
 
         /// <summary>The fields the customise mode shows on a page, in their order: the templates on the Messages page, and
         /// on any other page its fields but those the Messages and Log pages draw wherever they are declared (the sender
@@ -416,28 +490,31 @@ namespace UIFramework
         public static List<int> Lines(IList<Setting> fields)
         {
             var lines = new List<int>();
-            string section = null, lineKind = null;
-            int line = -1, count = 0, most = 1;
-            foreach (var setting in fields)
+            int line = -1;
+            foreach (var run in SchemaPage.Runs(fields))
             {
-                bool heading = setting.Section != null && setting.Section != section;
-                if (heading) section = setting.Section;
-                string kind = NumberKinds.Contains(setting.Kind ?? "") ? "number" : setting.Kind == "bool" ? "bool" : "single";
-                int max = kind == "number" ? 3 : kind == "bool" ? 2 : 1;
-                if (!string.IsNullOrEmpty(setting.Row))
+                string lineKind = null;
+                int count = 0, most = 1;
+                foreach (var setting in run.Fields)
                 {
-                    kind = "row " + setting.Row;
-                    max = int.MaxValue;
+                    string kind = NumberKinds.Contains(setting.Kind ?? "") ? "number" : setting.Kind == "bool" ? "bool" : "single";
+                    // Fewer to a line in a section that stands beside another, as the page draws it.
+                    int max = kind == "number" ? SchemaPage.NumbersPerLine(run.Columns) : kind == "bool" ? SchemaPage.SwitchesPerLine(run.Columns) : 1;
+                    if (!string.IsNullOrEmpty(setting.Row))
+                    {
+                        kind = "row " + setting.Row;
+                        max = int.MaxValue;
+                    }
+                    if (lineKind == null || kind == "single" || kind != lineKind || count >= most)
+                    {
+                        line++;
+                        count = 0;
+                    }
+                    lineKind = kind;
+                    most = max;
+                    count++;
+                    lines.Add(line);
                 }
-                if (heading || kind == "single" || kind != lineKind || count >= most)
-                {
-                    line++;
-                    count = 0;
-                }
-                lineKind = kind;
-                most = max;
-                count++;
-                lines.Add(line);
             }
             return lines;
         }
@@ -496,6 +573,499 @@ namespace UIFramework
             ctx.Layout.SetField(dragged.Key, "section", section);
         }
 
+        // ---- Sections ----------------------------------------------------------------------------------
+
+        /// <summary>What a section's frame carries: the key of its first field, which tells it from the page's other
+        /// sections (two of them may show the same heading).</summary>
+        private sealed class SectionMark { public string Head; }
+
+        private static List<SectionRun> RunsOn(PageContext ctx, string pageId) => SchemaPage.Runs(FieldsOn(ctx.Spec, pageId));
+
+        private static SectionRun RunOf(List<SectionRun> runs, string key) => runs.FirstOrDefault(r => r.Fields.Any(f => f.Key == key));
+
+        /// <summary>The sections line by line: those that stand side by side together.</summary>
+        private static List<List<SectionRun>> SectionLines(IEnumerable<SectionRun> runs)
+        {
+            var lines = new List<List<SectionRun>>();
+            int line = -1;
+            foreach (var run in runs)
+            {
+                if (lines.Count == 0 || run.Line != line) lines.Add(new List<SectionRun>());
+                line = run.Line;
+                lines[lines.Count - 1].Add(run);
+            }
+            return lines;
+        }
+
+        private static string Shape(IEnumerable<List<SectionRun>> lines) =>
+            string.Join("\n", lines.Select(l => string.Join("|", l.Select(r => string.Join(",", r.Fields.Select(f => f.Key))))));
+
+        /// <summary>Writes the page's sections as these lines have them: an order for every field, and for every
+        /// section the line it shares (a row named after the line's first field) or none. Nothing is written, and
+        /// false returned, when that is how the page is already.</summary>
+        private static bool WriteSections(PageContext ctx, string pageId, List<SectionRun> was, List<List<SectionRun>> lines)
+        {
+            lines = lines.Where(l => l.Count > 0).ToList();
+            if (Shape(lines) == Shape(SectionLines(was))) return false;
+            int order = 0;
+            foreach (var line in lines)
+            {
+                string row = line.Count > 1 ? "row-" + line[0].Fields[0].Key : null;
+                foreach (var run in line)
+                {
+                    if (run.Id != null) ctx.Layout.SetSection(pageId, run.Id, "row", row);
+                    foreach (var field in run.Fields)
+                        ctx.Layout.SetField(field.Key, "order", order++ * 10);
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Puts a section (by its first field) before or after another. Beside it: on that section's line.
+        /// Above or below it: on a line of its own, above or below the whole line the other is on. The fields before
+        /// the page's first heading stay on top. False when nothing moved.</summary>
+        public static bool PlaceSection(PageContext ctx, string pageId, string head, string target, bool before, bool beside)
+        {
+            if (pageId == "messages") return false;
+            var runs = RunsOn(ctx, pageId);
+            SectionRun moved = RunOf(runs, head), onto = RunOf(runs, target);
+            if (moved == null || onto == null || moved == onto || moved.Title == null) return false;
+            var lines = SectionLines(runs.Where(r => r != moved));
+            int at = lines.FindIndex(l => l.Contains(onto));
+            if (onto.Title == null) lines.Insert(at + 1, new List<SectionRun> { moved });
+            else if (beside) lines[at].Insert(lines[at].IndexOf(onto) + (before ? 0 : 1), moved);
+            else lines.Insert(before ? at : at + 1, new List<SectionRun> { moved });
+            return WriteSections(ctx, pageId, runs, lines);
+        }
+
+        /// <summary>The lines after a section moved one line up or down: out of the line it shares, to just above or
+        /// below it, or past the next line. Null when there is nowhere to go.</summary>
+        private static List<List<SectionRun>> Stepped(List<SectionRun> runs, SectionRun moved, int by)
+        {
+            if (moved == null || moved.Title == null) return null;
+            var lines = SectionLines(runs);
+            int at = lines.FindIndex(l => l.Contains(moved));
+            if (lines[at].Count > 1)
+            {
+                lines[at].Remove(moved);
+                lines.Insert(by < 0 ? at : at + 1, new List<SectionRun> { moved });
+                return lines;
+            }
+            int to = at + by;
+            if (to < 0 || to >= lines.Count || lines[to][0].Title == null) return null;
+            lines.RemoveAt(at);
+            lines.Insert(to, new List<SectionRun> { moved });
+            return lines;
+        }
+
+        public static bool StepSection(PageContext ctx, string pageId, string head, int by)
+        {
+            var runs = RunsOn(ctx, pageId);
+            var lines = Stepped(runs, RunOf(runs, head), by);
+            return lines != null && WriteSections(ctx, pageId, runs, lines);
+        }
+
+        /// <summary>The lines after a section went to the end of the line above its own, or (<paramref name="alone"/>)
+        /// out of the line it shares to one of its own below. Null when that cannot be.</summary>
+        private static List<List<SectionRun>> Sided(List<SectionRun> runs, SectionRun moved, bool alone)
+        {
+            if (moved == null || moved.Title == null) return null;
+            var lines = SectionLines(runs);
+            int at = lines.FindIndex(l => l.Contains(moved));
+            if (alone)
+            {
+                if (lines[at].Count < 2) return null;
+                lines[at].Remove(moved);
+                lines.Insert(at + 1, new List<SectionRun> { moved });
+                return lines;
+            }
+            if (at == 0 || lines[at - 1][0].Title == null) return null;
+            lines[at].Remove(moved);
+            lines[at - 1].Add(moved);
+            return lines;
+        }
+
+        /// <summary>Puts a section beside the one above (<paramref name="alone"/>: back on a line of its own).</summary>
+        public static bool SideSection(PageContext ctx, string pageId, string head, bool alone)
+        {
+            var runs = RunsOn(ctx, pageId);
+            var lines = Sided(runs, RunOf(runs, head), alone);
+            return lines != null && WriteSections(ctx, pageId, runs, lines);
+        }
+
+        /// <summary>Moves a section with all its fields to the end of another page. The fields keep the rows they
+        /// share; the section leaves the line it stood on.</summary>
+        public static bool MoveSectionToPage(PageContext ctx, string pageId, string head, string targetPage)
+        {
+            var runs = RunsOn(ctx, pageId);
+            var moved = RunOf(runs, head);
+            if (moved == null || moved.Title == null || targetPage == pageId || targetPage == "messages") return false;
+            var left = runs.Where(r => r.Line == moved.Line && r != moved).ToList();
+            if (left.Count == 1 && left[0].Id != null) ctx.Layout.SetSection(pageId, left[0].Id, "row", null);
+            // A heading the layout file keeps goes along (a window that names its language).
+            string title = ctx.Layout.SectionOf(pageId, moved.Id)?.Title;
+            ctx.Layout.ResetSection(pageId, moved.Id);
+            if (title != null) ctx.Layout.SetSection(targetPage, moved.Id, "title", title);
+            var there = FieldsOn(ctx.Spec, targetPage).Where(s => !moved.Fields.Contains(s)).ToList();
+            there.AddRange(moved.Fields);
+            foreach (var field in moved.Fields)
+                ctx.Layout.SetField(field.Key, "page", targetPage);
+            for (int i = 0; i < there.Count; i++)
+                ctx.Layout.SetField(there[i].Key, "order", i * 10);
+            return true;
+        }
+
+        /// <summary>A section's heading in the customise mode: a grip to drag the whole section by, and its menu
+        /// (rename, move to a page, up and down, beside the section above, reset).</summary>
+        public static FrameworkElement WrapHeading(PageContext ctx, SectionRun run, TextBlock title, string pageId)
+        {
+            string head = run.Fields[0].Key;
+            var margin = title.Margin;
+            title.Margin = new Thickness(0);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            var grip = new TextBlock
+            {
+                Text = "⋮⋮",
+                FontSize = 12,
+                Foreground = Theme.SubFg,
+                Margin = new Thickness(0, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = Cursors.SizeAll
+            };
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            line.Children.Add(grip);
+            line.Children.Add(title);
+            // The heading keeps its height: the frame's padding is taken off the gap above and below it.
+            var box = new Border
+            {
+                Child = line,
+                Margin = new Thickness(0, Math.Max(0, margin.Top - 3), 0, Math.Max(0, margin.Bottom - 3)),
+                Padding = new Thickness(6, 3, 6, 3),
+                CornerRadius = new CornerRadius(6),
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand,
+                Focusable = true,
+                ToolTip = Text.T("cust.drag.section")
+            };
+            System.Windows.Automation.AutomationProperties.SetName(box, run.Title);
+
+            void Rename()
+            {
+                string name = Prompt(box, Text.T("cust.rename.section", run.Title), Text.T("cust.title"), run.Title);
+                if (name == null || !NamesGoTo(ctx, box, name, out var own)) return;
+                NameSection(ctx, own, pageId, run.Id, name);
+                Commit(ctx, pageId, own);
+            }
+            void Step(int by)
+            {
+                if (!StepSection(ctx, pageId, head, by)) return;
+                _focusSection = head;
+                Commit(ctx, pageId);
+            }
+            void Side(bool alone)
+            {
+                if (!SideSection(ctx, pageId, head, alone)) return;
+                _focusSection = head;
+                Commit(ctx, pageId);
+            }
+
+            var runs = RunsOn(ctx, pageId);
+            var mine = RunOf(runs, head);
+            var menu = new ContextMenu();
+            var rename = Item(Text.T("cust.rename"), Rename);
+            rename.InputGestureText = "F2";
+            menu.Items.Add(rename);
+            var move = new MenuItem { Header = Text.T("cust.moveTo") };
+            foreach (var page in PagesForFields(ctx))
+            {
+                string targetId = page.Id;
+                var entry = Item(page.Title, () => { if (MoveSectionToPage(ctx, pageId, head, targetId)) Commit(ctx, targetId); });
+                entry.IsEnabled = targetId != pageId && mine != null;
+                move.Items.Add(entry);
+            }
+            menu.Items.Add(move);
+            var up = Item(Text.T("cust.moveUp"), () => Step(-1));
+            up.IsEnabled = Stepped(runs, mine, -1) != null;
+            up.InputGestureText = "Alt+↑";
+            var down = Item(Text.T("cust.moveDown"), () => Step(1));
+            down.IsEnabled = Stepped(runs, mine, 1) != null;
+            down.InputGestureText = "Alt+↓";
+            menu.Items.Add(up);
+            menu.Items.Add(down);
+            var beside = Item(Text.T("cust.section.beside"), () => Side(false));
+            beside.IsEnabled = Sided(runs, mine, false) != null;
+            var alone = Item(Text.T("cust.section.ownLine"), () => Side(true));
+            alone.IsEnabled = Sided(runs, mine, true) != null;
+            menu.Items.Add(beside);
+            menu.Items.Add(alone);
+            menu.Items.Add(new Separator());
+            // The heading the user's own language has for the section goes with what the layout file says about it.
+            var reset = Item(Text.T("cust.resetSection"), () =>
+            {
+                var own = ctx.Spec.OwnLanguage;
+                ctx.Layout.ResetSection(pageId, run.Id);
+                own?.SetText("sections", run.Id, null);
+                Commit(ctx, pageId, own);
+            });
+            reset.IsEnabled = ctx.Layout.SectionOf(pageId, run.Id) != null || ctx.Spec.OwnLanguage?.Text("sections", run.Id) != null;
+            menu.Items.Add(reset);
+            box.ContextMenu = menu;
+            box.KeyDown += (s, e) =>
+            {
+                var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
+                {
+                    e.Handled = true;
+                    Rename();
+                    return;
+                }
+                if ((Keyboard.Modifiers & ModifierKeys.Alt) == 0 || (key != Key.Up && key != Key.Down)) return;
+                Step(key == Key.Up ? -1 : 1);
+                e.Handled = true;
+            };
+            if (head == _focusSection)
+            {
+                _focusSection = null;
+                box.Loaded += (s, e) => box.Focus();
+            }
+
+            Point? pressed = null;
+            box.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                if (e.ClickCount == 2)
+                {
+                    pressed = null;
+                    e.Handled = true;
+                    box.Dispatcher.BeginInvoke(new Action(Rename));
+                    return;
+                }
+                pressed = e.GetPosition(box);
+            };
+            box.PreviewMouseMove += (s, e) =>
+            {
+                if (pressed == null || e.LeftButton != MouseButtonState.Pressed || mine == null) return;
+                var delta = e.GetPosition(box) - pressed.Value;
+                if (Math.Abs(delta.X) < 6 && Math.Abs(delta.Y) < 6) return;
+                pressed = null;
+                DragDrop.DoDragDrop(box, DragData(ctx, SectionFormat, head), DragDropEffects.Move);
+            };
+            box.PreviewMouseLeftButtonUp += (s, e) => pressed = null;
+            return box;
+        }
+
+        /// <summary>A section with its fields in the customise mode: what a dragged section is dropped on. An accent
+        /// edge shows where it would go: left or right of this one on the same line, above or below it on a line of
+        /// its own. The drop itself is taken by the page (see AcceptDrops).</summary>
+        public static FrameworkElement WrapSection(PageContext ctx, SectionRun run, Panel content, string pageId)
+        {
+            string head = run.Fields[0].Key;
+            var block = new Border
+            {
+                Tag = new SectionMark { Head = head },
+                Child = content,
+                Background = Brushes.Transparent,
+                BorderBrush = new SolidColorBrush(Theme.Accent),
+                BorderThickness = new Thickness(0),
+                AllowDrop = true
+            };
+            void Plain() => block.BorderThickness = new Thickness(0);
+            block.DragOver += (s, e) =>
+            {
+                string over = Dragged(ctx, e.Data, SectionFormat);
+                if (over == null) return;   // a field: the page takes it
+                e.Effects = DragDropEffects.Move;
+                e.Handled = true;
+                if (over == head) { Plain(); return; }
+                switch (Zone(block, e.GetPosition(block)))
+                {
+                    case DropZone.Left: block.BorderThickness = new Thickness(4, 0, 0, 0); break;
+                    case DropZone.Right: block.BorderThickness = new Thickness(0, 0, 4, 0); break;
+                    case DropZone.Above: block.BorderThickness = new Thickness(0, 4, 0, 0); break;
+                    default: block.BorderThickness = new Thickness(0, 0, 0, 4); break;
+                }
+            };
+            block.DragLeave += (s, e) => Plain();
+            block.Drop += (s, e) => Plain();
+            return block;
+        }
+
+        /// <summary>The frame of the section under a point of the page.</summary>
+        private static Border SectionAt(Panel page, Point at)
+        {
+            Border found = null;
+            VisualTreeHelper.HitTest(page, null, result =>
+            {
+                for (DependencyObject d = result.VisualHit; d != null && d != page; d = VisualTreeHelper.GetParent(d))
+                    if (d is Border b && b.Tag is SectionMark)
+                    {
+                        found = b;
+                        return HitTestResultBehavior.Stop;
+                    }
+                return HitTestResultBehavior.Continue;
+            }, new PointHitTestParameters(at));
+            return found;
+        }
+
+        /// <summary>The frames of a page's sections in reading order, those side by side included.</summary>
+        private static IEnumerable<Border> Blocks(Panel panel)
+        {
+            foreach (UIElement child in panel.Children)
+            {
+                if (child is Border b && b.Tag is SectionMark)
+                    yield return b;
+                else if (child is Grid columns)
+                    foreach (var nested in Blocks(columns))
+                        yield return nested;
+            }
+        }
+
+        // ---- The names the user gives ---------------------------------------------------------------------
+
+        private static string Clean(string name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+
+        /// <summary>Whether the window keeps languages of the user's own: it has a settings file to keep them next to,
+        /// and does not name its language itself (it offers no other then, and the names stay in the layout file).</summary>
+        private static bool KeepsLanguages(WindowSpec spec) => string.IsNullOrEmpty(spec.Language) && !string.IsNullOrEmpty(spec.SettingsPath);
+
+        /// <summary>Where a name given in the mode is kept: the user's own language the window is in, or one made now
+        /// and named by the user, which the window then switches to. <paramref name="own"/> null: the layout file
+        /// keeps it (a window that names its language; an empty name, which only takes one back). False when the user
+        /// gave up naming the language: nothing is renamed then.</summary>
+        private static bool NamesGoTo(PageContext ctx, FrameworkElement owner, string name, out OwnLanguage own)
+        {
+            own = KeepsLanguages(ctx.Spec) ? ctx.Spec.OwnLanguage : null;
+            if (own != null || !KeepsLanguages(ctx.Spec) || Clean(name) == null) return true;
+            own = NewLanguage(ctx, owner, Text.T("cust.lang.first", CurrentLanguage(ctx)), null, takeExisting: true);
+            return own != null;
+        }
+
+        /// <summary>A field's label: into the user's own language, or the layout file (see <see cref="NamesGoTo"/>).
+        /// Empty takes the name back. A name the layout file kept from before would stay on top, so it goes.</summary>
+        public static void NameField(PageContext ctx, OwnLanguage own, string key, string name)
+        {
+            ctx.Layout.SetField(key, "label", own != null ? null : (JToken)Clean(name));
+            own?.SetLabel(key, Clean(name));
+        }
+
+        public static void NamePage(PageContext ctx, OwnLanguage own, string id, string name)
+        {
+            ctx.Layout.SetPage(id, "title", own != null ? null : (JToken)Clean(name));
+            own?.SetText("pages", id, Clean(name));
+        }
+
+        public static void NameGroup(PageContext ctx, OwnLanguage own, string id, string name)
+        {
+            ctx.Layout.SetGroup(id, "title", own != null ? null : (JToken)Clean(name));
+            own?.SetText("groups", id, Clean(name));
+        }
+
+        /// <summary>A section's heading, by the name the extension declared: in the user's own language for every
+        /// section of that name, in the layout file for the one on this page.</summary>
+        public static void NameSection(PageContext ctx, OwnLanguage own, string pageId, string id, string name)
+        {
+            ctx.Layout.SetSection(pageId, id, "title", own != null ? null : (JToken)Clean(name));
+            own?.SetText("sections", id, Clean(name));
+        }
+
+        /// <summary>The name of the language the window is in, as the picker shows it.</summary>
+        private static string CurrentLanguage(PageContext ctx) =>
+            ctx.Spec.OwnLanguage?.Name ?? LanguageName(ctx.Spec.Conventions?.Lang?.Code ?? "en");
+
+        /// <summary>Whether a language of that name is offered already (another than <paramref name="except"/>).</summary>
+        private static bool Taken(PageContext ctx, string name, OwnLanguage except)
+        {
+            string slug = OwnLanguage.SlugOf(name);
+            return ctx.Spec.OwnLanguages.Any(o => o != except && (o.Slug == slug || string.Equals(o.Name, name.Trim(), StringComparison.CurrentCultureIgnoreCase)))
+                || ctx.Spec.Languages.Where(c => !c.StartsWith(OwnLanguage.CodePrefix, StringComparison.Ordinal))
+                    .Any(c => string.Equals(LanguageName(c), name.Trim(), StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        private static void Say(string text) =>
+            MessageBox.Show(text, Text.T("cust.layoutFailed.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        /// <summary>Asks for the name of a language of the user's own and makes it, laid over the language the window
+        /// is in, with <paramref name="copy"/> as its first texts; the layout then names it as the window's language.
+        /// Not written yet (Commit does). <paramref name="takeExisting"/>: the name of one that is there picks that
+        /// one. Null when the user gave up.</summary>
+        private static OwnLanguage NewLanguage(PageContext ctx, FrameworkElement owner, string note, JObject copy, bool takeExisting)
+        {
+            string name = ctx.Spec.OwnLanguage != null ? ctx.Spec.OwnLanguage.Name + " 2" : Text.T("cust.lang.suggest", CurrentLanguage(ctx));
+            while (true)
+            {
+                name = Prompt(owner, Text.T("cust.lang.title"), Text.T("cust.lang.name"), name, note);
+                if (name == null) return null;
+                name = name.Trim();
+                string slug = OwnLanguage.SlugOf(name);
+                if (slug == null) continue;
+                var existing = ctx.Spec.OwnLanguages.FirstOrDefault(o => o.Slug == slug);
+                if (existing != null && takeExisting)
+                {
+                    ctx.Layout.Language = existing.Code;
+                    return existing;
+                }
+                var made = OwnLanguage.Create(ctx.Spec.SettingsPath, name, ctx.Spec.Conventions?.Lang?.Code ?? "en", copy);
+                if (made == null) return null;
+                if (Taken(ctx, name, null) || System.IO.File.Exists(made.Path))
+                {
+                    Say(Text.T("cust.lang.taken", name));
+                    continue;
+                }
+                ctx.Layout.Language = made.Code;
+                return made;
+            }
+        }
+
+        /// <summary>The language picker's menu in the customise bar: a new language of the user's own (a copy of the
+        /// one the window is in), and for the one it is in another name, its file, or its end.</summary>
+        private static void LanguageMenu(PageContext ctx, ComboBox picker)
+        {
+            var own = ctx.Spec.OwnLanguage;
+            picker.ToolTip = Text.T("cust.language.tip");
+            string Title(string key) => Text.T(key).TrimEnd('…', '.', ' ');
+            var menu = new ContextMenu();
+            menu.Items.Add(Item(Text.T("cust.lang.new"), () =>
+            {
+                var made = NewLanguage(ctx, picker, Text.T("cust.lang.copy", CurrentLanguage(ctx)), own?.Root, takeExisting: false);
+                if (made != null) Commit(ctx, null, made);
+            }));
+            var rename = Item(Text.T("cust.lang.rename"), () =>
+            {
+                string name = own.Name;
+                while (true)
+                {
+                    name = Prompt(picker, Title("cust.lang.rename"), Text.T("cust.lang.name"), name);
+                    if (name == null) return;
+                    if (OwnLanguage.SlugOf(name) == null) continue;
+                    if (!Taken(ctx, name, own)) break;
+                    Say(Text.T("cust.lang.taken", name.Trim()));
+                }
+                try
+                {
+                    if (!own.Rename(name.Trim())) { Say(Text.T("cust.lang.taken", name.Trim())); return; }
+                }
+                catch (Exception ex) { Say(Text.T("cust.lang.failed", ex.Message)); return; }
+                ctx.Layout.Language = own.Code;
+                Commit(ctx, null);
+            });
+            var open = Item(Text.T("cust.lang.open"), () => Web.OpenUrl(own.Path, ctx.Log, ctx.Spec.LogPrefix));
+            var delete = Item(Text.T("cust.lang.delete"), () =>
+            {
+                string back = Conventions.Match(own.Base, ctx.Spec.Languages.Where(c => !c.StartsWith(OwnLanguage.CodePrefix, StringComparison.Ordinal))) ?? "en";
+                if (MessageBox.Show(Text.T("cust.lang.delete.confirm", own.Name, LanguageName(back)), Title("cust.lang.delete"),
+                        MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                try { own.Delete(); }
+                catch (Exception ex) { Say(Text.T("cust.lang.failed", ex.Message)); return; }
+                ctx.Layout.Language = back == "en" ? null : back;
+                Commit(ctx, null);
+            });
+            foreach (var item in new[] { rename, open, delete })
+            {
+                item.IsEnabled = own != null;
+                menu.Items.Add(item);
+            }
+            picker.ContextMenu = menu;
+        }
+
         /// <summary>The Messages page in the customise mode: one line per template, in groups, each draggable and
         /// with the field menu, so messages can be reordered, renamed and hidden like any other field.</summary>
         public static UIElement MessagesPage(PageContext ctx)
@@ -539,13 +1109,17 @@ namespace UIFramework
             bool fixedPage = page.Id == "about";
 
             var menu = new ContextMenu();
-            menu.Items.Add(Item(Text.T("cust.rename"), () =>
+            // Also by a double click and by F2.
+            void Rename()
             {
                 string name = Prompt(item, Text.T("cust.rename.page", page.Title), Text.T("cust.title"), page.Title);
-                if (name == null) return;
-                ctx.Layout.SetPage(page.Id, "title", name.Trim().Length == 0 ? null : (JToken)name.Trim());
-                Commit(ctx, page.Id);
-            }));
+                if (name == null || !NamesGoTo(ctx, item, name, out var own)) return;
+                NamePage(ctx, own, page.Id, name);
+                Commit(ctx, page.Id, own);
+            }
+            var rename = Item(Text.T("cust.rename"), Rename);
+            rename.InputGestureText = "F2";
+            menu.Items.Add(rename);
             menu.Items.Add(Item(Text.T("cust.changeIcon"), () =>
             {
                 string icon = Prompt(item, Text.T("cust.iconFor", page.Title), Text.T("cust.iconHelp"), page.Glyph);
@@ -611,13 +1185,25 @@ namespace UIFramework
             menu.Items.Add(up);
             menu.Items.Add(down);
             menu.Items.Add(new Separator());
-            var reset = Item(Text.T("cust.resetPage"), () => { ctx.Layout.ResetPage(page.Id); Commit(ctx, page.Id); });
-            reset.IsEnabled = ctx.Layout.Page(page.Id) != null;
+            var reset = Item(Text.T("cust.resetPage"), () =>
+            {
+                var own = ctx.Spec.OwnLanguage;
+                ctx.Layout.ResetPage(page.Id);
+                own?.SetText("pages", page.Id, null);
+                Commit(ctx, page.Id, own);
+            });
+            reset.IsEnabled = ctx.Layout.Page(page.Id) != null || ctx.Spec.OwnLanguage?.Text("pages", page.Id) != null;
             menu.Items.Add(reset);
             item.ContextMenu = menu;
             item.KeyDown += (s, e) =>
             {
                 var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
+                {
+                    e.Handled = true;
+                    Rename();
+                    return;
+                }
                 if ((Keyboard.Modifiers & ModifierKeys.Alt) == 0 || (key != Key.Up && key != Key.Down)) return;
                 Move(key == Key.Up ? -1 : 1);
                 e.Handled = true;
@@ -629,7 +1215,16 @@ namespace UIFramework
             }
 
             Point? pressed = null;
-            item.PreviewMouseLeftButtonDown += (s, e) => pressed = e.GetPosition(item);
+            item.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                pressed = e.GetPosition(item);
+                // The second click of a double click: the first one has shown the page.
+                if (e.ClickCount == 2)
+                {
+                    pressed = null;
+                    item.Dispatcher.BeginInvoke(new Action(Rename));
+                }
+            };
             item.PreviewMouseMove += (s, e) =>
             {
                 if (pressed == null || e.LeftButton != MouseButtonState.Pressed || page.Bottom) return;
@@ -649,9 +1244,17 @@ namespace UIFramework
                 if (setting == null || (setting.Kind == "template" && setting.Page == "messages") || setting.Page == page.Id) return null;
                 return setting;
             }
+            // A whole section of another page, where a field could go.
+            string SectionFor(DragEventArgs e)
+            {
+                string head = Dragged(ctx, e.Data, SectionFormat);
+                if (head == null || PagesForFields(ctx).All(p => p.Id != page.Id)) return null;
+                var first = ctx.Spec.ResolvedSettings.FirstOrDefault(x => x.Key == head);
+                return first == null || first.Page == page.Id ? null : head;
+            }
             item.DragOver += (s, e) =>
             {
-                bool ok = (Dragged(ctx, e.Data, PageFormat) != null && !page.Bottom) || FieldFor(e) != null;
+                bool ok = (Dragged(ctx, e.Data, PageFormat) != null && !page.Bottom) || FieldFor(e) != null || SectionFor(e) != null;
                 e.Effects = ok ? DragDropEffects.Move : DragDropEffects.None;
                 e.Handled = true;
             };
@@ -663,6 +1266,12 @@ namespace UIFramework
                     var setting = FieldFor(e);
                     if (setting == null) return;
                     MoveToPage(ctx, setting, page.Id);
+                }
+                else if (e.Data.GetDataPresent(SectionFormat))
+                {
+                    string head = SectionFor(e);
+                    string from = head == null ? null : ctx.Spec.ResolvedSettings.First(x => x.Key == head).Page;
+                    if (head != null && MoveSectionToPage(ctx, from, head, page.Id)) Commit(ctx, page.Id);
                 }
                 else if (e.Data.GetDataPresent(PageFormat))
                 {
@@ -691,12 +1300,17 @@ namespace UIFramework
             menu.Items.Add(Item(Text.T("cust.rename"), () =>
             {
                 string name = Prompt(heading, Text.T("cust.rename.group", group.Title), Text.T("cust.title"), group.Title);
-                if (name == null) return;
-                ctx.Layout.SetGroup(group.Id, "title", name.Trim().Length == 0 ? null : (JToken)name.Trim());
-                Commit(ctx, null);
+                if (name == null || !NamesGoTo(ctx, heading, name, out var own)) return;
+                NameGroup(ctx, own, group.Id, name);
+                Commit(ctx, null, own);
             }));
-            var reset = Item(Text.T("cust.resetGroup"), () => { ctx.Layout.SetGroup(group.Id, "title", null); Commit(ctx, null); });
-            reset.IsEnabled = ctx.Layout.Group(group.Id)?.Title != null;
+            var reset = Item(Text.T("cust.resetGroup"), () =>
+            {
+                var own = ctx.Spec.OwnLanguage;
+                NameGroup(ctx, own, group.Id, null);
+                Commit(ctx, null, own);
+            });
+            reset.IsEnabled = ctx.Layout.Group(group.Id)?.Title != null || ctx.Spec.OwnLanguage?.Text("groups", group.Id) != null;
             menu.Items.Add(reset);
             heading.ContextMenu = menu;
             heading.DragOver += (s, e) =>
@@ -858,6 +1472,8 @@ namespace UIFramework
             }
 
             var language = LanguagePicker(ctx.Spec, ctx.Layout, () => Commit(ctx, null));
+            if (language != null && KeepsLanguages(ctx.Spec))
+                LanguageMenu(ctx, language);
 
             // The help of every field as a line under it instead of in its tooltip; the window is built again with it.
             // A switch of its own on the hint's line: the top row is full with the colour, the language and the buttons.
@@ -962,10 +1578,13 @@ namespace UIFramework
             if (spec.Languages == null || spec.Languages.Count < 2 || !string.IsNullOrEmpty(spec.Language))
                 return null;
             var codes = spec.Languages.ToArray();
-            var names = codes.Select(LanguageName).ToArray();
+            // A language of the user's own by the name the user gave it, after the others.
+            bool Own(string code) => code.StartsWith(OwnLanguage.CodePrefix, StringComparison.Ordinal);
+            var names = codes.Select(c => Own(c) ? spec.OwnLanguages.FirstOrDefault(o => o.Code == c)?.Name ?? c : LanguageName(c)).ToArray();
             var language = Ui.PlainCombo(Text.T("cust.language"), names);
             // The language the window is in: the layout file's code as Entry.Prepare takes it ("pt-br" is pt-BR).
-            string Current() => Conventions.Match(layout.Language, codes) ?? "en";
+            string Current() => codes.FirstOrDefault(c => Own(c) && string.Equals(c, layout.Language, StringComparison.OrdinalIgnoreCase))
+                ?? Conventions.Match(layout.Language, codes.Where(c => !Own(c))) ?? "en";
             language.SelectedIndex = Math.Max(0, Array.IndexOf(codes, Current()));
             // As wide as the longest name in the font the window gives the combo ("Português (Brasil)" was cut at a
             // fixed 110 px): the text and what the combo keeps beside it (8 px before, 26 for the arrow, the border),
@@ -1001,8 +1620,16 @@ namespace UIFramework
             catch (Exception) { return code; }
         }
 
-        private static void Commit(PageContext ctx, string pageId)
+        /// <summary>Writes the layout file, before it the user's own language when a name went into it, and builds the
+        /// window again on the given page (null: the one in front).</summary>
+        private static void Commit(PageContext ctx, string pageId, OwnLanguage own = null)
         {
+            try { own?.Save(); }
+            catch (Exception ex)
+            {
+                Say(Text.T("cust.lang.failed", ex.Message));
+                return;
+            }
             try { ctx.Layout.Save(); }
             catch (Exception ex)
             {
@@ -1019,8 +1646,9 @@ namespace UIFramework
             return item;
         }
 
-        /// <summary>A small input dialog in the window's look. Null when cancelled.</summary>
-        public static string Prompt(FrameworkElement owner, string title, string label, string current)
+        /// <summary>A small input dialog in the window's look, with a note above the box where one is given. Null
+        /// when cancelled.</summary>
+        public static string Prompt(FrameworkElement owner, string title, string label, string current, string note = null)
         {
             var box = new TextBox { Text = current ?? "", MinWidth = 320 };
             Ui.StyleInput(box);
@@ -1030,6 +1658,14 @@ namespace UIFramework
             buttons.Children.Add(cancel);
             buttons.Children.Add(ok);
             var body = new StackPanel { Margin = new Thickness(16) };
+            if (!string.IsNullOrEmpty(note))
+            {
+                var said = Ui.Note(note);
+                said.MaxWidth = 340;
+                said.HorizontalAlignment = HorizontalAlignment.Left;
+                said.Margin = new Thickness(0, 0, 0, 12);
+                body.Children.Add(said);
+            }
             body.Children.Add(Ui.Labeled(label, box));
             body.Children.Add(buttons);
             var dialog = new Window

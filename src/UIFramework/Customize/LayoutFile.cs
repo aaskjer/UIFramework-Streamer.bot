@@ -233,6 +233,10 @@ namespace UIFramework
                 Root.Remove(section);
         }
 
+        /// <summary>A value that takes a property away: null, and a text that is null (a string variable handed over
+        /// as a token is one, not null).</summary>
+        private static bool Unset(JToken value) => value == null || value.Type == JTokenType.Null || (value is JValue plain && plain.Value == null);
+
         public LayoutPage Page(string id)
         {
             var e = Entry("pages", id, false);
@@ -262,9 +266,9 @@ namespace UIFramework
         /// <summary>Sets one property of a group's entry; null removes it. The file is not written here.</summary>
         public void SetGroup(string id, string property, JToken value)
         {
-            var e = Entry("groups", id, value != null);
+            var e = Entry("groups", id, !Unset(value));
             if (e == null) return;
-            if (value == null || value.Type == JTokenType.Null) e.Remove(property); else e[property] = value;
+            if (Unset(value)) e.Remove(property); else e[property] = value;
             Prune("groups", id);
         }
 
@@ -286,40 +290,88 @@ namespace UIFramework
         /// <summary>Sets one property of a page override; null removes it. The file is not written here.</summary>
         public void SetPage(string id, string property, JToken value)
         {
-            var e = Entry("pages", id, value != null);
+            var e = Entry("pages", id, !Unset(value));
             if (e == null) return;
-            if (value == null || value.Type == JTokenType.Null) e.Remove(property); else e[property] = value;
+            if (Unset(value)) e.Remove(property); else e[property] = value;
             Prune("pages", id);
         }
 
         public void SetField(string key, string property, JToken value)
         {
-            var e = Entry("fields", key, value != null);
+            var e = Entry("fields", key, !Unset(value));
             if (e == null) return;
-            if (value == null || value.Type == JTokenType.Null) e.Remove(property); else e[property] = value;
+            if (Unset(value)) e.Remove(property); else e[property] = value;
             Prune("fields", key);
         }
+
+        /// <summary>What the user changed about a section of a page (<c>sections.&lt;page&gt;.&lt;id&gt;</c>, the id being the
+        /// name the extension declared): the line it shares with other sections (<c>row</c>) and, in a window that
+        /// names its own language, the heading (<c>title</c>). Null where the file says nothing.</summary>
+        public LayoutSection SectionOf(string page, string id)
+        {
+            if (page == null || id == null) return null;
+            var e = ((Root["sections"] as JObject)?[page] as JObject)?[id] as JObject;
+            if (e == null) return null;
+            string row = Str(e, "row");
+            return new LayoutSection { Row = string.IsNullOrEmpty(row) ? null : row, Title = Str(e, "title") };
+        }
+
+        /// <summary>Sets one property of a section's entry; null removes it. The file is not written here.</summary>
+        public void SetSection(string page, string id, string property, JToken value)
+        {
+            if (string.IsNullOrEmpty(page) || string.IsNullOrEmpty(id)) return;
+            var sections = Root["sections"] as JObject;
+            var onPage = sections?[page] as JObject;
+            var e = onPage?[id] as JObject;
+            if (Unset(value))
+            {
+                if (e == null) return;
+                e.Remove(property);
+            }
+            else
+            {
+                if (sections == null) Root["sections"] = sections = new JObject();
+                if (onPage == null) sections[page] = onPage = new JObject();
+                if (e == null) onPage[id] = e = new JObject();
+                e[property] = value;
+            }
+            if (!e.HasValues) onPage.Remove(id);
+            if (!onPage.HasValues) sections.Remove(page);
+            if (!sections.HasValues) Root.Remove("sections");
+        }
+
+        public void ResetSection(string page, string id)
+        {
+            SetSection(page, id, "row", null);
+            SetSection(page, id, "title", null);
+        }
+
+        private int SectionCount =>
+            (Root["sections"] as JObject)?.Properties().Sum(p => (p.Value as JObject)?.Properties().Count(s => s.Value is JObject o && o.HasValues) ?? 0) ?? 0;
 
         public void ResetPage(string id) { (Root["pages"] as JObject)?.Remove(id); Prune("pages", id); }
         public void ResetField(string key) { (Root["fields"] as JObject)?.Remove(key); Prune("fields", key); }
 
-        /// <summary>Drops every page and field override, the names the user gave the groups in the rail and the help
-        /// lines under the fields; the theme, the language, the update preference and which groups are folded stay.</summary>
+        /// <summary>Drops every page, field and section override, the names the user gave the groups in the rail and
+        /// the help lines under the fields; the theme, the language (a language of the user's own with its names
+        /// too), the update preference and which groups are folded stay.</summary>
         public void ResetLayout()
         {
             Root.Remove("pages");
             Root.Remove("fields");
+            Root.Remove("sections");
             Root.Remove("helpLines");
             foreach (var group in (Root["groups"] as JObject)?.Properties().Select(p => p.Name).ToList() ?? new List<string>())
                 if (Root["groups"]?[group] is JObject) SetGroup(group, "title", null);
         }
 
-        /// <summary>How many things the customise mode changed: the pages and fields that carry an override, and the
-        /// help lines under the fields when they are on. What <see cref="ResetLayout"/> takes back.</summary>
+        /// <summary>How many things the customise mode changed: the pages, fields and sections that carry an override,
+        /// and the help lines under the fields when they are on. What <see cref="ResetLayout"/> takes back.</summary>
         public int ChangeCount =>
             ((Root["pages"] as JObject)?.Properties().Count(p => p.Value is JObject o && o.HasValues) ?? 0) +
             ((Root["fields"] as JObject)?.Properties().Count(p => p.Value is JObject o && o.HasValues) ?? 0) +
             ((Root["groups"] as JObject)?.Properties().Count(p => Str(p.Value, "title") != null) ?? 0) +
+            SectionCount +
             (HelpLines ? 1 : 0);
     }
 
@@ -331,6 +383,13 @@ namespace UIFramework
         /// <summary>The group in the rail the user moved the page into, by its id; "" takes it out of every group. Null
         /// leaves it where the window declares it.</summary>
         public string Group;
+    }
+
+    public sealed class LayoutSection
+    {
+        /// <summary>Row: sections naming the same one, one after the other, stand side by side. Title: the heading,
+        /// where the names do not go into a language of the user's own.</summary>
+        public string Row, Title;
     }
 
     public sealed class LayoutGroup
