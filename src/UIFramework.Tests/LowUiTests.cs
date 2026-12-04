@@ -152,7 +152,8 @@ namespace UIFramework.Tests
         {
             string folder = Folder();
             string settingsPath = Path.Combine(folder, "settings.json");
-            string layoutPath = Path.Combine(folder, LayoutFile.FileName);
+            string layoutPath = new LayoutFile(settingsPath).Path;
+            Directory.CreateDirectory(Path.GetDirectoryName(layoutPath));
             File.WriteAllText(layoutPath, @"{ ""theme"": { ""dark"": false } }");
             LayoutFile layout;
             using (new FileStream(layoutPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))

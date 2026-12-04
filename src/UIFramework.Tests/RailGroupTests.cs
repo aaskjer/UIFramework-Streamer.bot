@@ -69,11 +69,15 @@ namespace UIFramework.Tests
 
         private static JObject LayoutOn(string folder)
         {
-            string file = Path.Combine(folder, LayoutFile.FileName);
+            string file = Path.Combine(folder, ProjectFolder.Name, LayoutFile.FileName);
             return File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : new JObject();
         }
 
-        private static void WriteLayout(string folder, string json) => File.WriteAllText(Path.Combine(folder, LayoutFile.FileName), json);
+        private static void WriteLayout(string folder, string json)
+        {
+            Directory.CreateDirectory(Path.Combine(folder, ProjectFolder.Name));
+            File.WriteAllText(Path.Combine(folder, ProjectFolder.Name, LayoutFile.FileName), json);
+        }
 
         // ---- The rail's order ------------------------------------------------------------------------------
 
@@ -179,6 +183,18 @@ namespace UIFramework.Tests
                 Assert.True(w.On(() => Rail.IsFolded(w.Heading("broadcaster"))));
             }
             Assert.True((bool)LayoutOn(folder)["groups"]["broadcaster"]["folded"]);
+        }
+
+        [Fact]
+        public void AnOpenWindowWritesTheDeclaredLayoutBesideTheLayoutFile()
+        {
+            string folder = Folder();
+            WriteLayout(folder, @"{ ""tourSeen"": true, ""pages"": { ""general"": { ""group"": ""broadcaster"" } } }");
+            using (new Opened(SchemaJson(), folder)) { }
+            var declared = JObject.Parse(File.ReadAllText(Path.Combine(folder, ProjectFolder.Name, LayoutDefault.FileName)));
+            Assert.Equal("", (string)declared["pages"]["general"]["group"]);   // as the project declares it, not as the user moved it
+            Assert.NotNull(declared["groups"]["broadcaster"]);
+            Assert.NotNull(declared["fields"]["f1"]);
         }
 
         [Fact]

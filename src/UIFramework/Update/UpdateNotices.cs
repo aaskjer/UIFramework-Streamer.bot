@@ -320,7 +320,7 @@ namespace UIFramework
         {
             if (string.IsNullOrWhiteSpace(settingsFile)) return null;
             string path = Path.IsPathRooted(settingsFile) ? settingsFile : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, settingsFile);
-            return LayoutFile.Load(path);
+            return LayoutFile.Find(path);
         }
 
         // ---- The checks --------------------------------------------------------------------------------------------

@@ -26,7 +26,10 @@ function Shoot([string] $name, [string] $schema, [string] $settingsJson, [string
     New-Item -ItemType Directory -Force $dir | Out-Null
     $settings = Join-Path $dir 'settings.json'
     if ($settingsJson) { [IO.File]::WriteAllText($settings, $settingsJson, $utf8) }
-    if ($layoutJson) { [IO.File]::WriteAllText((Join-Path $dir 'uiframework.layout.json'), $layoutJson, $utf8) }
+    if ($layoutJson) {
+        $null = New-Item -ItemType Directory -Force (Join-Path $dir 'UIFramework')
+        [IO.File]::WriteAllText((Join-Path $dir 'UIFramework/uiframework.layout.json'), $layoutJson, $utf8)
+    }
     $shots = Join-Path $Out $name
     $list = @('-schema', $schema, '-settings', $settings, '-windowshots', $shots) + $more
     $p = Start-Process $exe -ArgumentList ($list | ForEach-Object { '"' + $_ + '"' }) -PassThru -Wait

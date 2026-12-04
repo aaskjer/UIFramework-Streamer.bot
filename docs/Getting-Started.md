@@ -321,8 +321,10 @@ settings apply. The demo pays a win into that variable with `CPH.GetTwitchUserVa
 - A Log page that follows your log folder as your project writes it (`.Log(folder, files)` in the window).
 - Reset to defaults, per page or all; unsaved-change tracking; dark and light theme; an accent colour.
 - The customise mode: users rename, move and hide fields and pages, and move sections or set them side by side.
-  Their changes go into `uiframework.layout.json` next to the settings file, the names they give into a language
-  file of their own beside it; both survive every import of your extension ([Customize.md](Customize.md)).
+  Their changes go into `uiframework.layout.json` in the folder `UIFramework` next to the settings file, the names
+  they give into a language file of their own beside it; both survive every import of your extension. The layout
+  you declare stands there as `uiframework.layout.default.json`, to read and copy from
+  ([Customize.md](Customize.md)).
 - Export and import of the settings.
 - A red **i** in the header when the table or the window declares something the framework cannot use (an unknown
   kind, a requirement on a key that is not there) or something fails while the window is open. A click lists it
@@ -341,9 +343,9 @@ This is what to tell a streamer who imports your extension, or link them here:
   the dialog) means "not now" and shows the version as a pill in the window's header until it is taken.
 - **Turning the update check off:** `{ "autoUpdate": false }` in `<Streamer.bot>\UIFramework\loader.json` turns it
   off for every extension, and the update notice at the start then leaves UIFramework's releases out. For one
-  extension alone, `"autoUpdate": false` goes into its `uiframework.layout.json`, the file next to its settings
-  file (`settingsFile`, relative to the Streamer.bot folder). The window then opens with the DLL it has and asks
-  nothing.
+  extension alone, `"autoUpdate": false` goes into its `uiframework.layout.json`, in the folder `UIFramework` next
+  to its settings file (`settingsFile`, relative to the Streamer.bot folder). The window then opens with the DLL it
+  has and asks nothing.
 - **Without the window:** your action needs the DLL for two things only, the update notice at the start and the
   live check (`UiLive`), and does without both when it is not there. With the settings action disabled, your
   project keeps working with its settings file, which can still be edited by hand.

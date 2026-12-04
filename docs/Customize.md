@@ -1,9 +1,11 @@
 # Customise mode and the layout file
 
 The pen button at the bottom left turns the customise mode on. There the window can be rearranged without
-touching a script. Every change lands at once in `uiframework.layout.json` next to the extension's settings file
-and survives importing the extension again. The names given in the mode are kept apart, as a language of the
-user's own in a file beside it ([A language of your own](#a-language-of-your-own)).
+touching a script. Every change lands at once in `uiframework.layout.json`, in the folder `UIFramework` next to
+the extension's settings file, and survives importing the extension again. The names given in the mode are kept
+apart, as a language of the user's own in a file beside it ([A language of your own](#a-language-of-your-own)).
+What the extension declares stands there too, as a file to read and copy from
+([The declared layout](#the-declared-layout)).
 
 An extension can lock its layout (`Lock()` on its window, see [Schema.md](Schema.md)). A locked window has no pen
 button, and with it no export and import. It looks the way the extension declares it, whatever the layout file
@@ -125,6 +127,12 @@ language; what is renamed again loses its old name there.
 
 ## The file
 
+`uiframework.layout.json` lies in the folder `UIFramework` next to the extension's settings file, with the
+languages of the user's own and the declared layout. What an earlier version left next to the settings file itself
+is moved there when the window opens; a file the folder has already is not replaced. With a settings action before
+0.4.0, which reads the layout file next to the settings file, all of them stay there
+([Loader.md](Loader.md)).
+
 ```json
 {
   "theme": { "dark": true, "rainbow": false, "accent": "#7C3AED" },
@@ -186,3 +194,49 @@ whole line, so the row stays together.
 The layout file is the fourth and last layer, laid over the framework's conventions, the extension's schema and
 its window declaration. Entries for fields or pages the extension no longer has are ignored. The file can be
 edited by hand; the window reads it on every open.
+
+## The declared layout
+
+`uiframework.layout.default.json` beside the layout file is the window as the extension declares it, in the layout
+file's shape: every page, group, field and section, with where it sits. It is there for writing the layout file by
+hand. The window writes it anew when it opens and when the customise mode is left, and never reads it: a change
+belongs in `uiframework.layout.json`. Copy the entry over and change it there.
+
+```json
+{
+  "$comment": "How Blackjack lays out its window, in the shape of uiframework.layout.json. ...",
+  "theme": { "dark": true, "accent": "" },
+  "language": "en",
+  "helpLines": false,
+  "updateNotices": true,
+  "pages": {
+    "table": { "name": "Table", "icon": "🃏", "order": 0, "hidden": false },
+    "house": { "name": "House", "icon": "🏠", "order": 10, "hidden": false },
+    "about": { "name": "About", "icon": "ℹ" }
+  },
+  "fields": {
+    "numDecks":       { "name": "Number of decks", "page": "table", "section": "Shoe", "order": 0, "hidden": false },
+    "dealerStandsOn": { "name": "Dealer stands on", "page": "table", "section": "Dealer", "order": 10, "hidden": false }
+  },
+  "sections": {
+    "table": {
+      "Shoe":   { "name": "Shoe", "row": "" },
+      "Dealer": { "name": "Dealer", "row": "" }
+    }
+  }
+}
+```
+
+- `name` is what the window calls the page, group, field or section, in the language it is in. The layout file
+  does not read it, so an entry copied as it is changes nothing and pins no name. A name of your own goes into a
+  language of your own (above).
+- `order` counts in tens, the fields within their page and the pages within the top group. To move one field, copy
+  every field of its page and number them anew: on a page with orders, a field without one goes behind the field
+  the extension declares before it.
+- `row` is there for a field the extension puts on a line with others. A section's is empty: it has a line of its
+  own.
+- A page has a `group` in a window with groups in the rail; `""` is in none, and `groups` lists them.
+- The pages at the foot of the rail have no `order`, and About has no `hidden`.
+- `language` is what a window without a layout file is in; it is left out where the extension names its window's
+  language.
+- A locked window names the theme, the language, `helpLines` and `updateNotices`: all it reads.

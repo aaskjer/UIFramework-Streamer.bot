@@ -372,7 +372,7 @@ Every language there are texts for is offered, in the language picker by its own
 English, the languages the DLL carries (`conventions/lang/*.json`), a language file a user put into
 `UIFramework\lang\` beside Streamer.bot (`es.json` or `en.json` there corrects or extends the DLL's, `nl.json` adds
 Dutch without a release), every language the project brings texts for with `Lang`, and a language of the user's
-own next to the settings file, by the name the user gave it. A code is matched in any
+own beside the layout file, by the name the user gave it. A code is matched in any
 case: a regional code falls back to its language (`de-AT` is `de`), a language to its only regional file (`pt` is
 `pt-BR`), and a code that fits none to English. So a project's `Lang("pt", …)` adds to the conventions' `pt-BR`
 instead of offering a language of its own. A project without texts of its own gets what the conventions translate;

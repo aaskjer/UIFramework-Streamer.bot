@@ -14,9 +14,9 @@ namespace UIFramework.Tests
     {
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", Guid.NewGuid().ToString("N"));
         private string SettingsPath => Path.Combine(_folder, "settings.json");
-        private string LayoutPath => Path.Combine(_folder, LayoutFile.FileName);
+        private string LayoutPath => Path.Combine(_folder, ProjectFolder.Name, LayoutFile.FileName);
 
-        public RobustnessTests() { Directory.CreateDirectory(_folder); }
+        public RobustnessTests() { Directory.CreateDirectory(Path.Combine(_folder, ProjectFolder.Name)); }
         public void Dispose() { try { Directory.Delete(_folder, true); } catch { } }
 
         private static void Sta(Action body)

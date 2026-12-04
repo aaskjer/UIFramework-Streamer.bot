@@ -85,7 +85,7 @@ namespace UIFramework.Tests
             Assert.True(LayoutFile.Load(settings).TourSeen);
             layout.TourSeen = false;
             layout.Save();
-            Assert.Null(JObject.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(settings), LayoutFile.FileName)))["tourSeen"]);
+            Assert.Null(JObject.Parse(File.ReadAllText(new LayoutFile(settings).Path))["tourSeen"]);
         }
 
         [Fact]
