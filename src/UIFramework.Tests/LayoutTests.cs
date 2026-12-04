@@ -132,7 +132,7 @@ namespace UIFramework.Tests
             var spec = Resolve();
             Assert.NotNull(spec.Schema);
             Assert.NotNull(spec.Layout);
-            Assert.Equal(Path.Combine(_folder, LayoutFile.FileName), spec.Layout.Path);
+            Assert.Equal(Path.Combine(_folder, ProjectFolder.Name, LayoutFile.FileName), spec.Layout.Path);
             // Resolving again after a layout change picks it up.
             spec.Layout.SetField("b", "hidden", true);
             spec.Layout.Save();

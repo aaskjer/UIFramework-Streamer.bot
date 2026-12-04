@@ -8,16 +8,18 @@ using Newtonsoft.Json.Linq;
 namespace UIFramework
 {
     /// <summary>
-    /// uiframework.layout.json next to the host's settings file: what the user changed about the window. Phase 1
-    /// holds only the theme (dark, rainbow, accent); the page and field overrides of the customise mode come in
-    /// phase 4 and live in the same file. Theme values that still sit in a host's settings file (DarkMode, Egg)
-    /// are taken over once and removed there by the shell.
+    /// uiframework.layout.json in the project's folder (<see cref="ProjectFolder"/>): what the user changed about the
+    /// window, from the theme (dark, rainbow, accent) to the page, field and section overrides of the customise
+    /// mode. Theme values that still sit in a host's settings file (DarkMode, Egg) are taken over once and removed
+    /// there by the shell.
     /// </summary>
     public sealed class LayoutFile
     {
         public const string FileName = "uiframework.layout.json";
 
         public string Path { get; }
+        /// <summary>The folder the file lies in, with the project's other files of the window's.</summary>
+        public string Folder => System.IO.Path.GetDirectoryName(Path) ?? ".";
         public JObject Root { get; private set; } = new JObject();
 
         /// <summary>Why the file could not be read, or null. The window then starts from defaults; the unreadable file
@@ -28,14 +30,32 @@ namespace UIFramework
         /// window starts from defaults and writes nothing over it, since what it holds is fine.</summary>
         public bool Unreadable { get; private set; }
 
-        public LayoutFile(string settingsPath)
+        /// <param name="beside">Next to the settings file itself, where a settings action before 0.4.0 looks for it,
+        /// instead of in the folder UIFramework there.</param>
+        public LayoutFile(string settingsPath, bool beside = false)
         {
-            Path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath) ?? ".", FileName);
+            Path = System.IO.Path.Combine(ProjectFolder.Of(settingsPath, beside), FileName);
         }
 
-        public static LayoutFile Load(string settingsPath)
+        /// <summary>The project's layout file, after its files were moved to where they belong
+        /// (<see cref="ProjectFolder.Settle"/>).</summary>
+        public static LayoutFile Load(string settingsPath, bool beside = false)
+        {
+            ProjectFolder.Settle(settingsPath, beside);
+            return Read(new LayoutFile(settingsPath, beside));
+        }
+
+        /// <summary>A project's layout file wherever it lies, in the folder first, with nothing moved: for what only
+        /// looks at it, like the update notice, which knows nothing of the project's settings action.</summary>
+        public static LayoutFile Find(string settingsPath)
         {
             var file = new LayoutFile(settingsPath);
+            var beside = new LayoutFile(settingsPath, true);
+            return Read(!File.Exists(file.Path) && File.Exists(beside.Path) ? beside : file);
+        }
+
+        private static LayoutFile Read(LayoutFile file)
+        {
             try
             {
                 if (File.Exists(file.Path))

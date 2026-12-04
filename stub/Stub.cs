@@ -606,7 +606,7 @@ public class CPHInline
     private const string FrameworkName = "UIFramework for streamer.bot";
     // This stub's own version: a release whose latest.json names a higher minHostStub needs a newer settings action
     // and is not offered to this one, and an installed DLL that asks for a newer one is passed over (0.2.1 and on).
-    private const string StubVersion = "0.3.5";
+    private const string StubVersion = "0.4.0";
     // The major line this stub is made for: it reads lib/<line>/latest.json and so is never offered a release of
     // another line. A new major version of the framework changes this one word.
     private const string FrameworkLine = "v2";
@@ -977,7 +977,24 @@ public class CPHInline
         }
     }
 
-    private static string LayoutPath => Path.Combine(Path.GetDirectoryName(SettingsPath), "uiframework.layout.json");
+    // The layout file lies in the folder UIFramework next to the settings file from UIFramework 2.9.0 on (and this
+    // settings action, 0.4.0); an older UIFramework keeps it next to the settings file itself. It is read and written
+    // where the UIFramework this open would use looks for it (Open says which). One still next to the settings file is
+    // used there until the window has moved it.
+    private static readonly Version LayoutFolderSince = new Version(2, 9, 0);
+    private static bool _layoutInFolder = true;
+
+    private static string LayoutPath
+    {
+        get
+        {
+            string folder = Path.GetDirectoryName(SettingsPath);
+            string beside = Path.Combine(folder, "uiframework.layout.json");
+            if (!_layoutInFolder) return beside;
+            string inFolder = Path.Combine(folder, "UIFramework", "uiframework.layout.json");
+            return !File.Exists(inFolder) && File.Exists(beside) ? beside : inFolder;
+        }
+    }
 
     private static JObject ReadLayout() => TryReadLayout() ?? new JObject();
 
@@ -1557,6 +1574,8 @@ public class CPHInline
         }
         try
         {
+            var uses = WouldUse(dll);
+            _layoutInFolder = uses == null || uses >= LayoutFolderSince;
             // The oldest UIFramework the window works with (its requires): where this open would use an older one, the
             // newer release is offered in place of the usual release check, and without it the window stays closed.
             var required = RequiredFramework();

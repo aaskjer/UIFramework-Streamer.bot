@@ -85,7 +85,7 @@ equal to the stub's): only one UIFramework runs in a Streamer.bot, and once the 
 project's own window could not open until a restart (an older host block took the newest DLL). This catches damage,
 not someone who can write to the Streamer.bot folder: a DLL put in by hand has no hash file and is loaded as it is.
 
-A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 0.3.5 now) is not
+A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 0.4.0 now) is not
 offered to that stub; the project has to ship the newer settings action first. The same holds for a DLL that is
 there already, installed by another project. A DLL names the stub it needs in its product version
 (`1.8.4+stub.0.1.0`, from `MinHostStub` in `UIFramework.csproj`); a stub from 0.2.1 on reads that without loading
@@ -159,6 +159,13 @@ it changes, through a file beside it that is swapped in, and never over a file i
 layout file that is not JSON as `uiframework.layout.json.broken` and logs why; one that another program holds is
 read again a few times and otherwise left as it is (the window starts from the defaults once).
 
+From UIFramework 2.9.0 and stub 0.4.0 on the layout file lies in the folder `UIFramework` next to the settings
+file, with the window's other files for the project (docs/Customize.md). The window moves there what lay next to
+the settings file. The stub reads and writes the layout file where the UIFramework this open would use looks for
+it: in the folder from 2.9.0 on, next to the settings file for an older one, and there too until the window has
+moved it. With a stub before 0.4.0, UIFramework leaves the files next to the settings file, where that stub keeps
+its note, a skipped version and `autoUpdate`.
+
 **References:** none to add. The dialogs are Win32 message boxes (`user32.dll` through P/Invoke), and the download
 runs through `System.Net.WebClient` from `System.dll`; both come with the references every action has.
 
@@ -179,7 +186,8 @@ unless another project has installed a newer DLL that names no newer settings ac
 version that removes something a project may use (a builder call, a schema key) also raises `MinHostStub` to the
 new stub's version, so that projects on the old stub keep the old line. 2.0.0 removed nothing: it is the line for
 stub 0.3.2, and `MinHostStub` stays 0.1.0. 2.7.0 brings 0.3.5 (it tells the window about the actions it
-watches and enables or disables one for it), and again no project has to follow. 2.1.0 took out what no published project used (the CHANGELOG lists it)
+watches and enables or disables one for it), and again no project has to follow. 2.9.0 brings 0.4.0 (the layout file
+in the folder `UIFramework` next to the settings file); a project on an older stub keeps its files where they were. 2.1.0 took out what no published project used (the CHANGELOG lists it)
 and stays in the v2 line: a project that still declares one of those things gets its window, with a line behind
 the red **i**, so no settings action has to be kept away from it. 2.2.0 only adds (the kind `country`, a header
 pill of several states, a hint in an empty field) and leaves the settings action at 0.3.3. So does 2.3.0 (a list

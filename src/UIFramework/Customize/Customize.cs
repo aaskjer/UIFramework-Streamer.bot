@@ -416,7 +416,7 @@ namespace UIFramework
         /// on any other page its fields but those the Messages and Log pages draw wherever they are declared (the sender
         /// switches, the number format, the log switch). Counted among a page's fields, they took a Move up or Move down
         /// that changed nothing on it, and lent a field dropped beside them their section.</summary>
-        private static List<Setting> FieldsOn(WindowSpec spec, string pageId)
+        internal static List<Setting> FieldsOn(WindowSpec spec, string pageId)
         {
             var senders = spec.Senders;
             var elsewhere = new HashSet<string>(new[] { senders.UseBot, senders.SendAction, senders.CooldownUseBot, senders.CooldownSendAction, senders.NumberSeparator, spec.Log?.WriteLogKey }
@@ -1003,7 +1003,7 @@ namespace UIFramework
                     ctx.Layout.Language = existing.Code;
                     return existing;
                 }
-                var made = OwnLanguage.Create(ctx.Spec.SettingsPath, name, ctx.Spec.Conventions?.Lang?.Code ?? "en", copy);
+                var made = OwnLanguage.Create(ctx.Spec.SettingsPath, name, ctx.Spec.Conventions?.Lang?.Code ?? "en", copy, ctx.Spec.FilesBeside);
                 if (made == null) return null;
                 if (Taken(ctx, name, null) || System.IO.File.Exists(made.Path))
                 {

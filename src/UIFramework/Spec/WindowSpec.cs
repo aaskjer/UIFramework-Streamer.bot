@@ -144,6 +144,15 @@ namespace UIFramework
         public Conventions Conventions;
         public LayoutFile Layout;
 
+        /// <summary>The settings action is one from before 0.4.0, which reads the layout file next to the settings
+        /// file: the window keeps its files there instead of in the folder UIFramework (<see cref="ProjectFolder"/>).</summary>
+        public bool FilesBeside;
+
+        /// <summary>The window as the project declares it, without the user's layout, in the layout file's shape
+        /// (<see cref="LayoutDefault"/>): what the shell writes beside the layout file. Null before the first
+        /// <see cref="Entry.Prepare"/>.</summary>
+        public JObject DeclaredLayout;
+
         /// <summary>The customise mode is on; survives the reopen that every layout change asks for.</summary>
         public bool Customizing;
 

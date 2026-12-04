@@ -32,6 +32,7 @@ namespace UIFramework.Tests
             Set("_toFinish", TimeSpan.FromSeconds(30));
             Set("_tell", OriginalTell);
             Set("_warn", null);
+            Set("_layoutInFolder", true);
         }
 
         private static readonly object OriginalTell = Field("_tell").GetValue(null);
@@ -272,6 +273,44 @@ namespace UIFramework.Tests
         {
             File.WriteAllText(Path.Combine(_folder, "uiframework.layout.json"), @"{ ""skipVersion"": ""1.8.2"", ""autoUpdate"": false }");
             Assert.True((bool)Call(null, "Skipped", new Version(1, 8, 2)));
+            Assert.False((bool)Call(null, "AutoUpdateEnabled"));
+        }
+
+        private static string LayoutPath => (string)typeof(StubUnderTest).GetProperty("LayoutPath", Any).GetValue(null);
+
+        [Fact]
+        public void TheLayoutFileIsReadAndWrittenWhereTheUIFrameworkInUseLooksForIt()
+        {
+            string beside = Path.Combine(_folder, "uiframework.layout.json"), inFolder = Path.Combine(_folder, "UIFramework", "uiframework.layout.json");
+            // UIFramework 2.9.0 and on: in the folder. A note for the window's pill makes the folder.
+            Assert.Equal(inFolder, LayoutPath);
+            Call(null, "NoteLayout", "frameworkAvailable", "2.9.1");
+            Assert.Equal("2.9.1", (string)JObject.Parse(File.ReadAllText(inFolder))["frameworkAvailable"]);
+            Assert.False(File.Exists(beside));
+            // An older UIFramework reads it next to the settings file, whatever the folder holds.
+            Set("_layoutInFolder", false);
+            Assert.Equal(beside, LayoutPath);
+            Call(null, "NoteLayout", "frameworkAvailable", "2.8.1");
+            Assert.Equal("2.8.1", (string)JObject.Parse(File.ReadAllText(beside))["frameworkAvailable"]);
+            Assert.Equal("2.9.1", (string)JObject.Parse(File.ReadAllText(inFolder))["frameworkAvailable"]);
+        }
+
+        [Fact]
+        public void ALayoutFileTheWindowHasNotMovedYetIsUsedWhereItIs()
+        {
+            string beside = Path.Combine(_folder, "uiframework.layout.json"), inFolder = Path.Combine(_folder, "UIFramework", "uiframework.layout.json");
+            File.WriteAllText(beside, @"{ ""autoUpdate"": false, ""theme"": { ""dark"": false } }");
+            Assert.Equal(beside, LayoutPath);
+            Assert.False((bool)Call(null, "AutoUpdateEnabled"));
+            Call(null, "NoteLayout", "frameworkAvailable", "2.9.1");
+            var kept = JObject.Parse(File.ReadAllText(beside));
+            Assert.Equal("2.9.1", (string)kept["frameworkAvailable"]);
+            Assert.False((bool)kept["theme"]["dark"]);
+            Assert.False(Directory.Exists(Path.Combine(_folder, "UIFramework")));
+            // Once the window has moved it, the folder's is the one.
+            Directory.CreateDirectory(Path.GetDirectoryName(inFolder));
+            File.Move(beside, inFolder);
+            Assert.Equal(inFolder, LayoutPath);
             Assert.False((bool)Call(null, "AutoUpdateEnabled"));
         }
 

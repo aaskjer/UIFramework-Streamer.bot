@@ -205,6 +205,15 @@ namespace UIFramework
             pump?.Invoke();
         }
 
+        /// <summary>The window as the project declares it, beside the layout file (<see cref="LayoutDefault"/>): written
+        /// when the window opens and after a rebuild outside the customise mode, where its text changed.</summary>
+        private void WriteDeclaredLayout(LayoutFile layout)
+        {
+            if (_spec.DeclaredLayout == null || string.IsNullOrEmpty(_spec.SettingsPath)) return;
+            string problem = LayoutDefault.Write(layout.Folder, _spec.DeclaredLayout);
+            if (problem != null) _log.Warn(_spec.LogPrefix + " " + LayoutDefault.FileName + " not written: " + problem);
+        }
+
         private void ShowWindow(Task<string> update)
         {
             // A mistake in one handler (a click, a timer) is logged and the window stays, with what the user typed.
@@ -244,8 +253,9 @@ namespace UIFramework
             // Every open resolves afresh, so a layout change made in the customise mode shows up after the rebuild.
             if (_spec.Schema != null)
                 Entry.Prepare(_spec, _spec.Schema);
-            var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath);
+            var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);
             _spec.Layout = layout;
+            WriteDeclaredLayout(layout);
             if (layout.Problem != null)
             {
                 _log.Warn(_spec.LogPrefix + " " + LayoutFile.FileName + ": " + layout.Problem);
@@ -331,8 +341,9 @@ namespace UIFramework
                 keepOffset = pageId == shown.Id ? shown.Offset : (double?)null;
                 if (_spec.Schema != null)
                     Entry.Prepare(_spec, _spec.Schema);
-                layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath);
+                layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);
                 _spec.Layout = layout;
+                WriteDeclaredLayout(layout);
                 layout.ApplyTheme();
                 if (_spec.Locked) Theme.AccentOverride = null;
                 _spec.ReopenPageId = pageId;

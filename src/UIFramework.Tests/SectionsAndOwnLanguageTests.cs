@@ -508,7 +508,7 @@ namespace UIFramework.Tests
             Assert.Equal(new[] { "Second one", "Taken" }, listed.Select(o => o.Name).ToArray());
             Assert.Equal("fr", listed[0].Base);
             Assert.Equal("Nom", listed[0].Label("k"));
-            Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(settings), "uiframework.lang.first.json")));
+            Assert.False(File.Exists(Path.Combine(ProjectFolder.Of(settings), "uiframework.lang.first.json")));
 
             own.Delete();
             Assert.Equal(new[] { "Taken" }, OwnLanguage.List(settings).Select(o => o.Name).ToArray());

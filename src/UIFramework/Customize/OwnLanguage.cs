@@ -8,8 +8,8 @@ using Newtonsoft.Json.Linq;
 namespace UIFramework
 {
     /// <summary>
-    /// A language of the user's own: <c>uiframework.lang.&lt;name&gt;.json</c> next to the extension's settings file,
-    /// beside the layout file. It has the shape of a conventions language file and is laid over the language it names
+    /// A language of the user's own: <c>uiframework.lang.&lt;name&gt;.json</c> in the project's folder
+    /// (<see cref="ProjectFolder"/>), beside the layout file. It has the shape of a conventions language file and is laid over the language it names
     /// as its <c>base</c>. The names given in the customise mode go into it (<c>keys</c>, <c>pages</c>,
     /// <c>sections</c>, <c>groups</c>), and the window's language picker lists it by its <c>name</c>. The layout file
     /// names it as <c>own:&lt;name&gt;</c>.
@@ -45,8 +45,6 @@ namespace UIFramework
 
         private static string Str(JToken parent, string key) => (parent as JObject)?[key]?.Type == JTokenType.String ? (string)parent[key] : null;
 
-        private static string Folder(string settingsPath) => System.IO.Path.GetDirectoryName(settingsPath) ?? ".";
-
         /// <summary>"Mein Deutsch" as "mein-deutsch"; null for a name with no letter or digit in it.</summary>
         public static string SlugOf(string name)
         {
@@ -61,15 +59,16 @@ namespace UIFramework
             return text.Length == 0 ? null : text;
         }
 
-        /// <summary>Every language file next to the settings file, by name. One that cannot be read is among them
-        /// with its <see cref="Problem"/>.</summary>
-        public static List<OwnLanguage> List(string settingsPath)
+        /// <summary>Every language file of the project, by name. One that cannot be read is among them with its
+        /// <see cref="Problem"/>. <paramref name="beside"/>: next to the settings file itself, as with the layout file.</summary>
+        public static List<OwnLanguage> List(string settingsPath, bool beside = false)
         {
             var found = new List<OwnLanguage>();
             if (string.IsNullOrEmpty(settingsPath)) return found;
             try
             {
-                string folder = Folder(settingsPath);
+                ProjectFolder.Settle(settingsPath, beside);
+                string folder = ProjectFolder.Of(settingsPath, beside);
                 if (!Directory.Exists(folder)) return found;
                 foreach (var file in Directory.GetFiles(folder, FilePrefix + "*.json"))
                 {
@@ -88,13 +87,13 @@ namespace UIFramework
 
         /// <summary>A new language under this name, laid over <paramref name="baseCode"/>; <paramref name="copy"/>: the
         /// texts it starts with. Not written yet. Null for a name that makes no file name.</summary>
-        public static OwnLanguage Create(string settingsPath, string name, string baseCode, JObject copy = null)
+        public static OwnLanguage Create(string settingsPath, string name, string baseCode, JObject copy = null, bool beside = false)
         {
             string slug = SlugOf(name);
             if (slug == null || string.IsNullOrEmpty(settingsPath)) return null;
             var language = new OwnLanguage
             {
-                Path = System.IO.Path.Combine(Folder(settingsPath), FilePrefix + slug + ".json"),
+                Path = System.IO.Path.Combine(ProjectFolder.Of(settingsPath, beside), FilePrefix + slug + ".json"),
                 Slug = slug,
                 Root = new JObject()
             };

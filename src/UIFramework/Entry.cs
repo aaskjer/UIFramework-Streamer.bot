@@ -50,6 +50,7 @@ namespace UIFramework
             var schema = Schema.Parse(schemaJson);
             var spec = SpecFor(schema, settingsPath);
             spec.HostBuildsPages = false;   // a settings action hands over a schema, never a page of its own
+            spec.FilesBeside = ProjectFolder.Beside(stubVersion);
             if (!string.IsNullOrWhiteSpace(specJson) && SpecJson.Root(specJson).Count > 0)
                 spec.ReadProblems.Add("The settings action passed a window of its own (a spec). That is no longer read: the window is the one the project declares in UiSchema.Window.");
             // A window that declares no log prefix writes with the settings action's, so a game's lines read the same
@@ -117,7 +118,7 @@ namespace UIFramework
         /// <summary>Resolve without opening: fills pages, defaults, messages and aliases on the spec.</summary>
         public static void Prepare(WindowSpec spec, Schema schema)
         {
-            var layout = !string.IsNullOrEmpty(spec.SettingsPath) ? LayoutFile.Load(spec.SettingsPath) : new LayoutFile("layout");
+            var layout = !string.IsNullOrEmpty(spec.SettingsPath) ? LayoutFile.Load(spec.SettingsPath, spec.FilesBeside) : new LayoutFile("layout");
             // Every language there are texts for: the conventions' (in the DLL or beside Streamer.bot) and the game's
             // own. Where the game brought none, its own wording stays English and the rest is translated.
             // A code stands for the language it names, spelt as that language is here: a game's Lang("pt-br"), or
@@ -135,9 +136,9 @@ namespace UIFramework
                 if (!spec.Languages.Contains(spec.Language))
                     spec.Languages.Add(spec.Language);
             }
-            // The languages of the user's own next to the settings file (OwnLanguage): each is laid over the language it
+            // The languages of the user's own beside the layout file (OwnLanguage): each is laid over the language it
             // names as its base, and is offered beside the others unless the window names its language itself.
-            var found = string.IsNullOrEmpty(spec.SettingsPath) ? new List<OwnLanguage>() : OwnLanguage.List(spec.SettingsPath);
+            var found = string.IsNullOrEmpty(spec.SettingsPath) ? new List<OwnLanguage>() : OwnLanguage.List(spec.SettingsPath, spec.FilesBeside);
             var real = spec.Languages.ToList();
             spec.OwnLanguages = string.IsNullOrEmpty(spec.Language) ? found.Where(o => o.Problem == null).ToList() : new List<OwnLanguage>();
             spec.OwnLanguage = spec.OwnLanguages.FirstOrDefault(o => string.Equals(o.Code, layout.Language?.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -166,7 +167,17 @@ namespace UIFramework
             spec.Conventions = conventions;
             spec.Layout = layout;
             Text.Use(conventions.Lang);
+            // The window without the user's layout first, for the declared layout the shell writes beside the layout
+            // file (LayoutDefault). Not in the customise mode, where every change resolves again.
+            bool declared = !string.IsNullOrEmpty(spec.SettingsPath) && !spec.Customizing;
+            if (declared && !spec.Locked)
+            {
+                Resolve.Apply(spec, schema, conventions, null);
+                spec.DeclaredLayout = LayoutDefault.Of(spec, string.IsNullOrEmpty(spec.Language) ? "en" : null);
+            }
             Resolve.Apply(spec, schema, conventions, spec.Locked ? null : layout);
+            if (declared && spec.Locked)
+                spec.DeclaredLayout = LayoutDefault.Of(spec, string.IsNullOrEmpty(spec.Language) ? "en" : null);
             if (conventions.LoadProblem != null)
                 spec.Problems.Add(conventions.LoadProblem);
             foreach (var unread in found.Where(o => o.Problem != null))

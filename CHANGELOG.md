@@ -6,6 +6,33 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
 follows it go to `lib/v2/latest.json`.
 
+## [2.9.0] - 2026-12-04
+
+The window keeps its files in a folder of their own, `UIFramework` next to the project's settings file, and writes
+the layout the project declares beside the layout file, to read and copy from. The folder comes with the settings
+action 0.4.0. `MinHostStub` stays 0.1.0: a project on an older settings action keeps its files where they were.
+
+### Added
+
+- **The declared layout as a file.** `uiframework.layout.default.json` beside the layout file holds the window as
+  the project declares it, in the layout file's shape: every page, group, field and section with where it sits, an
+  entry on each line. Whoever writes `uiframework.layout.json` by hand copies an entry over and changes it there.
+  The window writes the file anew when it opens and when the customise mode is left, and never reads it. Each
+  entry has a `name`, what the window calls the thing in its language; the layout file does not read it, so an
+  entry copied as it is changes nothing and pins no name. A locked window names only what it reads.
+
+### Changed
+
+- **The window's files lie in the folder `UIFramework`** next to the settings file: `uiframework.layout.json`, the
+  languages of the user's own (`uiframework.lang.<name>.json`) and the declared layout. What an earlier version
+  left next to the settings file moves there when the window opens; a file the folder has already is not replaced.
+  This needs the settings action 0.4.0, which looks for the layout file there. With an older one everything stays
+  next to the settings file, where that settings action keeps its note for the header pill, a skipped version and
+  `autoUpdate`.
+- **Settings action 0.4.0.** It reads and writes the layout file where the UIFramework that shows the window looks
+  for it: in the folder from 2.9.0 on, next to the settings file before. Nothing else changed, and no project has
+  to follow.
+
 ## [2.8.0] - 2026-12-03
 
 The customise mode moves a whole section and sets sections side by side, and the names given in it are kept as a

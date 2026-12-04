@@ -132,7 +132,8 @@ what users can change, [docs/Conventions.md](docs/Conventions.md) the keys and t
    global emotes. [docs/Conventions.md](docs/Conventions.md) lists them and explains how to add a language.
 2. **The project's schema:** its settings and its window, answered on request through its host block.
 3. **The settings action:** the generic stub, the same file in every project.
-4. **`uiframework.layout.json`** next to the settings file: the user's changes. Survives every import.
+4. **`uiframework.layout.json`** in the folder `UIFramework` next to the settings file: the user's changes.
+   Survives every import.
 
 ## 🛠️ Development
 
