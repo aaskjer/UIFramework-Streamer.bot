@@ -1,6 +1,6 @@
 {
   "host": "hangman",
-  "version": "v13.3.3",
+  "version": "v13.4.0",
   "settingsFile": "Chat Games/Hangman Game/configs.json",
   "settings": [
     {
@@ -268,7 +268,7 @@
       "page": "game",
       "section": "Evil Hangman",
       "label": "Glitch duration",
-      "help": "How long the overlay glitches: the old word breaks up, scrambles and the new one decodes, then the surviving letter lights up. Chat only hears about the swap once the glitch has played out, and guesses are ignored until then. 0 = swap without the effect and announce it at once.",
+      "help": "How long the overlay glitches: the old word breaks up, scrambles and the new one decodes, then the surviving letter lights up. Chat only hears about the swap once the glitch has played out, and guesses are ignored until then; the round's time stands still meanwhile. 0 = swap without the effect and announce it at once.",
       "min": 0.0,
       "requires": "evilEnabled",
       "aliases": [
@@ -4175,7 +4175,7 @@
         },
         "evilGlitchSeconds": {
           "label": "Glitch-Dauer",
-          "help": "Wie lange das Overlay flackert: das alte Wort zerfällt, verwürfelt sich, das neue entschlüsselt sich, dann leuchtet der überlebende Buchstabe auf. Der Chat erfährt vom Tausch erst nach dem Glitch, Versuche werden solange ignoriert. 0 = ohne Effekt tauschen und sofort ansagen."
+          "help": "Wie lange das Overlay flackert: das alte Wort zerfällt, verwürfelt sich, das neue entschlüsselt sich, dann leuchtet der überlebende Buchstabe auf. Der Chat erfährt vom Tausch erst nach dem Glitch, Versuche werden solange ignoriert, und die Rundenzeit steht still. 0 = ohne Effekt tauschen und sofort ansagen."
         },
         "autoStartEnabled": {
           "label": "Runden automatisch starten",
