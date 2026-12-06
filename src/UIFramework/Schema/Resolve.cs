@@ -97,7 +97,10 @@ namespace UIFramework
                     setting.Hint = lang.Text(setting.Hint);
                     if (setting.Options != null)
                         foreach (var option in setting.Options)
+                        {
+                            option.Declared = option.Declared ?? option.Label;
                             option.Label = lang.Text(option.Label);
+                        }
                 }
                 asDeclared.Add((setting.Key, setting.Page, setting.Order, setting.Section, setting.Hidden));
                 declaredOrder[setting.Key] = setting.Order;

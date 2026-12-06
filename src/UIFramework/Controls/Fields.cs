@@ -595,7 +595,10 @@ namespace UIFramework
         /// <param name="suggest">Names to offer under the box (a grouplist's Streamer.bot groups): called once, when the
         /// box first gets the cursor, with where the names go, at once or when they are there. Null: none, and the
         /// field is a plain name list.</param>
-        public FrameworkElement NameList(string label, string key, string hint, string tooltip, Action<Action<List<string>>> suggest = null)
+        /// <param name="symbols">The symbols the setting's options name: one typed on its own goes in as its name, and
+        /// a comma, a semicolon or an @ typed into the empty box is taken as the symbol, not as a separator. A name
+        /// that means a symbol the list has already is not added again. Null: names go in as typed.</param>
+        public FrameworkElement NameList(string label, string key, string hint, string tooltip, Action<Action<List<string>>> suggest = null, SymbolNames symbols = null)
         {
             var store = new TextBox { Text = String(key), Tag = new FieldTag(key, FieldKind.String), Visibility = Visibility.Collapsed };
             _parts.Boxes[key] = store;
@@ -626,14 +629,16 @@ namespace UIFramework
 
             void Commit()
             {
-                var added = SplitNames(input.Text.Replace(';', ',')).Select(n => n.TrimStart('@').Trim()).Where(n => n.Length > 0).ToList();
+                string symbol = symbols?.Named(input.Text);
+                var added = symbol != null ? new List<string> { symbol }
+                    : SplitNames(input.Text.Replace(';', ',')).Select(n => symbols?.Named(n) ?? n.TrimStart('@').Trim()).Where(n => n.Length > 0).ToList();
                 if (input.Text.Length > 0)
                     input.Text = "";
                 if (added.Count == 0)
                     return;
                 var names = SplitNames(store.Text);
                 foreach (var n in added)
-                    if (!ContainsName(names, n))
+                    if (symbols == null ? !ContainsName(names, n) : !names.Any(have => symbols.Same(have, n)))
                         names.Add(n);
                 store.Text = string.Join(",", names);
             }
@@ -645,7 +650,12 @@ namespace UIFramework
                 if (offered != null && offered.Press(e.Key)) e.Handled = true;
                 else if (e.Key == Key.Enter) { Commit(); e.Handled = true; }
             };
-            input.PreviewTextInput += (sender, e) => { if (e.Text == ",") { Commit(); e.Handled = true; } };
+            input.PreviewTextInput += (sender, e) =>
+            {
+                if (e.Text != "," || (symbols != null && symbols.Has(e.Text) && input.Text.Trim().Length == 0)) return;
+                Commit();
+                e.Handled = true;
+            };
             input.LostKeyboardFocus += (sender, e) => Commit();
             store.TextChanged += (sender, e) => Draw();
             _parts.AddNameCommit(Commit);

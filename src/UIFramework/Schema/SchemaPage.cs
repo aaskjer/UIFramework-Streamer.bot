@@ -383,7 +383,7 @@ namespace UIFramework
                     element = f.StringComboField(label, s.Key, CountryOptions(ctx, s, f.String(s.Key)), tip);
                     break;
                 case "namelist":
-                    element = Stack(Ui.SmallLabel(label, 6), f.NameList(label, s.Key, Text.T("field.namelist.hint"), tip));
+                    element = Stack(Ui.SmallLabel(label, 6), f.NameList(label, s.Key, Text.T("field.namelist.hint"), tip, symbols: SymbolNames.From(s.Options)));
                     break;
                 case "grouplist":
                     element = Stack(Ui.SmallLabel(label, 6), f.NameList(label, s.Key, Text.T("field.grouplist.hint"), tip, names => StreamerBotGroups(ctx, names)));
