@@ -6,6 +6,22 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
 follows it go to `lib/v2/latest.json`.
 
+## [2.10.0] - 2026-12-06
+
+A name list takes a symbol by its name. It comes with the DLL: the host block and the settings action stay as they
+are (0.4.0), and `MinHostStub` stays 0.1.0.
+
+### Added
+
+- **A symbol goes into a name list by its name.** A `namelist` whose `options` name symbols, one character and a
+  name each (`",|Comma"`, `"'|Apostrophe"`; several characters may share a name), takes a symbol typed on its own as
+  that name, in the window's language: a comma and Enter make the chip *Komma* in a German window. A comma, a
+  semicolon or an @ typed into the empty box is the symbol, not a separator; behind a name a comma still adds the
+  name. A name that means a symbol the list has already (the character, its name in the declared language or the
+  window's, another character of the same name) is not added again. The list is stored as before, its names
+  comma-separated, and a name list without such options works as it did. An older DLL takes the character as typed
+  and a lone comma not at all.
+
 ## [2.9.0] - 2026-12-04
 
 The window keeps its files in a folder of their own, `UIFramework` next to the project's settings file, and writes

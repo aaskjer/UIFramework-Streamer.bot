@@ -55,6 +55,38 @@
       ]
     },
     {
+      "key": "allowMultipleRounds",
+      "default": true,
+      "page": "game",
+      "section": "Several rounds",
+      "label": "Allow several rounds in a row",
+      "help": "'!hangman 3' plays three rounds in a row. Off, and every start plays exactly one.",
+      "row": "series"
+    },
+    {
+      "key": "maxRoundsPerCommand",
+      "default": 5,
+      "page": "game",
+      "section": "Several rounds",
+      "label": "Max per command",
+      "help": "The ceiling for a number typed into the start command.",
+      "min": 1.0,
+      "max": 50.0,
+      "requires": "allowMultipleRounds",
+      "row": "series"
+    },
+    {
+      "key": "delayBetweenRoundsSeconds",
+      "default": 10,
+      "kind": "duration",
+      "page": "game",
+      "section": "Several rounds",
+      "label": "Pause between rounds",
+      "help": "How long after one round ends the next one of the run starts. With the overlay on, at least as long as it keeps the final word.",
+      "min": 0.0,
+      "requires": "allowMultipleRounds"
+    },
+    {
       "key": "hintEnabled",
       "default": true,
       "page": "game",
@@ -244,6 +276,29 @@
       ]
     },
     {
+      "key": "evilWrongPenaltyEnabled",
+      "default": false,
+      "page": "game",
+      "section": "Evil Hangman",
+      "label": "Wrong guesses cost points",
+      "help": "While Evil Hangman is on, a viewer loses for every wrong guess what a right letter would have paid them: once per life lost, so twice for a wrong whole word. Never more than they have.",
+      "requires": "evilEnabled",
+      "row": "evilPenalty"
+    },
+    {
+      "key": "evilWrongPenaltyPercent",
+      "default": 100.0,
+      "kind": "percent",
+      "page": "game",
+      "section": "Evil Hangman",
+      "label": "Penalty",
+      "help": "How much of 'Points per letter' a wrong guess costs, times the blitz multiplier in a blitz. 100 = exactly what a right letter pays.",
+      "min": 0.0,
+      "max": 1000.0,
+      "requires": "evilEnabled && evilWrongPenaltyEnabled",
+      "row": "evilPenalty"
+    },
+    {
       "key": "autoStartEnabled",
       "default": false,
       "page": "automation",
@@ -283,6 +338,18 @@
       "aliases": [
         "AutoStartMinChatLines"
       ]
+    },
+    {
+      "key": "autoStartRounds",
+      "default": 1,
+      "page": "automation",
+      "section": "Rounds that start themselves",
+      "label": "Rounds each time",
+      "help": "How many rounds in a row one turn of the timer plays. Always one while 'Allow several rounds in a row' is off on the Game page.",
+      "min": 1.0,
+      "max": 50.0,
+      "requires": "autoStartEnabled",
+      "row": "auto"
     },
     {
       "key": "autoStartRandom",
@@ -560,6 +627,59 @@
       ]
     },
     {
+      "key": "jackpotEnabled",
+      "default": false,
+      "page": "game",
+      "section": "Jackpot",
+      "label": "Jackpot",
+      "help": "Every round chat loses fills a pot with a share of what its win would have paid. It is won only at the end of several rounds in a row, never in a single round."
+    },
+    {
+      "key": "jackpotAwardTo",
+      "default": "letters",
+      "kind": "options",
+      "page": "game",
+      "section": "Jackpot",
+      "label": "The pot goes to",
+      "help": "Whoever found the most single letters, or solved the most words, in the rounds of the run. A tie shares it.",
+      "requires": "jackpotEnabled",
+      "options": [
+        {
+          "value": "letters",
+          "label": "Most letters found"
+        },
+        {
+          "value": "solves",
+          "label": "Most words solved"
+        }
+      ]
+    },
+    {
+      "key": "jackpotMinRounds",
+      "default": 3,
+      "page": "game",
+      "section": "Jackpot",
+      "label": "Only from this many rounds",
+      "help": "The pot is only given out at the end of a run of at least this many rounds; a shorter run leaves it standing.",
+      "min": 2.0,
+      "max": 50.0,
+      "requires": "jackpotEnabled",
+      "row": "jackpot"
+    },
+    {
+      "key": "jackpotGrowPercent",
+      "default": 50.0,
+      "kind": "percent",
+      "page": "game",
+      "section": "Jackpot",
+      "label": "Grows per lost round by",
+      "help": "Which share of the win the lost round would have paid (word scaling, blitz and stake included, role boosts not) goes into the pot. Below 100, so losing on purpose cannot fill the pot faster than winning pays.",
+      "min": 0.0,
+      "max": 100.0,
+      "requires": "jackpotEnabled",
+      "row": "jackpot"
+    },
+    {
       "key": "minDifficulty",
       "default": 1,
       "page": "words",
@@ -593,6 +713,209 @@
       "help": "Categories the game never draws from: type one as it is spelled in the list below and press Enter. Every other category is in play.",
       "aliases": [
         "ExcludedCategories"
+      ]
+    },
+    {
+      "key": "excludedSymbols",
+      "default": "Apostrophe",
+      "kind": "namelist",
+      "page": "words",
+      "section": "Symbols",
+      "label": "Symbols left out",
+      "help": "Characters chat never sees in a word, neither masked nor in clear, and never has to guess; apostrophes are among them. Type one and press Enter: it is listed by its name, a comma becomes Comma. A name works too, and so does any other single character.",
+      "options": [
+        {
+          "value": "'",
+          "label": "Apostrophe"
+        },
+        {
+          "value": "’",
+          "label": "Apostrophe"
+        },
+        {
+          "value": "‘",
+          "label": "Apostrophe"
+        },
+        {
+          "value": "`",
+          "label": "Apostrophe"
+        },
+        {
+          "value": "´",
+          "label": "Apostrophe"
+        },
+        {
+          "value": "ʼ",
+          "label": "Apostrophe"
+        },
+        {
+          "value": ",",
+          "label": "Comma"
+        },
+        {
+          "value": ".",
+          "label": "Full stop"
+        },
+        {
+          "value": ";",
+          "label": "Semicolon"
+        },
+        {
+          "value": ":",
+          "label": "Colon"
+        },
+        {
+          "value": "!",
+          "label": "Exclamation mark"
+        },
+        {
+          "value": "?",
+          "label": "Question mark"
+        },
+        {
+          "value": "-",
+          "label": "Hyphen"
+        },
+        {
+          "value": "–",
+          "label": "Dash"
+        },
+        {
+          "value": "—",
+          "label": "Dash"
+        },
+        {
+          "value": "_",
+          "label": "Underscore"
+        },
+        {
+          "value": "/",
+          "label": "Slash"
+        },
+        {
+          "value": "\\",
+          "label": "Backslash"
+        },
+        {
+          "value": "&",
+          "label": "Ampersand"
+        },
+        {
+          "value": "+",
+          "label": "Plus sign"
+        },
+        {
+          "value": "*",
+          "label": "Asterisk"
+        },
+        {
+          "value": "#",
+          "label": "Hash"
+        },
+        {
+          "value": "%",
+          "label": "Percent sign"
+        },
+        {
+          "value": "$",
+          "label": "Dollar sign"
+        },
+        {
+          "value": "€",
+          "label": "Euro sign"
+        },
+        {
+          "value": "£",
+          "label": "Pound sign"
+        },
+        {
+          "value": "§",
+          "label": "Section sign"
+        },
+        {
+          "value": "\"",
+          "label": "Quotation mark"
+        },
+        {
+          "value": "„",
+          "label": "Quotation mark"
+        },
+        {
+          "value": "“",
+          "label": "Quotation mark"
+        },
+        {
+          "value": "”",
+          "label": "Quotation mark"
+        },
+        {
+          "value": "«",
+          "label": "Quotation mark"
+        },
+        {
+          "value": "»",
+          "label": "Quotation mark"
+        },
+        {
+          "value": "(",
+          "label": "Parenthesis"
+        },
+        {
+          "value": ")",
+          "label": "Parenthesis"
+        },
+        {
+          "value": "[",
+          "label": "Square bracket"
+        },
+        {
+          "value": "]",
+          "label": "Square bracket"
+        },
+        {
+          "value": "{",
+          "label": "Curly bracket"
+        },
+        {
+          "value": "}",
+          "label": "Curly bracket"
+        },
+        {
+          "value": "<",
+          "label": "Angle bracket"
+        },
+        {
+          "value": ">",
+          "label": "Angle bracket"
+        },
+        {
+          "value": "=",
+          "label": "Equals sign"
+        },
+        {
+          "value": "~",
+          "label": "Tilde"
+        },
+        {
+          "value": "^",
+          "label": "Caret"
+        },
+        {
+          "value": "@",
+          "label": "At sign"
+        },
+        {
+          "value": "·",
+          "label": "Middle dot"
+        },
+        {
+          "value": "…",
+          "label": "Ellipsis"
+        },
+        {
+          "value": "°",
+          "label": "Degree sign"
+        }
       ]
     },
     {
@@ -1069,6 +1392,30 @@
       ]
     },
     {
+      "key": "overlayStyle",
+      "default": "classic",
+      "kind": "options",
+      "page": "overlay",
+      "section": "Appearance",
+      "label": "Design",
+      "help": "Classic: the hangman figure beside the word. Lower third: a bar across the bottom of the source, in the background colour; while the background opacity is 0 the bar takes 85 %. Minimal: the letters on lines, nothing behind them. Lower third and minimal leave the figure out, the hearts count the lives.",
+      "requires": "overlayEnabled",
+      "options": [
+        {
+          "value": "classic",
+          "label": "Classic: the figure beside the word"
+        },
+        {
+          "value": "lower",
+          "label": "Lower third: a bar along the bottom"
+        },
+        {
+          "value": "minimal",
+          "label": "Minimal: letters on lines, no panel"
+        }
+      ]
+    },
+    {
       "key": "overlayScalePercent",
       "default": 100.0,
       "kind": "double",
@@ -1274,6 +1621,33 @@
       ]
     },
     {
+      "key": "overlayShowTimer",
+      "default": true,
+      "page": "overlay",
+      "section": "Show on overlay",
+      "label": "Time left",
+      "help": "Shows how long the round runs before it ends by itself. Only with a round duration above 0, and in blitz rounds.",
+      "requires": "overlayEnabled"
+    },
+    {
+      "key": "overlayShowRound",
+      "default": true,
+      "page": "overlay",
+      "section": "Show on overlay",
+      "label": "Round of a run",
+      "help": "Shows which round is on when several rounds play in a row.",
+      "requires": "overlayEnabled"
+    },
+    {
+      "key": "overlayShowJackpot",
+      "default": true,
+      "page": "overlay",
+      "section": "Show on overlay",
+      "label": "Jackpot",
+      "help": "Shows how full the pot is when several rounds play in a row, while it can be won in them.",
+      "requires": "overlayEnabled"
+    },
+    {
       "key": "obsConnectionId",
       "default": 0,
       "page": "overlay",
@@ -1443,6 +1817,28 @@
       "aliases": [
         "ChannelPointPayoutMultiplier"
       ]
+    },
+    {
+      "key": "multiRoundRewardId",
+      "default": "",
+      "page": "access",
+      "section": "Channel points (Twitch)",
+      "label": "Reward ID (several rounds)",
+      "help": "An optional second reward that plays several rounds from one redemption. Leave it blank if you only want single rounds. It plays one round while 'Allow several rounds in a row' is off on the Game page.",
+      "requires": "allowChannelPointStart",
+      "row": "multi"
+    },
+    {
+      "key": "maxRoundsPerRedeem",
+      "default": 3,
+      "page": "access",
+      "section": "Channel points (Twitch)",
+      "label": "Max per redeem",
+      "help": "The ceiling for that reward. Turn on 'Require Viewer to Enter Text' on the Twitch reward and viewers type the number themselves, clamped to this. Leave it off and every redemption plays the ceiling. Its stake is the fixed stake or the reward's cost, spread over the rounds.",
+      "min": 1.0,
+      "max": 50.0,
+      "requires": "allowChannelPointStart",
+      "row": "multi"
     },
     {
       "key": "refundFailedRedemptions",
@@ -2111,6 +2507,134 @@
       ]
     },
     {
+      "key": "msgSeriesStarted",
+      "default": "🎬 {rounds} rounds of Hangman in a row - get ready!",
+      "kind": "template",
+      "page": "messages",
+      "group": "Several rounds",
+      "label": "Run started",
+      "help": "Sent once when a start queues several rounds in a row.",
+      "placeholders": [
+        "rounds",
+        "user",
+        "pointsName"
+      ]
+    },
+    {
+      "key": "msgSeriesRoundHeader",
+      "default": "📍 Round {current} of {total}",
+      "kind": "template",
+      "page": "messages",
+      "group": "Several rounds",
+      "label": "Round header",
+      "help": "Sent right before each round of a run, so chat can see how far along it is. Never for a single round.",
+      "placeholders": [
+        "current",
+        "total"
+      ]
+    },
+    {
+      "key": "msgSeriesFinished",
+      "default": "🏁 All {total} rounds played - thanks for playing!",
+      "kind": "template",
+      "page": "messages",
+      "group": "Several rounds",
+      "label": "Run finished",
+      "help": "Sent once after the last round of a run has ended.",
+      "placeholders": [
+        "total"
+      ]
+    },
+    {
+      "key": "msgSeriesCancelled",
+      "default": "🛑 The remaining {remaining} round(s) were cancelled.",
+      "kind": "template",
+      "page": "messages",
+      "group": "Several rounds",
+      "label": "Run cancelled",
+      "help": "Sent when queued rounds are dropped: a moderator stopped, a round ran out with not a single guess, or no word could be drawn.",
+      "placeholders": [
+        "remaining",
+        "total"
+      ]
+    },
+    {
+      "key": "msgSeriesClamped",
+      "default": "@{user}, {requested} is above the limit - playing {rounds} rounds instead.",
+      "kind": "template",
+      "page": "messages",
+      "group": "Several rounds",
+      "label": "Too many asked for",
+      "help": "Sent when somebody asks for more rounds than the limit allows. The run still plays, at the limit.",
+      "placeholders": [
+        "user",
+        "requested",
+        "rounds"
+      ]
+    },
+    {
+      "key": "msgJackpotAnnounce",
+      "default": "💰 Jackpot in play: {jackpot} {pointsName}!",
+      "kind": "template",
+      "page": "messages",
+      "group": "Jackpot",
+      "label": "Pot in play",
+      "help": "Sent as a run starts in which the jackpot can be won and holds something.",
+      "placeholders": [
+        "jackpot",
+        "pointsName",
+        "rounds"
+      ]
+    },
+    {
+      "key": "msgJackpotGrown",
+      "default": "💰 The jackpot grows by {added} to {jackpot} {pointsName}!",
+      "kind": "template",
+      "page": "messages",
+      "group": "Jackpot",
+      "label": "Pot grown",
+      "help": "Sent after a lost round when the pot has grown. Clear this box to say nothing.",
+      "placeholders": [
+        "added",
+        "jackpot",
+        "pointsName"
+      ]
+    },
+    {
+      "key": "msgJackpotWonLetters",
+      "default": "💰 JACKPOT! @{user} found the most letters ({count}) and wins {points} {pointsName}!",
+      "kind": "template",
+      "page": "messages",
+      "group": "Jackpot",
+      "label": "Pot won (letters)",
+      "help": "Sent at the end of a run when the most letters win the pot.",
+      "placeholders": [
+        "user",
+        "count",
+        "points",
+        "pointsName",
+        "jackpot",
+        "rounds"
+      ]
+    },
+    {
+      "key": "msgJackpotWonWords",
+      "default": "💰 JACKPOT! @{user} solved the most words ({count}) and wins {points} {pointsName}!",
+      "kind": "template",
+      "page": "messages",
+      "group": "Jackpot",
+      "label": "Pot won (words)",
+      "help": "Sent at the end of a run when the most solved words win the pot.",
+      "placeholders": [
+        "user",
+        "count",
+        "points",
+        "pointsName",
+        "jackpot",
+        "rounds"
+      ]
+    },
+    {
       "key": "msgBlitzStart",
       "default": "⚡ BLITZ ROUND! {seconds}s, {lives} lives, every point pays x{multiplier}! Category: {category} | Word: {masked} | Guess with !g <letter or word>",
       "kind": "template",
@@ -2177,6 +2701,20 @@
       ],
       "aliases": [
         "MsgEvilSwap"
+      ]
+    },
+    {
+      "key": "msgEvilPenalty",
+      "default": "💸 @{user} loses {points} {pointsName} for the wrong guess!",
+      "kind": "template",
+      "page": "messages",
+      "group": "Evil Hangman",
+      "label": "Wrong guess penalty",
+      "help": "Sent after a wrong guess that cost points. Clear this box to say nothing.",
+      "placeholders": [
+        "user",
+        "points",
+        "pointsName"
       ]
     },
     {
@@ -2770,7 +3308,15 @@
       "streak": "3",
       "beststreak": "5",
       "streakbonus": "20",
-      "users": "alice (4), bob (3)"
+      "users": "alice (4), bob (3)",
+      "rounds": "3",
+      "current": "2",
+      "total": "3",
+      "remaining": "1",
+      "requested": "9",
+      "jackpot": "1,250",
+      "added": "250",
+      "count": "7"
     },
     "answers": {
       "importWords": {
@@ -2879,7 +3425,15 @@
         "ANTICHEAT",
         "ADDICTED",
         "FREE-START",
-        "FREE-END"
+        "FREE-END",
+        "SERIES-START",
+        "SERIES-NEXT",
+        "SERIES-END",
+        "SERIES-STOP",
+        "SERIES-WAIT",
+        "JACKPOT-GROW",
+        "JACKPOT-WIN",
+        "PENALTY"
       ],
       "platforms": [
         "twitch",
@@ -2888,7 +3442,8 @@
       ],
       "styles": {
         "GAME-OVER": "muted",
-        "MISS-*": "warning"
+        "MISS-*": "warning",
+        "PENALTY": "warning"
       }
     },
     "help": [
@@ -2900,7 +3455,7 @@
           },
           {
             "command": "!hangman",
-            "what": "starts a round (also !hm); !hangman blitz forces a blitz round, if allowed."
+            "what": "starts a round (also !hm); !hangman blitz forces a blitz round, if allowed; !hangman 3 plays three rounds in a row, if several rounds are allowed."
           },
           {
             "command": "!g e",
@@ -2931,7 +3486,10 @@
             "note": "'Win pays' for the whole word, scaled up for harder and longer words when word scaling is on, times the blitz multiplier in a blitz, plus a streak bonus, then the subscriber or VIP boost; an addicted viewer loses a share. Every revealed letter can pay its own reward. A channel point stake comes back times the stake payout multiplier, in your currency."
           },
           {
-            "note": "Which words play: the difficulty range and the categories on the Words page. The hint stored with a word is revealed after enough wrong guesses."
+            "note": "Which words play: the difficulty range and the categories on the Words page. The hint stored with a word is revealed after enough wrong guesses. Apostrophes and the symbols left out on the Words page are neither masked nor shown, and never have to be guessed."
+          },
+          {
+            "note": "The jackpot grows with every round chat loses, by a share of what its win would have paid. It is won only at the end of several rounds in a row, by whoever found the most letters or solved the most words in them."
           }
         ]
       },
@@ -2939,7 +3497,7 @@
         "heading": "Blitz and Evil",
         "lines": [
           {
-            "note": "A blitz round is short, has fewer lives and multiplies every point; it comes by chance or on '!hangman blitz'. Evil Hangman swaps the word mid-round once chat has burned through part of its lives: the overlay glitches, every guess is wiped except one revealed letter, and chat only hears about it once the glitch is over."
+            "note": "A blitz round is short, has fewer lives and multiplies every point; it comes by chance or on '!hangman blitz'. Evil Hangman swaps the word mid-round once chat has burned through part of its lives: the overlay glitches, every guess is wiped except one revealed letter, and chat only hears about it once the glitch is over. With 'Wrong guesses cost points' on, a wrong guess costs what a right letter would have paid."
           }
         ]
       },
@@ -3373,6 +3931,10 @@
             "text": "in: true forces a blitz round"
           },
           {
+            "name": "hangmanRounds",
+            "text": "in: how many rounds in a row"
+          },
+          {
             "name": "hangmanStarted",
             "text": "out: whether a round began"
           },
@@ -3405,6 +3967,42 @@
       },
       "texts": {
         "Ad breaks": "Werbepausen",
+        "Several rounds": "Mehrere Runden",
+        "Jackpot": "Gewinntopf",
+        "Symbols": "Zeichen",
+        "Most letters found": "Die meisten gefundenen Buchstaben",
+        "Most words solved": "Die meisten gelösten Wörter",
+        "Apostrophe": "Apostroph",
+        "Comma": "Komma",
+        "Full stop": "Punkt",
+        "Semicolon": "Semikolon",
+        "Colon": "Doppelpunkt",
+        "Exclamation mark": "Ausrufezeichen",
+        "Question mark": "Fragezeichen",
+        "Hyphen": "Bindestrich",
+        "Dash": "Gedankenstrich",
+        "Underscore": "Unterstrich",
+        "Slash": "Schrägstrich",
+        "Ampersand": "Und-Zeichen",
+        "Plus sign": "Pluszeichen",
+        "Asterisk": "Sternchen",
+        "Hash": "Raute",
+        "Percent sign": "Prozentzeichen",
+        "Dollar sign": "Dollarzeichen",
+        "Euro sign": "Eurozeichen",
+        "Pound sign": "Pfundzeichen",
+        "Section sign": "Paragrafzeichen",
+        "Quotation mark": "Anführungszeichen",
+        "Parenthesis": "Runde Klammer",
+        "Square bracket": "Eckige Klammer",
+        "Curly bracket": "Geschweifte Klammer",
+        "Angle bracket": "Spitze Klammer",
+        "Equals sign": "Gleichheitszeichen",
+        "Caret": "Zirkumflex",
+        "At sign": "At-Zeichen",
+        "Middle dot": "Mittelpunkt",
+        "Ellipsis": "Auslassungspunkte",
+        "Degree sign": "Gradzeichen",
         "Round": "Runde",
         "Time reminder": "Zeiterinnerung",
         "Hints": "Hinweise",
@@ -3462,6 +4060,9 @@
         "Auto: proportional up to 6 lives, gallows above": "Auto: proportional bis 6 Leben, darüber Galgen",
         "Proportional: always 6 parts": "Proportional: immer 6 Teile",
         "Classic + gallows: always 10 parts": "Klassisch + Galgen: immer 10 Teile",
+        "Classic: the figure beside the word": "Klassisch: die Figur neben dem Wort",
+        "Lower third: a bar along the bottom": "Bauchbinde: ein Balken am unteren Rand",
+        "Minimal: letters on lines, no panel": "Schlicht: Buchstaben auf Linien, ohne Fläche",
         "Overlay, from the Overlay page. Off: the game writes no overlay files.": "Overlay, von der Seite Overlay. Aus: das Spiel schreibt keine Overlay-Dateien.",
         "Free mode, from the Game page or !SetFreeHangman. While it is on, letters and the win pay nothing.": "Freier Modus, von der Seite Spiel oder !SetFreeHangman. Solange er an ist, zahlen Buchstaben und der Gewinn nichts.",
         "Who starts a round, from the Access page. Everyone can always guess.": "Wer eine Runde startet, von der Seite Zugriff. Raten darf immer jeder.",
@@ -3747,6 +4348,10 @@
         "overlayFigureMode": {
           "label": "Figur",
           "help": "Proportional zeichnet die klassische Figur aus 6 Teilen, verteilt auf so viele Leben, wie du erlaubst, sodass das letzte Leben sie immer vollendet. Klassisch + Galgen nimmt die 4 Galgenteile als weitere Schritte dazu, passend zu mehr Leben. Auto: proportional bis 6 Leben, darüber mit Galgen."
+        },
+        "overlayStyle": {
+          "label": "Design",
+          "help": "Klassisch: die Hangman-Figur neben dem Wort. Bauchbinde: ein Balken quer über den unteren Rand der Quelle, in der Hintergrundfarbe; solange die Deckkraft des Hintergrunds 0 ist, nimmt der Balken 85 %. Schlicht: die Buchstaben auf Linien, nichts dahinter. Bauchbinde und Schlicht lassen die Figur weg, die Herzen zählen die Leben."
         },
         "overlayScalePercent": {
           "label": "Overlay-Größe",
@@ -4139,6 +4744,110 @@
         "freeGameEndMessage": {
           "label": "Beendet",
           "help": "Einmal gesendet, wenn !EndFreeHangman den freien Modus ausschaltet, in den Chat, aus dem der Befehl kam. Anders ausgeschaltet, etwa per Execute C# Method auf EndFreeGame, geht sie an jede Plattform mit einem Konto in Streamer.bot - an YouTube nur, solange eine Übertragung beobachtet wird."
+        },
+        "allowMultipleRounds": {
+          "label": "Mehrere Runden nacheinander erlauben",
+          "help": "'!hangman 3' spielt drei Runden nacheinander. Aus, und jeder Start spielt genau eine."
+        },
+        "maxRoundsPerCommand": {
+          "label": "Höchstens je Befehl",
+          "help": "Die Obergrenze für eine in den Startbefehl getippte Zahl."
+        },
+        "delayBetweenRoundsSeconds": {
+          "label": "Pause zwischen den Runden",
+          "help": "Wie lange nach dem Ende einer Runde die nächste der Reihe startet. Mit Overlay mindestens so lange, wie es das letzte Wort stehen lässt."
+        },
+        "autoStartRounds": {
+          "label": "Runden je Durchgang",
+          "help": "Wie viele Runden ein Durchgang des Timers nacheinander spielt. Immer eine, solange 'Mehrere Runden nacheinander erlauben' auf der Seite Spiel aus ist."
+        },
+        "jackpotEnabled": {
+          "label": "Gewinntopf",
+          "help": "Jede Runde, die der Chat verliert, füllt den Topf mit einem Teil dessen, was ihr Gewinn gezahlt hätte. Gewonnen wird er nur am Ende mehrerer Runden nacheinander, nie in einer einzelnen Runde."
+        },
+        "jackpotAwardTo": {
+          "label": "Den Topf gewinnt",
+          "help": "Wer in den Runden der Reihe die meisten einzelnen Buchstaben gefunden oder die meisten Wörter vollständig gelöst hat. Bei Gleichstand teilen sie ihn."
+        },
+        "jackpotMinRounds": {
+          "label": "Erst ab so vielen Runden",
+          "help": "Der Topf wird nur am Ende einer Reihe von mindestens so vielen Runden vergeben; eine kürzere Reihe lässt ihn stehen."
+        },
+        "jackpotGrowPercent": {
+          "label": "Wächst je verlorener Runde um",
+          "help": "Welcher Anteil des Gewinns, den die verlorene Runde gezahlt hätte (mit Wortskalierung, Blitz und Einsatz, ohne Rollen-Boni), in den Topf kommt. Unter 100, damit absichtliches Verlieren den Topf nicht schneller füllt, als Gewinnen zahlt."
+        },
+        "evilWrongPenaltyEnabled": {
+          "label": "Falsche Versuche kosten Punkte",
+          "help": "Solange Evil Hangman an ist, verliert ein Zuschauer für jeden falschen Versuch, was ihm ein richtiger Buchstabe gezahlt hätte: je verlorenem Leben einmal, ein falsches ganzes Wort also zweimal. Nie mehr, als er hat."
+        },
+        "evilWrongPenaltyPercent": {
+          "label": "Abzug",
+          "help": "Wie viel von 'Punkte je Buchstabe' ein falscher Versuch kostet, im Blitz mal dem Blitz-Multiplikator. 100 = genau so viel, wie ein richtiger Buchstabe zahlt."
+        },
+        "excludedSymbols": {
+          "label": "Ausgelassene Zeichen",
+          "help": "Zeichen, die der Chat in einem Wort nie sieht, weder maskiert noch im Klartext, und nie raten muss; Apostrophe gehören dazu. Eines tippen und Enter drücken: es steht mit seinem Namen in der Liste, aus einem Komma wird Komma. Ein Name geht auch, ebenso jedes andere einzelne Zeichen."
+        },
+        "multiRoundRewardId": {
+          "label": "Belohnungs-ID (mehrere Runden)",
+          "help": "Eine optionale zweite Belohnung, die mehrere Runden aus einer Einlösung spielt. Leer lassen, wenn du nur einzelne Runden willst. Sie spielt eine Runde, solange 'Mehrere Runden nacheinander erlauben' auf der Seite Spiel aus ist."
+        },
+        "maxRoundsPerRedeem": {
+          "label": "Höchstens je Einlösung",
+          "help": "Die Obergrenze für diese Belohnung. Schalte bei der Twitch-Belohnung 'Require Viewer to Enter Text' ein, und Zuschauer tippen die Zahl selbst, begrenzt hierauf. Lass es aus, und jede Einlösung spielt die Obergrenze. Der Einsatz ist der feste Einsatz oder der Preis der Belohnung, verteilt auf die Runden."
+        },
+        "overlayShowTimer": {
+          "label": "Restzeit",
+          "help": "Zeigt, wie lange die Runde noch läuft, bis sie von selbst endet. Nur mit einer Rundendauer über 0 und in Blitzrunden."
+        },
+        "overlayShowRound": {
+          "label": "Runde der Reihe",
+          "help": "Zeigt bei mehreren Runden nacheinander, die wievielte gerade läuft."
+        },
+        "overlayShowJackpot": {
+          "label": "Gewinntopf",
+          "help": "Zeigt bei mehreren Runden nacheinander, wie voll der Topf ist, solange er in der Reihe gewonnen werden kann."
+        },
+        "msgSeriesStarted": {
+          "label": "Reihe gestartet",
+          "help": "Einmal gesendet, wenn ein Start mehrere Runden nacheinander einreiht."
+        },
+        "msgSeriesRoundHeader": {
+          "label": "Rundenkopf",
+          "help": "Direkt vor jeder Runde einer Reihe gesendet, damit der Chat sieht, wie weit sie ist. Nie bei einer einzelnen Runde."
+        },
+        "msgSeriesFinished": {
+          "label": "Reihe beendet",
+          "help": "Einmal gesendet, nachdem die letzte Runde einer Reihe vorbei ist."
+        },
+        "msgSeriesCancelled": {
+          "label": "Reihe abgebrochen",
+          "help": "Gesendet, wenn eingereihte Runden wegfallen: ein Moderator hat gestoppt, eine Runde lief ohne einen einzigen Versuch ab, oder es gab kein Wort."
+        },
+        "msgSeriesClamped": {
+          "label": "Zu viele angefragt",
+          "help": "Gesendet, wenn jemand mehr Runden will, als die Obergrenze erlaubt. Die Reihe läuft trotzdem, an der Grenze."
+        },
+        "msgJackpotAnnounce": {
+          "label": "Topf im Spiel",
+          "help": "Zum Start einer Reihe gesendet, in der der Gewinntopf gewonnen werden kann und etwas drin ist."
+        },
+        "msgJackpotGrown": {
+          "label": "Topf gewachsen",
+          "help": "Nach einer verlorenen Runde gesendet, wenn der Topf gewachsen ist. Leer lassen, um nichts zu sagen."
+        },
+        "msgJackpotWonLetters": {
+          "label": "Topf gewonnen (Buchstaben)",
+          "help": "Am Ende einer Reihe gesendet, wenn die meisten Buchstaben den Topf gewinnen."
+        },
+        "msgJackpotWonWords": {
+          "label": "Topf gewonnen (Wörter)",
+          "help": "Am Ende einer Reihe gesendet, wenn die meisten gelösten Wörter den Topf gewinnen."
+        },
+        "msgEvilPenalty": {
+          "label": "Abzug für falschen Versuch",
+          "help": "Nach einem falschen Versuch gesendet, wenn er Punkte gekostet hat. Leer lassen, um nichts zu sagen."
         }
       }
     }

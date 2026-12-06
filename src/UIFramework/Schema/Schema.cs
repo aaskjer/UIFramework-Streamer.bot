@@ -399,7 +399,7 @@ namespace UIFramework
         {
             var copy = (Setting)MemberwiseClone();
             copy.Default = Default?.DeepClone();
-            copy.Options = Options?.Select(o => new SettingOption { Value = o.Value, Label = o.Label }).ToList();
+            copy.Options = Options?.Select(o => new SettingOption { Value = o.Value, Label = o.Label, Declared = o.Declared }).ToList();
             copy.Placeholders = Placeholders?.ToList();
             copy.Shows = Shows?.ToDictionary(p => p.Key, p => p.Value.ToList(), StringComparer.Ordinal);
             copy.Columns = Columns?.Select(c => new SettingColumn { Key = c.Key, Kind = c.Kind, Label = c.Label, Platform = c.Platform, ReadOnly = c.ReadOnly }).ToList();
@@ -412,6 +412,9 @@ namespace UIFramework
     public sealed class SettingOption
     {
         public string Value, Label;
+        /// <summary>The label as the project declared it, where the window's language translated <see cref="Label"/>;
+        /// null where it did not.</summary>
+        public string Declared;
 
         public static SettingOption Parse(JToken token)
         {
