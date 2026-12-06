@@ -1392,6 +1392,30 @@
       ]
     },
     {
+      "key": "overlayStyle",
+      "default": "classic",
+      "kind": "options",
+      "page": "overlay",
+      "section": "Appearance",
+      "label": "Design",
+      "help": "Classic: the hangman figure beside the word. Lower third: a bar across the bottom of the source, in the background colour; while the background opacity is 0 the bar takes 85 %. Minimal: the letters on lines, nothing behind them. Lower third and minimal leave the figure out, the hearts count the lives.",
+      "requires": "overlayEnabled",
+      "options": [
+        {
+          "value": "classic",
+          "label": "Classic: the figure beside the word"
+        },
+        {
+          "value": "lower",
+          "label": "Lower third: a bar along the bottom"
+        },
+        {
+          "value": "minimal",
+          "label": "Minimal: letters on lines, no panel"
+        }
+      ]
+    },
+    {
       "key": "overlayScalePercent",
       "default": 100.0,
       "kind": "double",
@@ -4036,6 +4060,9 @@
         "Auto: proportional up to 6 lives, gallows above": "Auto: proportional bis 6 Leben, darüber Galgen",
         "Proportional: always 6 parts": "Proportional: immer 6 Teile",
         "Classic + gallows: always 10 parts": "Klassisch + Galgen: immer 10 Teile",
+        "Classic: the figure beside the word": "Klassisch: die Figur neben dem Wort",
+        "Lower third: a bar along the bottom": "Bauchbinde: ein Balken am unteren Rand",
+        "Minimal: letters on lines, no panel": "Schlicht: Buchstaben auf Linien, ohne Fläche",
         "Overlay, from the Overlay page. Off: the game writes no overlay files.": "Overlay, von der Seite Overlay. Aus: das Spiel schreibt keine Overlay-Dateien.",
         "Free mode, from the Game page or !SetFreeHangman. While it is on, letters and the win pay nothing.": "Freier Modus, von der Seite Spiel oder !SetFreeHangman. Solange er an ist, zahlen Buchstaben und der Gewinn nichts.",
         "Who starts a round, from the Access page. Everyone can always guess.": "Wer eine Runde startet, von der Seite Zugriff. Raten darf immer jeder.",
@@ -4321,6 +4348,10 @@
         "overlayFigureMode": {
           "label": "Figur",
           "help": "Proportional zeichnet die klassische Figur aus 6 Teilen, verteilt auf so viele Leben, wie du erlaubst, sodass das letzte Leben sie immer vollendet. Klassisch + Galgen nimmt die 4 Galgenteile als weitere Schritte dazu, passend zu mehr Leben. Auto: proportional bis 6 Leben, darüber mit Galgen."
+        },
+        "overlayStyle": {
+          "label": "Design",
+          "help": "Klassisch: die Hangman-Figur neben dem Wort. Bauchbinde: ein Balken quer über den unteren Rand der Quelle, in der Hintergrundfarbe; solange die Deckkraft des Hintergrunds 0 ist, nimmt der Balken 85 %. Schlicht: die Buchstaben auf Linien, nichts dahinter. Bauchbinde und Schlicht lassen die Figur weg, die Herzen zählen die Leben."
         },
         "overlayScalePercent": {
           "label": "Overlay-Größe",
