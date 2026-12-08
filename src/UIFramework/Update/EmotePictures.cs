@@ -152,7 +152,7 @@ namespace UIFramework
         /// a Twitch emote comes from (7TV, BTTV, FFZ) goes to <paramref name="onSource"/>, for a hint.</summary>
         public static Image Picture(string platform, string code, IHostHooks hooks, Action<string> onSource = null)
         {
-            var image = new Image { Width = 22, Height = 22, Margin = new Thickness(0, 4, 6, 0), VerticalAlignment = VerticalAlignment.Top };
+            var image = new Decoration { Width = 22, Height = 22, Margin = new Thickness(0, 4, 6, 0), VerticalAlignment = VerticalAlignment.Top };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
             Show(image, platform, code, hooks, onSource);
             return image;

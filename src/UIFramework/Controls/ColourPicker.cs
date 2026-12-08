@@ -214,8 +214,9 @@ namespace UIFramework
             foreach (string hex in Presets)
             {
                 Colours.TryParseHex(hex, out Color colour);
-                var chip = new Border
+                var chip = new Pressable
                 {
+                    Pressed = () => showColour(colour),
                     Width = 20,
                     Height = 20,
                     Margin = new Thickness(0, 0, 6, 0),
@@ -223,11 +224,9 @@ namespace UIFramework
                     Background = new SolidColorBrush(colour),
                     BorderBrush = new SolidColorBrush(Theme.LineStrong),
                     BorderThickness = new Thickness(1),
-                    Cursor = Cursors.Hand,
                     ToolTip = hex
                 };
                 AutomationProperties.SetName(chip, hex);
-                chip.MouseLeftButtonUp += (s, e) => showColour(colour);
                 presets.Children.Add(chip);
             }
 

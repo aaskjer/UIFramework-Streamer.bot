@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using Newtonsoft.Json.Linq;
 
@@ -114,5 +117,51 @@ namespace UIFramework
         /// <summary>A stop's value or a stored one as a number, with a point: "1,000" is none.</summary>
         private static bool IsNumber(string text, out double number) =>
             double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && !double.IsNaN(number);
+
+        // ---- What a screen reader says ----
+
+        /// <summary>The slider's value as words: the caption of the stop it sits on, or a kept value as it is stored.
+        /// Null for a number range, whose number says it.</summary>
+        public string ShownText => Options == null ? null : IsKept || Options.Count == 0 ? StoredText : Options[Index].Label ?? Options[Index].Value ?? "";
+
+        private string _said;
+
+        protected override void OnValueChanged(double oldValue, double newValue)
+        {
+            base.OnValueChanged(oldValue, newValue);
+            string shown = ShownText;
+            if (shown == null || shown == _said) return;
+            string before = _said;
+            _said = shown;
+            UIElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, before ?? "", shown);
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+        /// <summary>A slider over stops says the stop's caption ("Medium"), not its index ("1"): the Value pattern
+        /// beside the range, as UI Automation has it for a slider whose values are words.</summary>
+        private sealed class Peer : SliderAutomationPeer, IValueProvider
+        {
+            public Peer(OptionSlider owner) : base(owner) { }
+
+            private OptionSlider Slider => (OptionSlider)Owner;
+
+            public override object GetPattern(PatternInterface pattern) =>
+                pattern == PatternInterface.Value && Slider.Options != null ? this : base.GetPattern(pattern);
+
+            string IValueProvider.Value => Slider.ShownText ?? "";
+            bool IValueProvider.IsReadOnly => !Slider.IsEnabled;
+
+            /// <summary>A stop by its caption or its value.</summary>
+            void IValueProvider.SetValue(string value)
+            {
+                if (!IsEnabled()) throw new ElementNotEnabledException();
+                int at = Slider.Options.FindIndex(o => string.Equals(o.Label, value, StringComparison.CurrentCultureIgnoreCase));
+                if (at < 0) at = Slider.Options.FindIndex(o => string.Equals(o.Value, value, StringComparison.OrdinalIgnoreCase));
+                if (at < 0) throw new ArgumentException(value);
+                if (at == Slider.Index && Slider.IsKept) Slider.LetGo();
+                else Slider.Value = at;
+            }
+        }
     }
 }

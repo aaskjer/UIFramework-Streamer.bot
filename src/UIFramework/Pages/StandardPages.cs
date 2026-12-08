@@ -37,7 +37,7 @@ namespace UIFramework
             string T(string declared) => lang != null && lang.Translates ? lang.Text(declared) : declared;
 
             // No logo declared: no empty square beside the name.
-            var logo = new Image { Width = 72, Height = 72, Margin = new Thickness(0, 0, 14, 0) };
+            var logo = new Decoration { Width = 72, Height = 72, Margin = new Thickness(0, 0, 14, 0) };
             if (string.IsNullOrWhiteSpace(spec.LogoUrl))
                 logo.Visibility = Visibility.Collapsed;
             else

@@ -169,16 +169,18 @@ namespace UIFramework
             };
         }
 
-        public static Border Pill(string text, Color background, Color foreground)
+        public static Border Pill(string text, Color background, Color foreground) => Pill(text, background, foreground, null);
+
+        /// <param name="press">What a click on the pill does; a pill with it is a button to the keyboard and to a screen
+        /// reader too. Null: a pill that only says something.</param>
+        public static Border Pill(string text, Color background, Color foreground, Action press)
         {
-            var pill = new Border
-            {
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(9, 2, 9, 3),
-                Margin = new Thickness(6, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { FontSize = 11 }
-            };
+            var pill = press != null ? new Pressable { Pressed = press } : new Border();
+            pill.CornerRadius = new CornerRadius(10);
+            pill.Padding = new Thickness(9, 2, 9, 3);
+            pill.Margin = new Thickness(6, 0, 0, 0);
+            pill.VerticalAlignment = VerticalAlignment.Center;
+            pill.Child = new TextBlock { FontSize = 11 };
             SetPill(pill, text, background, foreground);
             return pill;
         }
@@ -277,7 +279,7 @@ namespace UIFramework
 
         public static Button IconButton(string glyph, FontFamily font, string tooltip)
         {
-            var button = new Button
+            var button = new GlyphButton
             {
                 Content = glyph,
                 Width = 28,

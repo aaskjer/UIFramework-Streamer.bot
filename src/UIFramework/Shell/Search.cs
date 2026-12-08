@@ -111,6 +111,8 @@ namespace UIFramework
         private readonly Border _panel, _catcher;
         private List<SearchEntry> _all = new List<SearchEntry>(), _shown = new List<SearchEntry>();
         private int _selected = -1;
+        /// <summary>What a screen reader was last told: the selected result's name, or "none" for nothing found.</summary>
+        private string _said;
         // Where the keyboard was before the bar opened, to give it back when the bar closes without a result.
         private IInputElement _focusBefore;
         // Where the pointer was when it last counted: rows drawn or scrolled under a pointer at rest get a MouseEnter too.
@@ -206,6 +208,7 @@ namespace UIFramework
             _layers.Children.Add(_catcher);
             _layers.Children.Add(_panel);
             _box.Text = "";
+            _said = null;
             List();
             _window.Dispatcher.BeginInvoke(new Action(() => { if (IsOpen) _box.Focus(); }), DispatcherPriority.Input);
         }
@@ -240,7 +243,9 @@ namespace UIFramework
         public void Move(int step)
         {
             if (_shown.Count == 0) return;
+            int before = _selected;
             Select(Math.Max(0, Math.Min(_shown.Count - 1, (_selected < 0 ? 0 : _selected) + step)));
+            if (_selected != before) Say();
         }
 
         public int Selected => _selected;
@@ -295,7 +300,24 @@ namespace UIFramework
             _scroll.Visibility = _shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             _note.Text = query.Trim().Length == 0 ? Text.T("search.hint") : _shown.Count == 0 ? Text.T("search.none", query.Trim()) : Text.T("search.keys");
             if (_shown.Count > 0) Select(0);
+            Say();
             Tell(_shown);
+        }
+
+        /// <summary>What a screen reader hears while the cursor stays in the box: the result Up and Down select, or that
+        /// nothing is found. Once each: a letter more that leaves the same result first, or finds nothing again, is not
+        /// said again.</summary>
+        private void Say()
+        {
+            FrameworkElement what = null;
+            if (_selected >= 0 && _selected < _rows.Children.Count)
+                what = (FrameworkElement)((StackPanel)((Border)_rows.Children[_selected]).Child).Children[0];
+            else if ((_box.Text ?? "").Trim().Length > 0)
+                what = _note;
+            string said = what == null ? null : what == _note ? "none" : AutomationProperties.GetName(what);
+            if (said == _said) return;
+            _said = said;
+            if (what != null) ScreenReader.Announce(what);
         }
 
         private Border Row(SearchEntry entry, int index)
@@ -303,6 +325,8 @@ namespace UIFramework
             var title = new TextBlock { Text = entry.Title ?? entry.Key ?? "", FontSize = 13, Foreground = Theme.LabelFg, TextTrimming = TextTrimming.CharacterEllipsis };
             string kind = entry.Kind == SearchEntry.Page ? Text.T("search.kind.page") : entry.Kind == SearchEntry.Message ? Text.T("search.kind.message") : null;
             string where = string.Join("  ·  ", new[] { kind, entry.Where }.Where(t => !string.IsNullOrEmpty(t)));
+            // Said whole when the row is selected: the title and where it is.
+            AutomationProperties.SetName(title, where.Length > 0 ? title.Text + ", " + where : title.Text);
             var lines = new StackPanel();
             lines.Children.Add(title);
             if (where.Length > 0)

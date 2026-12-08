@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -69,8 +71,9 @@ namespace UIFramework
             };
             Fit(label, 58);
             // Sized so ten entries fit the window's default 720 px with its title bar, header and footer.
-            var item = new Border
+            var item = new RailStop
             {
+                Invoked = select,
                 Name = "Rail" + new string(title.Where(char.IsLetter).ToArray()),
                 Width = 64,
                 Padding = new Thickness(2, 6, 2, 5),
@@ -127,8 +130,11 @@ namespace UIFramework
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 2, 0, 0)
             };
-            var heading = new Border
+            var heading = new RailStop
             {
+                IsHeading = true,
+                Invoked = toggle,
+                Folds = fold,
                 Name = "RailGroup" + new string((id ?? "").Where(char.IsLetterOrDigit).ToArray()),
                 Tag = GroupTag + id,
                 Width = 64,
@@ -170,19 +176,96 @@ namespace UIFramework
             var arrow = (TextBlock)((StackPanel)heading.Child).Children[1];
             arrow.Text = folded ? Icons.ChevronRight : Icons.ChevronDown;
             arrow.Opacity = fixedOpen && !folded ? 0.4 : 1.0;
-            AutomationProperties.SetItemStatus(heading, folded ? "collapsed" : "expanded");
+            (heading as RailStop)?.ShowCollapsed(folded);
         }
 
         public void Style(Border item, bool active)
         {
             if (active)
                 _active = item;
+            (item as RailStop)?.ShowSelected(active);
             item.Background = active ? new SolidColorBrush(Theme.Surface) : Brushes.Transparent;
             var parts = ((StackPanel)item.Child).Children;
             // The glyph needs a colour of its own: Windows draws most of these as monochrome symbols rather than
             // colour emoji, and an uncoloured TextBlock inherits black, invisible on the dark theme.
             ((TextBlock)parts[0]).Foreground = active ? new SolidColorBrush(Theme.AccentText) : Theme.SubFg;
             ((TextBlock)parts[1]).Foreground = active ? Theme.LabelFg : Theme.SubFg;
+        }
+    }
+
+    /// <summary>A stop of the rail as a screen reader meets it. A page's item is a list item: selected while its page
+    /// is shown, and Invoke or Select opens the page. A group's heading is a button that expands and collapses the
+    /// group. A plain Border has no place in UI Automation: its name was lost, and the keyboard on it read as the
+    /// window. The glyph and the label are not read on their own; the stop's name is the page's or group's title.</summary>
+    internal sealed class RailStop : Border
+    {
+        internal bool IsHeading;
+        /// <summary>A click, Enter or Space: the page's select, the heading's toggle.</summary>
+        internal System.Action Invoked;
+        /// <summary>The heading's fold (true folds, false unfolds); null where the caller gave none.</summary>
+        internal System.Action<bool> Folds;
+        private bool _selected, _collapsed;
+
+        internal void ShowSelected(bool selected)
+        {
+            if (_selected == selected) return;
+            _selected = selected;
+            var peer = UIElementAutomationPeer.FromElement(this);
+            if (peer == null) return;
+            peer.RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.IsSelectedProperty, !selected, selected);
+            if (selected && AutomationPeer.ListenerExists(AutomationEvents.SelectionItemPatternOnElementSelected))
+                peer.RaiseAutomationEvent(AutomationEvents.SelectionItemPatternOnElementSelected);
+        }
+
+        internal void ShowCollapsed(bool collapsed)
+        {
+            if (_collapsed == collapsed) return;
+            _collapsed = collapsed;
+            UIElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty,
+                collapsed ? ExpandCollapseState.Expanded : ExpandCollapseState.Collapsed, collapsed ? ExpandCollapseState.Collapsed : ExpandCollapseState.Expanded);
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+        private sealed class Peer : FrameworkElementAutomationPeer, IInvokeProvider, ISelectionItemProvider, IExpandCollapseProvider
+        {
+            public Peer(RailStop owner) : base(owner) { }
+
+            private RailStop Stop => (RailStop)Owner;
+
+            protected override AutomationControlType GetAutomationControlTypeCore() =>
+                Stop.IsHeading ? AutomationControlType.Button : AutomationControlType.ListItem;
+
+            protected override string GetClassNameCore() => nameof(RailStop);
+
+            protected override List<AutomationPeer> GetChildrenCore() => null;
+
+            public override object GetPattern(PatternInterface pattern)
+            {
+                if (pattern == PatternInterface.Invoke) return this;
+                if (pattern == PatternInterface.SelectionItem && !Stop.IsHeading) return this;
+                if (pattern == PatternInterface.ExpandCollapse && Stop.IsHeading) return this;
+                return base.GetPattern(pattern);
+            }
+
+            private void Run(System.Action action)
+            {
+                if (!IsEnabled()) throw new ElementNotEnabledException();
+                action?.Invoke();
+            }
+
+            void IInvokeProvider.Invoke() => Run(Stop.Invoked);
+
+            bool ISelectionItemProvider.IsSelected => Stop._selected;
+            IRawElementProviderSimple ISelectionItemProvider.SelectionContainer => null;
+            void ISelectionItemProvider.Select() => Run(Stop.Invoked);
+            // One page is always shown: another page's item can only take its place.
+            void ISelectionItemProvider.AddToSelection() { if (!Stop._selected) throw new System.InvalidOperationException(); }
+            void ISelectionItemProvider.RemoveFromSelection() { if (Stop._selected) throw new System.InvalidOperationException(); }
+
+            ExpandCollapseState IExpandCollapseProvider.ExpandCollapseState => Stop._collapsed ? ExpandCollapseState.Collapsed : ExpandCollapseState.Expanded;
+            void IExpandCollapseProvider.Expand() => Run(Stop.Folds != null ? () => Stop.Folds(false) : Stop._collapsed ? Stop.Invoked : null);
+            void IExpandCollapseProvider.Collapse() => Run(Stop.Folds != null ? () => Stop.Folds(true) : !Stop._collapsed ? Stop.Invoked : null);
         }
     }
 }

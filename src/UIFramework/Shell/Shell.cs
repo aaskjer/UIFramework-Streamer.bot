@@ -580,10 +580,8 @@ namespace UIFramework
                 if (string.IsNullOrEmpty(latestTag))
                     return;
                 window.Title = _spec.Title + Text.T("title.settings") + Text.T("title.update", latestTag);
-                var updatePill = Ui.Pill(Text.T("pill.update", latestTag), Theme.Danger, Colors.White);
-                updatePill.Cursor = Cursors.Hand;
+                var updatePill = Ui.Pill(Text.T("pill.update", latestTag), Theme.Danger, Colors.White, () => Web.OpenUrl(_spec.ReleasesUrl, _log, _spec.LogPrefix));
                 updatePill.ToolTip = Text.T("pill.update.tip");
-                updatePill.MouseLeftButtonUp += (s, e) => Web.OpenUrl(_spec.ReleasesUrl, _log, _spec.LogPrefix);
                 pills.Children.Insert(0, updatePill);
             }
             // A framework release the user answered "No" to in the loader's dialog: a pill until it is taken.
@@ -593,10 +591,9 @@ namespace UIFramework
                 if (running != null && available != null && available > running)
                 {
                     var colours = Ui.PillColours(PillStyle.Accent);
-                    var frameworkPill = Ui.Pill(Text.T("pill.framework", available), colours.Background, colours.Foreground);
+                    var frameworkPill = Ui.Pill(Text.T("pill.framework", available), colours.Background, colours.Foreground,
+                        () => Web.OpenUrl("https://github.com/aaskjer/UIFramework-Streamer.bot/releases", _log, _spec.LogPrefix));
                     frameworkPill.ToolTip = Text.T("pill.framework.tip", running);
-                    frameworkPill.Cursor = Cursors.Hand;
-                    frameworkPill.MouseLeftButtonUp += (s, e) => Web.OpenUrl("https://github.com/aaskjer/UIFramework-Streamer.bot/releases", _log, _spec.LogPrefix);
                     pills.Children.Add(frameworkPill);
                 }
                 else if (available != null)
@@ -675,11 +672,16 @@ namespace UIFramework
                 Margin = new Thickness(10, 0, 6, 0),
                 Foreground = Theme.MutedFg
             };
+            // A new text is read out by a screen reader once the window is up (a saved file, a failure, a count of
+            // changes); the one the window opens with is not news.
+            System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
             void SetStatus(string text, Color color, string why = null)
             {
+                bool news = status.IsLoaded && status.Text != text;
                 status.Text = text;
                 status.Foreground = new SolidColorBrush(color);
                 status.ToolTip = why ?? text;
+                if (news) ScreenReader.Announce(status);
             }
             ctx.SetStatus = (text, colour, why) => SetStatus(text, colour, why);
             _onError = message => SetStatus(Text.T("status.error"), Theme.DangerText, message);
@@ -1233,7 +1235,14 @@ namespace UIFramework
                 for (int i = 0; i < pages.Count; i++)
                 {
                     int index = i;
-                    entries.Add(new SearchEntry { Kind = SearchEntry.Page, Key = pages[i].Spec.Id, PageId = pages[i].Spec.Id, Title = pages[i].Spec.Title, Go = () => ShowPage(index) });
+                    // The keyboard goes to the page's item in the rail, as a found setting takes it to its field: a
+                    // screen reader says which page is shown, and the keys go on from there as from any item of the rail.
+                    entries.Add(new SearchEntry { Kind = SearchEntry.Page, Key = pages[i].Spec.Id, PageId = pages[i].Spec.Id, Title = pages[i].Spec.Title, Go = () =>
+                    {
+                        ShowPage(index);
+                        var item = rail.Items[index];
+                        item.Dispatcher.BeginInvoke(new Action(() => item.Focus()), DispatcherPriority.Loaded);
+                    } });
                 }
                 foreach (var setting in _spec.ResolvedSettings)
                 {
