@@ -6,6 +6,30 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
 follows it go to `lib/v2/latest.json`.
 
+## [2.11.0] - 2026-12-08
+
+The window works with a screen reader (Narrator, NVDA): the rail, the update pills, the status line, the search and
+a slider over stops say what they are and what changes. It comes with the DLL: the host block and the settings
+action stay as they are (0.4.0), and `MinHostStub` stays 0.1.0.
+
+### Added
+
+- **The rail for a screen reader.** A page's item is read as a list item, *selected* while its page is shown; a
+  group's heading as a button that expands and collapses. Before, neither was there for a screen reader at all:
+  Tab and the arrows reached them, but it heard only the window's title.
+- **What changes is read out.** The status line says a new text when it appears (*Saved*, a failure, a count of
+  changes); the one the window opens with it does not. While the cursor stays in the search box, the result Up and
+  Down select is read with where it is, and so is *Nothing found*; a letter more that leaves the same result first
+  is not read again.
+- **A slider over stops says the stop.** Its value is the stop's caption (*Gentle*), not its index.
+
+### Changed
+
+- **The update pills in the header are buttons.** Tab reaches them, Enter and Space open the releases page.
+- **A page found by the search takes the keyboard to its item in the rail.** Before, the keyboard was nowhere.
+- The project's logo on About and the emote pictures beside their codes are passed over by a screen reader. Icon
+  buttons are named by their tooltip, without their glyph read on its own. The colour picker's presets are buttons.
+
 ## [2.10.0] - 2026-12-06
 
 A name list takes a symbol by its name. It comes with the DLL: the host block and the settings action stay as they
