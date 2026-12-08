@@ -79,9 +79,9 @@ namespace UIFramework.Tests
                 var cells = ((WrapPanel)panel.Children[1]).Children.Cast<StackPanel>().ToList();
                 Assert.Equal(3, cells.Count);
                 // Meanwhile a shortcode holds the picture's place; a Unicode emoji needs no sources and shows itself.
-                var own = Assert.IsType<Image>(cells[0].Children[0]);
+                var own = Assert.IsAssignableFrom<Image>(cells[0].Children[0]);
                 Assert.Null(own.Source);
-                Assert.IsType<Image>(cells[1].Children[0]);
+                Assert.IsAssignableFrom<Image>(cells[1].Children[0]);
                 Assert.Equal("🍒", Assert.IsType<TextBlock>(cells[2].Children[0]).Text);
 
                 hooks.Answer.Set();

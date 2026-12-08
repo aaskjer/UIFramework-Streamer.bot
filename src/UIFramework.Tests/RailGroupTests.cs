@@ -6,6 +6,8 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -213,6 +215,91 @@ namespace UIFramework.Tests
                 w.On(() => w.Key(w.Window, Key.Escape, Keyboard.PreviewKeyDownEvent));
                 Assert.True(w.On(() => w.OnPage("g1")));
                 Assert.False(w.On(() => w.Shown(w.Item("Friends online"))));
+            }
+        }
+
+        // ---- What a screen reader meets ----------------------------------------------------------------------
+
+        private static AutomationPeer PeerOf(UIElement element) => UIElementAutomationPeer.CreatePeerForElement(element);
+
+        [Fact]
+        public void APageIsAListItemThatIsSelectedWhileItsPageIsShown()
+        {
+            using (var w = new Opened(SchemaJson(), Folder()))
+            {
+                w.On(() =>
+                {
+                    var offline = PeerOf(w.Item("Offline"));
+                    Assert.Equal(AutomationControlType.ListItem, offline.GetAutomationControlType());
+                    Assert.Equal("Offline", offline.GetName());
+                    Assert.True(offline.IsKeyboardFocusable());
+                    Assert.Null(offline.GetChildren());           // the glyph and the label are not read on their own
+                    Assert.Null(offline.GetPattern(PatternInterface.ExpandCollapse));
+                    var general = (ISelectionItemProvider)PeerOf(w.Item("General")).GetPattern(PatternInterface.SelectionItem);
+                    Assert.True(general.IsSelected);
+                    Assert.False(((ISelectionItemProvider)offline.GetPattern(PatternInterface.SelectionItem)).IsSelected);
+
+                    ((IInvokeProvider)offline.GetPattern(PatternInterface.Invoke)).Invoke();
+                    Assert.True(w.OnPage("b2"));
+                    Assert.True(((ISelectionItemProvider)offline.GetPattern(PatternInterface.SelectionItem)).IsSelected);
+                    Assert.False(general.IsSelected);
+
+                    general.Select();
+                    Assert.True(w.OnPage("g1"));
+                    Assert.True(general.IsSelected);
+                });
+            }
+        }
+
+        [Fact]
+        public void AGroupsHeadingIsAButtonThatExpandsAndCollapses()
+        {
+            string folder = Folder();
+            using (var w = new Opened(SchemaJson(), folder))
+            {
+                w.On(() =>
+                {
+                    var heading = PeerOf(w.Heading("friends"));
+                    Assert.Equal(AutomationControlType.Button, heading.GetAutomationControlType());
+                    Assert.Equal("Friends", heading.GetName());
+                    Assert.Null(heading.GetPattern(PatternInterface.SelectionItem));
+                    var folding = (IExpandCollapseProvider)heading.GetPattern(PatternInterface.ExpandCollapse);
+                    Assert.Equal(ExpandCollapseState.Expanded, folding.ExpandCollapseState);
+
+                    folding.Collapse();
+                    Assert.False(w.Shown(w.Item("Friends online")));
+                    Assert.Equal(ExpandCollapseState.Collapsed, folding.ExpandCollapseState);
+                    folding.Collapse();                            // already folded: stays so
+                    Assert.Equal(ExpandCollapseState.Collapsed, folding.ExpandCollapseState);
+
+                    folding.Expand();
+                    Assert.True(w.Shown(w.Item("Friends online")));
+                    Assert.Equal(ExpandCollapseState.Expanded, folding.ExpandCollapseState);
+
+                    ((IInvokeProvider)heading.GetPattern(PatternInterface.Invoke)).Invoke();
+                    Assert.Equal(ExpandCollapseState.Collapsed, folding.ExpandCollapseState);
+                });
+            }
+            Assert.True((bool)LayoutOn(folder)["groups"]["friends"]["folded"]);
+        }
+
+        [Fact]
+        public void APageFoundBySearchTakesTheKeyboardToItsItemInTheRail()
+        {
+            string folder = Folder();
+            WriteLayout(folder, @"{ ""groups"": { ""friends"": { ""folded"": true } } }");
+            using (var w = new Opened(SchemaJson(), folder))
+            {
+                w.On(() => w.Window.Activate());
+                var box = w.On(() => w.OpenSearch());
+                w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                // Where Windows gives this process no keyboard (a build agent without a desktop) there is nothing to check.
+                if (!w.On(() => ReferenceEquals(Keyboard.FocusedElement, box))) return;
+                w.On(() => box.Text = "friends online");
+                w.On(() => w.Press(w.Results().First(r => AutomationProperties.GetName(r) == "Friends online")));
+                w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.True(w.On(() => w.OnPage("f1")));
+                Assert.Same(w.On(() => w.Item("Friends online")), w.On(() => Keyboard.FocusedElement));
             }
         }
 

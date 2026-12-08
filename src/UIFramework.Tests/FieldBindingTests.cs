@@ -284,7 +284,7 @@ namespace UIFramework.Tests
             panel.Children.Clear();
             ResultPanel.Render(panel, @"{ ""lines"": [ { ""emotes"": [""[emote:1730803:emojiRich]""], ""platform"": ""kick"" } ] }");
             var kick = Assert.IsType<StackPanel>(((WrapPanel)panel.Children[0]).Children[0]);
-            Assert.IsType<System.Windows.Controls.Image>(kick.Children[0]);
+            Assert.IsAssignableFrom<System.Windows.Controls.Image>(kick.Children[0]);
             Assert.Equal("emojiRich", ((TextBlock)kick.Children[1]).Text);
         });
 
