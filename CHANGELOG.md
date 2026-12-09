@@ -6,6 +6,39 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
 follows it go to `lib/v2/latest.json`.
 
+## [2.12.0] - 2026-12-09
+
+A page can hold tabs, and a page or a tab a preview button. Both come with the DLL and the host block: the settings
+action stays as it is (0.4.0), and `MinHostStub` stays 0.1.0. A project that declares tabs refreshes its host block
+(`tools/update-host-block.ps1`); one that does not need not.
+
+### Added
+
+- **Tabs inside a page.** `P("broadcaster", …).Tabs(T("platform", "Platform", "twitchChannel", "announce*"),
+  T("online", "Online"), T("offline", "Offline"))`, and `tab: "online"` on a setting. The tabs sit in a strip under
+  the page's title, the first open; a tab that claims a setting wins over the tab it names, and a setting that names
+  none is on the first. Each tab has its own sections. Left and Right (Home, End) move along the strip, Ctrl+Tab and
+  Ctrl+PageDown (with Shift, Ctrl+PageUp) go through the tabs from anywhere; a screen reader meets a tab list and its
+  tabs, the open one selected. A tab with unsaved changes has a dot. Every tab is built with the page, so conditions,
+  the count of unsaved changes and the values the window asks with reach across tabs. The search finds a setting on
+  any tab, says *Page › Tab › Section* and opens its tab, and it finds a tab by its title. The tab the user picked
+  stays open through a rebuild (the customise mode, a theme). In the schema `"tabs"` on a page and `"tab"` on a
+  setting; what a declaration gets wrong (a tab without an id or nothing on it, a setting naming a tab its page does
+  not have, tabs on a page the framework draws) is named behind the red **i**. A UIFramework before 2.12.0 shows
+  the page without tabs: set `requires: "2.12.0"` on the window where they matter.
+- **A preview button.** `.Preview(name, title, help)` on a page or a tab puts a button on the right of the strip
+  (an eye, the title, the sign for "opens outside"). A click asks the project with the values as they stand in the
+  window, saved or not; `preview: (name, s) => …` in `UiHost.Handle` writes the page and answers its path or a web
+  address, which the window opens in the browser. A page's preview shows on each of its tabs that has none of its
+  own; a page with a preview and no tabs gets the strip with the button alone. The request is a `test` named
+  `uiframework.preview:<name>`, so no settings action has to change for it.
+- **`open` in an action's answer** opens a web address, a file or a folder the same way. The window opens `http` and
+  `https` addresses, files and folders (a path that is not rooted from the Streamer.bot folder), never a program or
+  a script, and no other kind of address.
+- **The preview app renders tabs.** `-shots` and `-windowshots` take each tab of a page, the first under the page's
+  name and the others with the tab's id behind it (`broadcaster-online.png`). `examples/Tabs/schema.json` is a
+  window with tabs and preview buttons, written by the host block (a test keeps it so).
+
 ## [2.11.0] - 2026-12-08
 
 The window works with a screen reader (Narrator, NVDA): the rail, the update pills, the status line, the search and

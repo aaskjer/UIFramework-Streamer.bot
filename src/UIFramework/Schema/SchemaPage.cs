@@ -50,12 +50,50 @@ namespace UIFramework
             return scroll;
         }
 
+        /// <summary>A page with tabs, or with a preview button and no tabs: a panel for each tab, built as a page
+        /// without tabs is, under a strip with the tabs and the button (<see cref="PageTabs"/>). Each field is on the
+        /// tab <see cref="Setting.TabId"/> names; one naming none the page shows is on its first.</summary>
+        public static UIElement Build(PageContext ctx, List<Setting> settings, string pageId, List<PageTab> tabs, SpecPreview preview)
+        {
+            tabs = tabs ?? new List<PageTab>();
+            if (tabs.Count == 0 && preview == null)
+                return Build(ctx, settings, pageId);
+            var groups = new List<List<Setting>>();
+            if (tabs.Count == 0)
+                groups.Add(settings);
+            else
+            {
+                var ids = new HashSet<string>(tabs.Select(t => t.Id), StringComparer.Ordinal);
+                for (int i = 0; i < tabs.Count; i++)
+                {
+                    string id = tabs[i].Id;
+                    bool first = i == 0;
+                    groups.Add(settings.Where(s => s.TabId == id || (first && (s.TabId == null || !ids.Contains(s.TabId)))).ToList());
+                }
+            }
+            var panels = new List<ScrollViewer>();
+            foreach (var group in groups)
+            {
+                var page = Ui.PageStack();
+                var scroll = Ui.Scroll(page);
+                if (ctx.Customizing)
+                {
+                    FillCustomizing(ctx, page, group, pageId);
+                    Customize.AcceptDrops(ctx, scroll, page, pageId);
+                }
+                else
+                    Fill(ctx, page, group, true);
+                panels.Add(scroll);
+            }
+            return new PageTabs(ctx, pageId, tabs, preview, panels);
+        }
+
         /// <summary>The customise mode: one field per line, each in a draggable frame with its menu; hidden ones
         /// dimmed so they can be shown again.</summary>
-        private static void FillCustomizing(PageContext ctx, StackPanel page, List<Setting> settings)
+        private static void FillCustomizing(PageContext ctx, StackPanel page, List<Setting> settings, string ofPage = null)
         {
             // The page as the window shows it, rows and all, every field in a draggable frame; hidden ones dimmed.
-            string pageId = settings.Count > 0 ? settings[0].Page : "";
+            string pageId = settings.Count > 0 ? settings[0].Page : ofPage ?? "";
             Fill(ctx, page, settings, true, (s, element) => Customize.Wrap(ctx, s, element, pageId), pageId);
             if (settings.Count == 0)
                 page.Children.Add(Ui.Note(Text.T("cust.emptyPage")));
@@ -1173,6 +1211,10 @@ namespace UIFramework
                     LiveValues.Copy(ctx.Fields, ctx.Parts, copies);
                 string status = (string)structured?["status"];
                 string clipboard = (string)structured?["clipboard"];
+                // "open": a web address, a file or a folder for the window to open (a page the project wrote). What it
+                // will not open, or cannot, is said in the footer instead of the answer's own line.
+                string open = (string)structured?["open"];
+                string notOpened = string.IsNullOrWhiteSpace(open) ? null : Opener.Open(open, ctx.Log, ctx.Spec?.LogPrefix);
                 if (clipboard != null)
                 {
                     // The window's thread is an STA one, which the clipboard wants; the game's is not.
@@ -1194,6 +1236,8 @@ namespace UIFramework
                 }
                 else if (result != null || s.Kind == "action")
                     ctx.SetStatus(result ?? Text.T("action.done", label), Theme.SuccessText, null);
+                if (notOpened != null)
+                    ctx.SetStatus(Text.T("open.failed", label), Theme.DangerText, notOpened);
             }
         }
 

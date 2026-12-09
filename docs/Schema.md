@@ -54,6 +54,7 @@ conventions cannot know.
 | `placeholders` | no       | for `template`: the names without braces, shown as chips                                    |
 | `placeholderStyle` | no   | for `template`: `percent` for a message whose text writes `%user%` where the others write `{user}`. Its chips insert the placeholders so, the preview fills them, and the check of the default text looks for them. For every message at once it goes on the window (`placeholderStyle:` on `UiWindow`); a message that says `braces` keeps `{user}` there (host block: `placeholderStyle:` on `Msg()`) |
 | `section`      | no       | a heading; where it changes, a new section of the page begins                               |
+| `tab`          | no       | on a page with tabs, the id of the tab the setting is on; without it, the page's first tab. A tab that claims the key (`T(id, title, fields…)`) wins over it (see *Tabs inside a page*) |
 | `group`        | no       | for `template`: the group in the message picker (host block: `group:` on `S()` as well as `Msg()`) |
 | `factor`       | no       | for `percent`: stored = typed × factor (0.01 stores a fraction; default 1)                  |
 | `unlimitedAtZero` | no    | for `int`, `long` and `duration`: 0 in the field means "no limit" and is stored as MaxValue |
@@ -208,6 +209,10 @@ The project answers `test` with a line of text, or with a JSON object:
 - `status` is the line for the footer, with a box or without.
 - `clipboard` is text the window puts on the clipboard (an overlay URL). Your action runs on Streamer.bot's thread,
   which has no clipboard; the window's thread has one.
+- `open` is a web address (`http`, `https`), a file or a folder the window opens, as a preview button does (see
+  *Tabs inside a page*): a page the action wrote, in the browser. A path that is not rooted is read from the
+  Streamer.bot folder. Programs and scripts (`.exe`, `.bat`, `.ps1`, `.lnk`, …) and other kinds of addresses
+  (`mailto:`, `ms-settings:`) are not opened; the footer says so. A UIFramework before 2.12.0 ignores it.
 
 ## The window
 
@@ -232,7 +237,7 @@ public static readonly UiWindow Window = new UiWindow("Blackjack Game", releases
 | Part                 | Meaning                                                                                              |
 |----------------------|------------------------------------------------------------------------------------------------------|
 | `UiWindow(title, …)` | the window title and About heading; `releases` is `owner/repo` on GitHub (repository and releases links, the update check); `logo` a URL; `logPrefix` for the framework's log lines (default `[Title/Settings]`); `width`, `height`; `placeholderStyle: "percent"` for a project whose messages write `%user%` instead of `{user}` (in the schema `"placeholderStyle": "percent"`); `requires: "2.1.0"` for the oldest UIFramework the window works with: a settings action from stub 0.3.3 on offers that update instead of opening the window with an older one, and without it the window stays closed (in the schema `"requires"`) |
-| `Pages(…)`           | the pages in order: `P(id, title, icon, fields…)` or the id of a standard page (`messages`, `log`, `sblog`, `help`, `about`). `icon` is an emoji or a conventions name (`gear`, `dice`, `coins`, `clock`, `shield`, `chat`, `trophy`, `monitor`, `list`, `book`, `info`, `cards`, `chart`, `gift`). `fields` are keys or patterns like `overlay*` the page claims ahead of their own page; a pattern never takes a template off the Messages page, a full key does (it is then that page's field, not an entry of the Messages picker); a field the user moved to another page in the customise mode stays there. `P(...).AtBottom()` puts a page of the project's own at the foot of the rail, above How to play, Log and About (in the schema `"bottom": true`) |
+| `Pages(…)`           | the pages in order: `P(id, title, icon, fields…)` or the id of a standard page (`messages`, `log`, `sblog`, `help`, `about`). `P(...).Tabs(T(id, title, fields…), …)` gives a page tabs and `P(...).Preview(name, title, help)` a preview button (see *Tabs inside a page* below). `icon` is an emoji or a conventions name (`gear`, `dice`, `coins`, `clock`, `shield`, `chat`, `trophy`, `monitor`, `list`, `book`, `info`, `cards`, `chart`, `gift`). `fields` are keys or patterns like `overlay*` the page claims ahead of their own page; a pattern never takes a template off the Messages page, a full key does (it is then that page's field, not an entry of the Messages picker); a field the user moved to another page in the customise mode stays there. `P(...).AtBottom()` puts a page of the project's own at the foot of the rail, above How to play, Log and About (in the schema `"bottom": true`) |
 | `InLanguage(code)`   | the window's language whatever the user's is (`"de"`): the window then offers none to pick. In the schema `"language": "de"` |
 | `Log(folder, files, …)` | the Log page: the folder (relative to the Streamer.bot folder) and the files in it (`BJG-log*.txt`), which the settings action reads and the page follows as they change; `writeLogKey` the bool behind "Write a log file per day", `writeLogLabel` (another wording for that switch) and `writeLogHelp`, `columns` after Time and Result as `"Header|field"` (a field may name several keys, `"Word|Word,Word was"`: the first the line has is shown), `results` for the filter, `platforms`, `emptyText`, `styles` and `outcome` (see *The colours of the results* below). Headers and `emptyText` translate through `Tx`. The page reads lines as `[yyyy-MM-dd HH:mm:ss] RESULT \| User: name \| Platform: twitch \| Key: value \| …`, and older lines in columns (`yyyy-MM-dd HH:mm:ss RESULT  user  [R1\|id] Key: value \| …`) as well. `fitWidth: true` keeps the columns within the table's width, the last one taking what the others leave and a value too long ending in an ellipsis (the box under the list shows the whole line); without it they are as wide as their contents, under a horizontal scrollbar. In the schema `"fitWidth": true` in `log` |
 | `StreamerBotLog(match…)` | Streamer.bot's own log as a page, for a project that logs with `CPH.LogInfo` and writes no file of its own: the lines of one day that hold one of the texts (`"[My Project"`, `"'My Action'"`), whatever the case; without a text, every line. Newest first, with a search, a filter by level (`ERR`, `WRN`, `INF`, `DBG`) and by source, and the day to pick from the log files there are. The source is what stands before ` :: ` in a line, or what the project puts in brackets in front of its own (`[My Project/Settings]`). Lines without a head of their own (a stack trace) go with the entry before them; the box under the list shows the whole entry. The page follows the file while Streamer.bot writes it, and holds the newest 5,000 lines of a day. It comes by itself, at the foot of the rail above About; naming `"sblog"` among the pages gives it a title or an icon of its own. The window reads the file itself, so no settings action is too old for it. In the schema `"streamerBotLog": { "match": [ … ] }`. A UIFramework before 2.3.0 shows no such page. By itself the page keeps its columns within the table's width, a line too long ending in an ellipsis; `StreamerBotLog(false, match…)` lets a line run on under a horizontal scrollbar (`StreamerBotLog(true, …)` says the first outright). In the schema `"fitWidth": false` beside `match`. A UIFramework before 2.5.0 does not read it |
@@ -276,13 +281,80 @@ In the schema both are objects, in order: `"log": { "styles": { "GAME-OVER": "mu
 framework does not have is named behind the red **i** and not applied. A DLL before 1.9.0 ignores both and
 colours by the words.
 
+### Tabs inside a page
+
+A page with many settings can hold tabs, each with sections of its own. The tabs sit in a strip under the page's
+title; the first is open when the window opens, and the one the user picks stays open while the window is (also
+through the customise mode or a theme switch).
+
+```csharp
+    .Pages(P("general", "General", "gear"),
+        P("broadcaster", "Broadcaster", "📣")
+            .Tabs(T("platform", "Platform", "twitchChannel", "youtubeChannel", "announce*"),
+                  T("online", "Online"),
+                  T("offline", "Offline"))
+            .Preview("broadcaster", "Preview in Browser", "Builds the card from what the window shows and opens it."),
+        P("friends", "Streamer Friends", "👥")
+            .Tabs(T("list", "Friends"), T("card", "Card").Preview("friend", "Preview friend card")),
+        P("overlay", "Overlay", "monitor").Preview("overlay", "Open overlay"),
+        "about")
+// and on the settings: S("onlineTitle", "{user} is live", page: "broadcaster", tab: "online", section: "Card", …)
+```
+
+- **Which tab a setting is on**: the first tab whose `fields` name it (keys, or patterns like `announce*`; they claim
+  the setting for the page too, as a page's own `fields` do), else the tab its `tab:` names, else the page's first.
+  A tab nothing ends up on is left out, unless it has a preview button of its own.
+- **Sections** are each tab's own: the same heading on two tabs is two sections, not one split by another.
+- **Keys**: Tab reaches the strip on the tab that is open; Left and Right (Home, End) move along it and open the tab
+  they land on. **Ctrl+Tab** and **Ctrl+PageDown** open the next tab of the page in front, **Ctrl+Shift+Tab** and
+  **Ctrl+PageUp** the one before, from anywhere in the window.
+- **A screen reader** meets a tab list named after the page, with its tabs as tab items, the open one selected; a tab
+  with unsaved changes says so.
+- **Unsaved changes**: a tab that holds some has a dot beside its title, besides the count in the footer.
+- **Conditions** (`requires`, `showWhen`, `action:`, `followsAction`, `setsAction`) work across tabs as across
+  pages: every tab is built with the page, only the ones not open are hidden.
+- **The search** finds a setting on any tab and opens its tab; the result says where (*Broadcaster › Online ›
+  Card*). A tab is found by its title too.
+- **The customise mode** shows the tabs; a field moves within its tab, and to another page by its menu.
+- **Screenshots** from the preview (`-shots`, `-windowshots`) take each tab: the first under the page's name, the
+  others with the tab's id behind it (`broadcaster-online.png`).
+
+**The preview button.** `.Preview(name, title, help)` on a page or on a tab puts a button on the right of the strip:
+an eye, the title and the sign for "opens outside". A page's preview shows on each of its tabs that has none of its
+own; a page with a preview and no tabs gets a strip with only the button. A click asks the project with the values
+as they stand in the window, saved or not, as a `test` request named `uiframework.preview:<name>`; the host block
+hands it to `preview: (name, s) => …` in `UiHost.Handle`, which writes the page (an HTML file in the temp folder)
+and answers its full path or a web address. The window opens it in the browser (the rules of `open` above), and the
+footer says it did, or why not: a handler that throws, answers nothing, or names a program. A project without the
+host block answers the request itself, `{"open": "…"}` with an optional `status`. Declare the title without an
+emoji; the framework draws the eye.
+
+```csharp
+if (UiHost.Handle(args, CPH, ActionName, "announcer", CurrentVersion, SettingsFile,
+        preview: (name, s) =>
+        {
+            string file = Path.Combine(Path.GetTempPath(), "Announcer-Preview.html");
+            File.WriteAllText(file, BuildCard(s.String("onlineTitle"), s.String("onlineColour")));
+            return file;
+        }))
+    return true;
+```
+
+In the schema: `"tabs": [ { "id", "title", "fields": [ … ], "preview": { "name", "title", "help" } } ]` and
+`"preview": { "name", "title", "help" }` on a page, `"tab": "online"` on a setting. `examples/Tabs/schema.json` is a
+window with all of it, for the preview app. A UIFramework before 2.12.0 shows such a page without tabs (every
+setting under the other) and no preview button: set `requires: "2.12.0"` on the window when the tabs matter. Tabs on
+a page the framework draws (Messages, Help, Log, About) or the project builds (`custom`) are left out, and the red
+**i** says so; so are a tab without an id, a second tab with the same id, a setting that names a tab its page does
+not have, and a tab nothing is on.
+
 ### The search
 
 Every window can be searched: **Ctrl+F**, or the magnifier at the top right, opens a bar under the header. It finds
 
-- **settings**, by their label, their help, their section, their page and their key;
+- **settings**, by their label, their help, their section, their page (and tab) and their key;
 - **messages**, by their label, their group and their help;
-- **pages**, by their title.
+- **pages** and the **tabs** of a page, by their title.
 
 Every word typed has to occur, in any order, whatever the case and the accents (`uber` finds *Über*, `grosse`
 finds *Größe*). A word that starts the label ranks before one inside it, before one in the section or the key,
@@ -292,7 +364,8 @@ is selected on the Messages page. Esc or a click beside the bar closes it. Nothi
 setting the project hides, or one a condition hides right now, is not found. `Tip("search")` puts the magnifier into
 the window's tour.
 
-Other keys of the window: **Ctrl+S** saves, **Ctrl+1** to **Ctrl+9** and **Ctrl+0** go to the first ten pages.
+Other keys of the window: **Ctrl+S** saves, **Ctrl+1** to **Ctrl+9** and **Ctrl+0** go to the first ten pages,
+**Ctrl+Tab** and **Ctrl+Shift+Tab** (or **Ctrl+PageDown** and **Ctrl+PageUp**) go through the tabs of the page in front.
 
 ### The tour
 
@@ -478,6 +551,7 @@ describe answer leaves a line in Streamer.bot's log.
 |------------|------------------------------------------|---------------------------------------------------------------------|
 | `describe` | the window opens                         | nothing: `UiSchema.ToJson` answers with the table and the window; with `arguments: true` also the settings a Set Argument sets, with `locked: s => …` the fields that are locked (both below) |
 | `test`     | a Try button, a field with `ask`, an auto action | `test: (name, s) => …` answers by the setting's key, with the saved values, or with the values as they stand in the window for `live`, `ask` and `auto`; null for "no answer" |
+| `test` named `uiframework.preview:<name>` | a preview button (UIFramework 2.12.0 and on) | `preview: (name, s) => …` answers by the preview's name, with the values as they stand in the window: the full path of the page it wrote, or a web address; null for nothing to open. The host block answers `{"open": "…"}` with it |
 | `validate` | before a save                            | `validate: s => …` answers the problems one per line ("Minimum bet is above the maximum"), or null; the window shows them and asks whether to save anyway |
 | `saved`    | after a save, with the saved values      | `saved: s => …` writes an overlay, restarts a timer; the cooldowns the window declares are set by the settings action before this |
 | `table`    | a `table` field is shown                 | `table: key => …` answers a JSON array of objects whose fields the columns name |

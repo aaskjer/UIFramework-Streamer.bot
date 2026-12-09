@@ -17,6 +17,41 @@ namespace UIFramework
         /// <summary>Built by the host (IHostHooks.BuildPage), not from the schema.</summary>
         public bool Custom;
         public bool Bottom;
+        /// <summary>The page's tabs as declared, in order (UiPage.Tabs); empty for a page without.</summary>
+        public readonly List<SpecTab> Tabs = new List<SpecTab>();
+        /// <summary>The page's own preview button (UiPage.Preview), or null.</summary>
+        public SpecPreview Preview;
+    }
+
+    /// <summary>A tab of a page as the spec names it (UiSchema.T): its id, its title, the keys or patterns it claims and
+    /// its preview button.</summary>
+    public sealed class SpecTab
+    {
+        public string Id, Title;
+        public readonly List<string> Fields = new List<string>();
+        public SpecPreview Preview;
+    }
+
+    /// <summary>A preview button (UiPage.Preview, UiTab.Preview): the name the project is asked with, the button's text
+    /// and its tooltip.</summary>
+    public sealed class SpecPreview
+    {
+        public string Name, Title, Help;
+
+        /// <summary>A preview as the schema writes it, <c>{ "name", "title", "help" }</c>; null for anything that is none.
+        /// One without a name or a title is named among <paramref name="problems"/> and left out.</summary>
+        public static SpecPreview Parse(JToken token, string where, List<string> problems)
+        {
+            if (!(token is JObject o)) return null;
+            string name = o["name"]?.Type == JTokenType.String ? ((string)o["name"]).Trim() : null;
+            string title = o["title"]?.Type == JTokenType.String ? ((string)o["title"]).Trim() : null;
+            if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(title))
+            {
+                problems?.Add("The preview of " + where + " has no " + (string.IsNullOrEmpty(name) ? "name" : "title") + "; it is left out. Write Preview(\"name\", \"Title\").");
+                return null;
+            }
+            return new SpecPreview { Name = name, Title = title, Help = o["help"]?.Type == JTokenType.String ? (string)o["help"] : null };
+        }
     }
 
     /// <summary>A group of pages in the rail, under a heading the user can fold (UiWindow.Group): its id, its title
@@ -88,6 +123,21 @@ namespace UIFramework
                         page.Bottom = o["bottom"]?.Type == JTokenType.Boolean && (bool)o["bottom"];
                         if (o["fields"] is JArray fields)
                             page.Fields.AddRange(fields.Select(f => f.ToString()));
+                        // Tabs: what Resolve does with them (and what it names when one is wrong) is its business.
+                        if (o["tabs"] is JArray tabs)
+                            foreach (var t in tabs.OfType<JObject>())
+                            {
+                                var tab = new SpecTab
+                                {
+                                    Id = t["id"]?.Type == JTokenType.String ? ((string)t["id"]).Trim() : null,
+                                    Title = t["title"]?.Type == JTokenType.String ? (string)t["title"] : null
+                                };
+                                if (t["fields"] is JArray tabFields)
+                                    tab.Fields.AddRange(tabFields.Where(f => f.Type == JTokenType.String).Select(f => (string)f));
+                                tab.Preview = SpecPreview.Parse(t["preview"], "the tab '" + tab.Id + "' of the page '" + page.Id + "'", spec.ReadProblems);
+                                page.Tabs.Add(tab);
+                            }
+                        page.Preview = SpecPreview.Parse(o["preview"], "the page '" + page.Id + "'", spec.ReadProblems);
                     }
                     if (!string.IsNullOrWhiteSpace(page.Id))
                         spec.SpecPages.Add(page);

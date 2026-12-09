@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text.RegularExpressions;
+
+namespace UIFramework
+{
+    /// <summary>What the window opens for the project: a preview button's answer, <c>open</c> in an action's. A web
+    /// address (http, https), a file or a folder, by Windows' own choice of program (a page in the browser). A path
+    /// that is not rooted is read from the Streamer.bot folder. Programs and scripts are not run, and addresses of
+    /// other kinds (mailto:, ms-settings:, …) are not followed: what the project answers may come from a value the user
+    /// typed, and the window only shows things.</summary>
+    public static class Opener
+    {
+        /// <summary>What opens a checked target. Tests put their own in.</summary>
+        public static Action<string> Start = target => Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true });
+
+        /// <summary>The folder a path that is not rooted is read from. Tests put their own in.</summary>
+        public static Func<string> BaseFolder = () => AppDomain.CurrentDomain.BaseDirectory;
+
+        // Whatever Windows would run rather than show.
+        private static readonly HashSet<string> Programs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp",
+            ".msc", ".scr", ".pif", ".hta", ".cpl", ".lnk", ".reg", ".jar", ".url", ".appref-ms", ".application", ".gadget",
+            ".inf", ".scf", ".sct", ".dll", ".sys", ".settingcontent-ms", ".library-ms", ".appx", ".msix", ".appxbundle", ".msixbundle"
+        };
+
+        private static readonly Regex Scheme = new Regex(@"^[A-Za-z][A-Za-z0-9+.\-]+:", RegexOptions.CultureInvariant);
+
+        /// <summary>Whether a plain-text answer names something to open rather than saying why there is nothing: a web
+        /// address, a file: address, or a rooted path that is there.</summary>
+        public static bool LooksOpenable(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            string target = Unquoted(text);
+            if (target.IndexOf('\n') >= 0) return false;
+            if (IsWeb(target) || target.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return true;
+            try { return Path.IsPathRooted(target) && (File.Exists(target) || Directory.Exists(target)); }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>What a target opens as, or null with why it is not opened (in the window's language).</summary>
+        public static string Check(string target, out string why)
+        {
+            why = null;
+            string text = Unquoted(target ?? "");
+            if (text.Length == 0) { why = Text.T("open.nothing"); return null; }
+            if (IsWeb(text))
+            {
+                if (Uri.TryCreate(text, UriKind.Absolute, out var web) && (web.Scheme == Uri.UriSchemeHttp || web.Scheme == Uri.UriSchemeHttps))
+                    return web.AbsoluteUri;
+                why = Text.T("open.badAddress", text);
+                return null;
+            }
+            string path = text;
+            if (text.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Uri.TryCreate(text, UriKind.Absolute, out var file) || !file.IsFile) { why = Text.T("open.badAddress", text); return null; }
+                path = file.LocalPath;
+            }
+            else if (Scheme.IsMatch(text) && !(text.Length >= 2 && char.IsLetter(text[0]) && text[1] == ':' && (text.Length == 2 || text[2] == '\\' || text[2] == '/')))
+            {
+                // Another kind of address (mailto:, ms-settings:, a program's own); a drive letter is a path.
+                why = Text.T("open.scheme", text);
+                return null;
+            }
+            try
+            {
+                if (!Path.IsPathRooted(path)) path = Path.Combine(BaseFolder() ?? "", path);
+                path = Path.GetFullPath(path);
+            }
+            catch (Exception ex) { why = Text.T("open.badPath", text, ex.Message); return null; }
+            if (Directory.Exists(path)) return path;
+            if (!File.Exists(path)) { why = Text.T("open.missing", path); return null; }
+            if (Programs.Contains(Path.GetExtension(path))) { why = Text.T("open.program", path); return null; }
+            return path;
+        }
+
+        /// <summary>Opens a target once it is checked. Null when it opened; else why not, which also goes to the log.</summary>
+        public static string Open(string target, IHostLog log, string prefix)
+        {
+            string checkedTarget = Check(target, out string why);
+            if (checkedTarget == null)
+            {
+                log?.Warn((prefix ?? "[UIFramework]") + " Not opened: " + why);
+                return why;
+            }
+            try
+            {
+                Start(checkedTarget);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                log?.Warn((prefix ?? "[UIFramework]") + " Could not open " + checkedTarget + ": " + ex.Message);
+                return ex.Message;
+            }
+        }
+
+        private static bool IsWeb(string text) =>
+            text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+        private static string Unquoted(string text)
+        {
+            string trimmed = text.Trim();
+            if (trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[trimmed.Length - 1] == '"')
+                trimmed = trimmed.Substring(1, trimmed.Length - 2).Trim();
+            return trimmed;
+        }
+    }
+}

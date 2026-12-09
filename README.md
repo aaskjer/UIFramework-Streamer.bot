@@ -145,7 +145,8 @@ with the .NET SDK 10.0.x.
 `src/UIFramework.Preview/bin/Debug/net48/UIFramework.Preview.exe` opens a Blackjack-shaped sample window, or with
 `-schema hosts/<game>/schema.json` the window a game declares. `-theme dark` or `light` sets the theme, and
 `-customize` opens the window in the customise mode. `-shots <folder>` renders every page to PNG,
-`-windowshots <folder>` the whole window per page at the page's full height (`-pages`, `-names`); `-settle 3000`
+`-windowshots <folder>` the whole window per page at the page's full height (`-pages`, `-names`), each tab of a page
+with tabs under its own name (`broadcaster-online.png`); `-settle 3000`
 waits that long for emote pictures, and `-pick 1` picks the first row of every grid. With `-windowshots`, `-tour`
 photographs every stop of the tour, `-problems` the panel behind the red **i** and `-search <text>` the search bar.
 
@@ -163,6 +164,7 @@ stub/                     Stub.cs, the generic settings action (loader + bridge)
                           instead, to read the settings
 examples/DemoGame/        the smallest game with a window: DemoGame.cs, DemoGame.sb (the import), schema.json,
                           a README
+examples/Tabs/            a window with tabs and preview buttons, as its host block writes it (schema.json)
 hosts/<name>/             for each of the eight games: schema.json, what it answers, with the window (read by the
                           tests and the screenshots), and HostBlock.cs, the game's table and window in the current host
                           block (a game takes it over with its next release); hosts/gamecheck has the schema.json alone

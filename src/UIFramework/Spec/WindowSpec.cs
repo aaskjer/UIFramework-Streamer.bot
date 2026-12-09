@@ -186,6 +186,10 @@ namespace UIFramework
         /// <summary>The page to show after a reopen, by id.</summary>
         public string ReopenPageId;
 
+        /// <summary>The tab each page with tabs showed last, by page id, while the window is open: a rebuild (a theme
+        /// switch, the customise mode, a reset) comes back to it. A window opened anew starts on every page's first.</summary>
+        public readonly Dictionary<string, string> ShownTabs = new Dictionary<string, string>(StringComparer.Ordinal);
+
         /// <summary>The tour of the window, stop by stop: shown on the window's first open (the layout file remembers
         /// it) and again from the header's ? button. Empty: no tour, no button.</summary>
         public readonly List<TourStop> Tour = new List<TourStop>();
@@ -210,6 +214,10 @@ namespace UIFramework
         public string Group;
         /// <summary>The group the window declares the page in, whatever the user's layout says; null: in none.</summary>
         public string DeclaredGroup;
+        /// <summary>The page's tabs in order, titles in the window's language; empty for a page without tabs.</summary>
+        public readonly List<PageTab> Tabs = new List<PageTab>();
+        /// <summary>The page's own preview button, shown on a tab without one of its own; null for none.</summary>
+        public SpecPreview Preview;
 
         public PageSpec() { }
 
@@ -217,6 +225,14 @@ namespace UIFramework
         {
             Id = id; Title = title; Glyph = glyph; Build = build; Bottom = bottom;
         }
+    }
+
+    /// <summary>A tab of a page as the window shows it: its id, its title in the window's language, and its preview
+    /// button (its own, else the page's), or null.</summary>
+    public sealed class PageTab
+    {
+        public string Id, Title;
+        public SpecPreview Preview;
     }
 
     /// <summary>One stop of the window's tour: what it points at, and what it says there. The target is a setting's

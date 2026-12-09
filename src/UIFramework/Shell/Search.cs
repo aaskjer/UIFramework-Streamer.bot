@@ -16,9 +16,9 @@ namespace UIFramework
     /// <summary>One thing the search can find: a setting, a message or a page.</summary>
     public sealed class SearchEntry
     {
-        public const string Page = "page", Setting = "setting", Message = "message";
+        public const string Page = "page", Setting = "setting", Message = "message", Tab = "tab";
 
-        /// <summary><see cref="Page"/>, <see cref="Setting"/> or <see cref="Message"/>.</summary>
+        /// <summary><see cref="Page"/>, <see cref="Tab"/>, <see cref="Setting"/> or <see cref="Message"/>.</summary>
         public string Kind = Setting;
         /// <summary>The setting's key, the message's key or the page's id: found too, for those who know it.</summary>
         public string Key;
@@ -323,7 +323,8 @@ namespace UIFramework
         private Border Row(SearchEntry entry, int index)
         {
             var title = new TextBlock { Text = entry.Title ?? entry.Key ?? "", FontSize = 13, Foreground = Theme.LabelFg, TextTrimming = TextTrimming.CharacterEllipsis };
-            string kind = entry.Kind == SearchEntry.Page ? Text.T("search.kind.page") : entry.Kind == SearchEntry.Message ? Text.T("search.kind.message") : null;
+            string kind = entry.Kind == SearchEntry.Page ? Text.T("search.kind.page") : entry.Kind == SearchEntry.Tab ? Text.T("search.kind.tab")
+                : entry.Kind == SearchEntry.Message ? Text.T("search.kind.message") : null;
             string where = string.Join("  ·  ", new[] { kind, entry.Where }.Where(t => !string.IsNullOrEmpty(t)));
             // Said whole when the row is selected: the title and where it is.
             AutomationProperties.SetName(title, where.Length > 0 ? title.Text + ", " + where : title.Text);
@@ -371,10 +372,12 @@ namespace UIFramework
         }
 
         /// <summary>Scrolls <paramref name="element"/> into view, rings it in the accent colour for a moment and puts
-        /// the cursor into its first control: what going to a found setting looks like.</summary>
+        /// the cursor into its first control: what going to a found setting looks like. On a page with tabs, the tab
+        /// the element is on is shown first.</summary>
         public static void Reveal(Window window, Grid layers, FrameworkElement element)
         {
             if (element == null) return;
+            PageTabs.Reveal(element);
             window.Dispatcher.BeginInvoke(new Action(() =>
             {
                 element.BringIntoView();

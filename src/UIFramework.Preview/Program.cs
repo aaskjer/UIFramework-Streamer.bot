@@ -134,8 +134,28 @@ namespace UIFramework.Preview
         /// <summary>The spec's sample answers, so a panel in the preview shows what the host would say.</summary>
         public Dictionary<string, string> Answers = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        public override string Test(string name, JObject settings) =>
-            Answers.TryGetValue(name, out var answer) ? answer : name + ": the preview would run this now.";
+        public override string Test(string name, JObject settings)
+        {
+            if (Answers.TryGetValue(name, out var answer)) return answer;
+            // A preview button: a page written from the values the window hands over, opened in the browser.
+            if (name.StartsWith(PageTabs.PreviewRequest, StringComparison.Ordinal))
+                return SamplePreview(name.Substring(PageTabs.PreviewRequest.Length), settings);
+            return name + ": the preview would run this now.";
+        }
+
+        /// <summary>What a project's preview handler does: writes a page from the values and answers where it is.</summary>
+        private static string SamplePreview(string preview, JObject settings)
+        {
+            string file = Path.Combine(Path.GetTempPath(), "UIFramework.Preview", "preview-" + preview + ".html");
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            var rows = new System.Text.StringBuilder();
+            foreach (var property in settings.Properties())
+                rows.Append("<tr><td>" + System.Net.WebUtility.HtmlEncode(property.Name) + "</td><td>" + System.Net.WebUtility.HtmlEncode(property.Value.ToString(Newtonsoft.Json.Formatting.None)) + "</td></tr>");
+            File.WriteAllText(file, "<!DOCTYPE html><meta charset=\"utf-8\"><title>Preview: " + System.Net.WebUtility.HtmlEncode(preview) + "</title>"
+                + "<body style=\"font-family:Segoe UI,sans-serif\"><h1>Preview: " + System.Net.WebUtility.HtmlEncode(preview) + "</h1>"
+                + "<p>What the window holds right now, saved or not.</p><table>" + rows + "</table></body>");
+            return new JObject { ["open"] = file, ["status"] = "Preview '" + preview + "' opened in the browser." }.ToString(Newtonsoft.Json.Formatting.None);
+        }
 
         public override string ReadTable(string key) =>
             "[{\"rank\":\"1\",\"user\":\"alice\",\"net\":\"12,500\"},{\"rank\":\"2\",\"user\":\"bob\",\"net\":\"3,000\"}]";
@@ -213,14 +233,25 @@ namespace UIFramework.Preview
                         if (grid.Items.Count >= Pick) grid.SelectedIndex = Pick - 1;
                     window.UpdateLayout();
                 }
-                var bitmap = new RenderTargetBitmap((int)window.Width, (int)window.Height, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render((Visual)window.Content);
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                string file = Path.Combine(folder, pageSpec.Id + (Theme.IsDark ? "-dark" : "-light") + ".png");
-                using (var stream = File.Create(file))
-                    encoder.Save(stream);
-                Console.WriteLine("wrote " + file);
+                // A page with tabs: each tab, the first under the page's id, the others with the tab's id behind it.
+                var tabs = PageTabs.Of(page);
+                int tabCount = tabs != null && tabs.Stops.Count > 1 ? tabs.Stops.Count : 1;
+                for (int t = 0; t < tabCount; t++)
+                {
+                    if (t > 0)
+                    {
+                        tabs.Select(t, false);
+                        window.UpdateLayout();
+                    }
+                    var bitmap = new RenderTargetBitmap((int)window.Width, (int)window.Height, 96, 96, PixelFormats.Pbgra32);
+                    bitmap.Render((Visual)window.Content);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    string file = Path.Combine(folder, pageSpec.Id + (t == 0 ? "" : "-" + tabs.Tabs[t].Id) + (Theme.IsDark ? "-dark" : "-light") + ".png");
+                    using (var stream = File.Create(file))
+                        encoder.Save(stream);
+                    Console.WriteLine("wrote " + file);
+                }
                 window.Hide();
             }
             window.Close();
