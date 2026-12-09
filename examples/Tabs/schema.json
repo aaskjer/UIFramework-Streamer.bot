@@ -1,0 +1,260 @@
+{
+  "host": "announcer",
+  "version": "v1.0.0",
+  "settingsFile": "Stream Announcer/settings.json",
+  "settings": [
+    {
+      "key": "botName",
+      "default": "Announcer",
+      "page": "general",
+      "section": "Bot",
+      "label": "Bot name",
+      "help": "The name the announcements are signed with."
+    },
+    {
+      "key": "mentionEveryone",
+      "default": false,
+      "page": "general",
+      "section": "Bot",
+      "label": "Mention everyone",
+      "help": "Pings @everyone with each announcement."
+    },
+    {
+      "key": "twitchChannel",
+      "default": "mychannel",
+      "section": "Channels",
+      "label": "Twitch channel"
+    },
+    {
+      "key": "youtubeChannel",
+      "default": "",
+      "section": "Channels",
+      "label": "YouTube channel",
+      "hint": "@handle"
+    },
+    {
+      "key": "announceChannel",
+      "default": "",
+      "section": "Discord",
+      "label": "Announcement channel",
+      "help": "The id of the Discord channel the card goes to."
+    },
+    {
+      "key": "announceRole",
+      "default": "",
+      "section": "Discord",
+      "label": "Role to ping"
+    },
+    {
+      "key": "onlineTitle",
+      "default": "{user} is live: {title}",
+      "kind": "template",
+      "page": "broadcaster",
+      "tab": "online",
+      "section": "Card",
+      "label": "Title"
+    },
+    {
+      "key": "onlineColour",
+      "default": "#9146FF",
+      "kind": "colour",
+      "page": "broadcaster",
+      "tab": "online",
+      "section": "Card",
+      "label": "Colour"
+    },
+    {
+      "key": "showThumbnail",
+      "default": true,
+      "page": "broadcaster",
+      "tab": "online",
+      "section": "Card",
+      "label": "Show the stream's thumbnail"
+    },
+    {
+      "key": "showGame",
+      "default": true,
+      "page": "broadcaster",
+      "tab": "online",
+      "section": "Card",
+      "label": "Show the game"
+    },
+    {
+      "key": "offlineAction",
+      "default": "edit",
+      "kind": "options",
+      "page": "broadcaster",
+      "tab": "offline",
+      "section": "When the stream ends",
+      "label": "The card",
+      "options": [
+        {
+          "value": "edit",
+          "label": "Is edited to say so"
+        },
+        {
+          "value": "delete",
+          "label": "Is deleted"
+        },
+        {
+          "value": "keep",
+          "label": "Stays as it is"
+        }
+      ]
+    },
+    {
+      "key": "offlineText",
+      "default": "{user} was live. Thanks for watching!",
+      "kind": "template",
+      "page": "broadcaster",
+      "tab": "offline",
+      "section": "When the stream ends",
+      "label": "Text",
+      "showWhen": "offlineAction=edit"
+    },
+    {
+      "key": "offlineThumbnail",
+      "default": true,
+      "page": "broadcaster",
+      "tab": "offline",
+      "section": "When the stream ends",
+      "label": "Keep the thumbnail",
+      "requires": "showThumbnail",
+      "showWhen": "offlineAction=edit"
+    },
+    {
+      "key": "friends",
+      "default": "",
+      "kind": "namelist",
+      "page": "friends",
+      "tab": "list",
+      "section": "Who",
+      "label": "Friends to announce"
+    },
+    {
+      "key": "friendCooldown",
+      "default": 60,
+      "page": "friends",
+      "tab": "list",
+      "section": "Who",
+      "label": "Once per",
+      "min": 0.0,
+      "max": 1440.0,
+      "unit": "min"
+    },
+    {
+      "key": "friendTitle",
+      "default": "{friend} is live!",
+      "kind": "template",
+      "page": "friends",
+      "tab": "card",
+      "section": "Card",
+      "label": "Title"
+    },
+    {
+      "key": "friendColour",
+      "default": "#3BA55C",
+      "kind": "colour",
+      "page": "friends",
+      "tab": "card",
+      "section": "Card",
+      "label": "Colour"
+    },
+    {
+      "key": "overlayPort",
+      "default": 8088,
+      "page": "overlay",
+      "section": "Overlay",
+      "label": "Port",
+      "min": 1024.0,
+      "max": 65535.0
+    },
+    {
+      "key": "overlayStyle",
+      "default": "card",
+      "kind": "options",
+      "page": "overlay",
+      "section": "Overlay",
+      "label": "Style",
+      "options": [
+        {
+          "value": "card",
+          "label": "Card"
+        },
+        {
+          "value": "banner",
+          "label": "Banner"
+        }
+      ]
+    }
+  ],
+  "window": {
+    "title": "Stream Announcer",
+    "requires": "2.12.0",
+    "pages": [
+      {
+        "id": "general",
+        "title": "General",
+        "icon": "gear"
+      },
+      {
+        "id": "broadcaster",
+        "title": "Broadcaster",
+        "icon": "📣",
+        "tabs": [
+          {
+            "id": "platform",
+            "title": "Platform",
+            "fields": [
+              "twitchChannel",
+              "youtubeChannel",
+              "announce*"
+            ]
+          },
+          {
+            "id": "online",
+            "title": "Online"
+          },
+          {
+            "id": "offline",
+            "title": "Offline"
+          }
+        ],
+        "preview": {
+          "name": "broadcaster",
+          "title": "Preview in Browser",
+          "help": "Builds the card from what the window shows, saved or not, and opens it in the browser."
+        }
+      },
+      {
+        "id": "friends",
+        "title": "Streamer Friends",
+        "icon": "👥",
+        "tabs": [
+          {
+            "id": "list",
+            "title": "Friends"
+          },
+          {
+            "id": "card",
+            "title": "Card",
+            "preview": {
+              "name": "friend",
+              "title": "Preview friend card"
+            }
+          }
+        ]
+      },
+      {
+        "id": "overlay",
+        "title": "Overlay",
+        "icon": "monitor",
+        "preview": {
+          "name": "overlay",
+          "title": "Open overlay"
+        }
+      },
+      "about"
+    ]
+  }
+}

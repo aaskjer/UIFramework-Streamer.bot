@@ -72,6 +72,8 @@
             public string ShowWhen; public string[] Shows;
             // ReadOnly: shown, not editable (a status the game writes). Step: a slider's step.
             public bool ReadOnly; public double? Step;
+            // Tab: on a page with tabs (UiPage.Tabs), the id of the tab the field sits on; left out, the first tab.
+            public string Tab;
         }
 
         /// <summary>A setting: key and default, then whatever the conventions cannot know. Keys the conventions know
@@ -82,7 +84,8 @@
         /// showWhen hides the field instead, and shows it only while its condition holds: "questionSource=igdb", several values "mode=a|b", several
         /// conditions "mode!=free && useBot", "!key" for a switch that is off. On a dropdown, shows names per option the fields it
         /// shows: "igdb: clientId, clientSecret". readOnly shows a value the game writes without letting the user edit it; step is
-        /// a slider's step; group puts a message template under a heading of its own.</summary>
+        /// a slider's step; group puts a message template under a heading of its own. tab puts the field on a tab of its
+        /// page (UiPage.Tabs), by the tab's id.</summary>
         public static Setting S(string key, object @default, string page = null, string label = null, string help = null, string kind = null,
             string section = null, double? min = null, double? max = null, string unit = null, double? factor = null, bool unlimitedAtZero = false,
             string[] options = null, string requires = null, string confirm = null, bool hidden = false, string[] aliases = null, double? aliasFactor = null,
@@ -91,10 +94,11 @@
             bool readOnly = false, double? step = null, string group = null, bool ask = false,
             string global = null, string optionsFrom = null, int? every = null, bool saveFirst = false,
             string rowKey = null, bool fixedRows = false, string filter = null, string hint = null, string format = null, string rowsFrom = null,
-            bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null)
+            bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null)
         {
             return new Setting
             {
+                Tab = tab,
                 Key = key, Default = @default, Page = page, Label = label, Help = help, Kind = kind, Section = section, Min = min, Max = max,
                 Unit = unit, Factor = factor, UnlimitedAtZero = unlimitedAtZero, Options = options, Requires = requires, Confirm = confirm,
                 Hidden = hidden, Aliases = aliases, AliasFactor = aliasFactor, Columns = columns, File = file, Field = field,
@@ -159,6 +163,7 @@
             var item = new Newtonsoft.Json.Linq.JObject { ["key"] = s.Key, ["default"] = s.Default == null ? Newtonsoft.Json.Linq.JValue.CreateNull() : Newtonsoft.Json.Linq.JToken.FromObject(s.Default) };
             if (s.Kind != null) item["kind"] = s.Kind;
             if (s.Page != null) item["page"] = s.Page;
+            if (s.Tab != null) item["tab"] = s.Tab;
             if (s.Section != null) item["section"] = s.Section;
             if (s.Group != null) item["group"] = s.Group;
             if (s.Label != null) item["label"] = s.Label;
@@ -256,6 +261,9 @@
 
         // ---- Shorthands for the window: a page, a help section and its lines, a cooldown. ----
         public static UiPage P(string id, string title = null, string icon = null, params string[] fields) => new UiPage(id, title, icon, fields);
+        /// <summary>A tab of a page, for UiPage.Tabs: its id (what a setting's tab names), its title, and the settings it
+        /// claims ahead of their own tab and page (keys, or patterns like "online*").</summary>
+        public static UiTab T(string id, string title = null, params string[] fields) => new UiTab(id, title, fields);
         public static UiSection H(string heading, params object[] lines) => new UiSection(heading, lines);
         public static UiLine Cmd(string command, string what) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["command"] = command, ["what"] = what });
         public static UiLine Note(string note) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["note"] = note });
@@ -726,7 +734,8 @@
         /// Left out, the user picks among the languages there are texts for.</summary>
         public UiWindow InLanguage(string code) { Language = code; return this; }
 
-        /// <summary>The pages in order: a UiPage (UiSchema.P) or the id of a standard page ("messages", "log", "help", "about").</summary>
+        /// <summary>The pages in order: a UiPage (UiSchema.P, with .Tabs(T(...)) for a page in tabs) or the id of a standard
+        /// page ("messages", "log", "help", "about").</summary>
         public UiWindow Pages(params object[] pages) { PageList.AddRange(pages); return this; }
 
         /// <summary>The Log page: the folder (relative to the Streamer.bot folder) and the files in it, "BJG-log*.txt";
@@ -980,9 +989,26 @@
     public sealed class UiPage
     {
         public string Id, Title, Icon; public string[] Fields; public bool Bottom;
+        public readonly System.Collections.Generic.List<UiTab> TabList = new System.Collections.Generic.List<UiTab>();
+        /// <summary>What Preview(...) declared for the whole page; null: none.</summary>
+        public Newtonsoft.Json.Linq.JObject PreviewMap;
         public UiPage(string id, string title, string icon, string[] fields) { Id = id; Title = title; Icon = icon; Fields = fields; }
         /// <summary>Puts the page at the foot of the rail, above How to play, Log and About: UiSchema.P("stats", "Stats").AtBottom().</summary>
         public UiPage AtBottom(bool bottom = true) { Bottom = bottom; return this; }
+        /// <summary>Splits the page into tabs (UiSchema.T), in the order given: a strip under the page's title, the first
+        /// tab open. A setting goes on the tab that claims it, else on the one its tab names, else on the first. A
+        /// UIFramework before 2.12.0 shows the page without the strip, every tab's settings one after the other.</summary>
+        public UiPage Tabs(params UiTab[] tabs)
+        {
+            if (tabs != null)
+                foreach (var tab in tabs)
+                    if (tab != null) TabList.Add(tab);
+            return this;
+        }
+        /// <summary>A button on the right of the page's tab strip (a strip of its own on a page without tabs) that asks the
+        /// project for a file or a web address and opens it: UiHost.Handle's preview: gets the name and the values as they
+        /// stand in the window, unsaved ones included. A tab with a preview of its own shows that one instead.</summary>
+        public UiPage Preview(string name, string title, string help = null) { PreviewMap = UiTab.PreviewJson(name, title, help); return this; }
         public Newtonsoft.Json.Linq.JObject ToJson()
         {
             var page = new Newtonsoft.Json.Linq.JObject { ["id"] = Id };
@@ -990,7 +1016,43 @@
             if (Icon != null) page["icon"] = Icon;
             if (Fields != null && Fields.Length > 0) page["fields"] = new Newtonsoft.Json.Linq.JArray(Fields);
             if (Bottom) page["bottom"] = true;
+            if (TabList.Count > 0)
+            {
+                var tabs = new Newtonsoft.Json.Linq.JArray();
+                foreach (var tab in TabList) tabs.Add(tab.ToJson());
+                page["tabs"] = tabs;
+            }
+            if (PreviewMap != null) page["preview"] = PreviewMap;
             return page;
+        }
+    }
+
+    /// <summary>A tab of a page (UiPage.Tabs): its id, its title and the settings it claims (keys, or patterns like
+    /// "online*"), ahead of the tab a setting names itself.</summary>
+    public sealed class UiTab
+    {
+        public string Id, Title; public string[] Fields;
+        /// <summary>What Preview(...) declared; null: none.</summary>
+        public Newtonsoft.Json.Linq.JObject PreviewMap;
+        public UiTab(string id, string title, string[] fields) { Id = id; Title = title; Fields = fields; }
+        /// <summary>A button on the right of the tab strip while this tab is open, that asks the project for a file or a web
+        /// address and opens it (a page rendered from the values as they stand in the window): UiHost.Handle's preview:
+        /// gets <paramref name="name"/> and those values, and answers the path or the address. <paramref name="title"/> is
+        /// the button's text, <paramref name="help"/> its tooltip.</summary>
+        public UiTab Preview(string name, string title, string help = null) { PreviewMap = PreviewJson(name, title, help); return this; }
+        internal static Newtonsoft.Json.Linq.JObject PreviewJson(string name, string title, string help)
+        {
+            var preview = new Newtonsoft.Json.Linq.JObject { ["name"] = name, ["title"] = title };
+            if (help != null) preview["help"] = help;
+            return preview;
+        }
+        public Newtonsoft.Json.Linq.JObject ToJson()
+        {
+            var tab = new Newtonsoft.Json.Linq.JObject { ["id"] = Id };
+            if (Title != null) tab["title"] = Title;
+            if (Fields != null && Fields.Length > 0) tab["fields"] = new Newtonsoft.Json.Linq.JArray(Fields);
+            if (PreviewMap != null) tab["preview"] = PreviewMap;
+            return tab;
         }
     }
 
@@ -1055,11 +1117,26 @@
         /// under its key, UiSettings.Rows), and the rows the window was handed, as a JSON array, to tell what the user
         /// changed from what changed here meanwhile. Answers the rows as they are kept now, a JSON array again. What it
         /// throws is shown as the reason the list could not be saved, and the list stays unsaved in the window.</param>
+        /// <param name="preview">A preview button (UiPage.Preview, UiTab.Preview), by the name it declares, with the values
+        /// as they stand in the window, unsaved ones included: writes what it shows (an HTML page in the temp folder) and
+        /// answers its full path or a web address, which the window opens. Null: nothing to open. What it throws is shown
+        /// in the window's footer.</param>
         /// <returns>True when the action was called by the settings window and has answered; return true at once then.</returns>
         // In front of a list's key in a test request: the window asks for the rows of a list the project keeps, or hands
         // them back on Save (with the rows it was handed under "<key>@loaded").
         internal const string RowsRequest = "uiframework.rows:";
         internal const string SaveRowsRequest = "uiframework.saveRows:";
+        // In front of a preview's name in a test request: the window's preview button asks what to open.
+        internal const string PreviewRequest = "uiframework.preview:";
+
+        // { "open": "path or address" } as the handler names it; "" for none. What it throws goes up as the request's failure.
+        private static string PreviewAnswer(string name, UiSettings values, System.Func<string, UiSettings, string> preview)
+        {
+            if (preview == null)
+                return "This project names no handler for the preview '" + name + "' (preview: in UiHost.Handle).";
+            string target = preview(name, values);
+            return string.IsNullOrWhiteSpace(target) ? "" : new Newtonsoft.Json.Linq.JObject { ["open"] = target.Trim() }.ToString(Newtonsoft.Json.Formatting.None);
+        }
 
         // { "rows": [ ... ] } as the handler names them, or { "error": "why" }: no handler, not an array, or what it threw.
         private static string RowsAnswer(string key, UiSettings values, System.Func<string, UiSettings, string> rows, System.Func<string, UiSettings, string, string> saveRows)
@@ -1087,7 +1164,8 @@
             System.Func<string, UiSettings, string> test = null, System.Func<UiSettings, string> validate = null, System.Action<UiSettings> saved = null,
             System.Func<string, string> table = null, System.Func<string> emotes = null, bool arguments = false, System.Func<UiSettings, string> locked = null,
             System.Func<string, UiSettings, string[]> options = null,
-            System.Func<string, UiSettings, string> rows = null, System.Func<string, UiSettings, string, string> saveRows = null)
+            System.Func<string, UiSettings, string> rows = null, System.Func<string, UiSettings, string, string> saveRows = null,
+            System.Func<string, UiSettings, string> preview = null)
         {
             string request = Arg(args, "uiframework.request");
             if (request == null && args != null && args.ContainsKey("uiframework.describe")) request = "describe";
@@ -1128,6 +1206,7 @@
                         if (name.StartsWith(UiTriggers.FireRequest)) answer = UiTriggers.Fire(CPH, name.Substring(UiTriggers.FireRequest.Length));
                         else if (name.StartsWith(RowsRequest)) answer = RowsAnswer(name.Substring(RowsRequest.Length), values, rows, null);
                         else if (name.StartsWith(SaveRowsRequest)) answer = RowsAnswer(name.Substring(SaveRowsRequest.Length), values, null, saveRows);
+                        else if (name.StartsWith(PreviewRequest)) answer = PreviewAnswer(name.Substring(PreviewRequest.Length), values, preview);
                         else answer = test?.Invoke(name, values);
                         break;
                     case "validate": answer = validate?.Invoke(values); break;

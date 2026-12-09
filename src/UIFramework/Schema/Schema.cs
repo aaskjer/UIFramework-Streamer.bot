@@ -226,6 +226,12 @@ namespace UIFramework
         /// in the layout file): sections naming the same row, one after the other, stand side by side. Filled in by
         /// <see cref="Resolve"/>; not part of the schema.</summary>
         public string SectionRow;
+        /// <summary>On a page with tabs: the id of the tab the field sits on, as declared (<c>tab</c>). Left out, a tab that
+        /// claims the field or the page's first tab takes it.</summary>
+        public string Tab;
+        /// <summary>The tab the field ends up on, on a page with tabs; null on a page without. Filled in by
+        /// <see cref="Resolve"/>; not part of the schema.</summary>
+        public string TabId;
 
         /// <summary>The kind a default value suggests when nothing says otherwise.</summary>
         public static string KindOf(JToken value)
@@ -258,6 +264,7 @@ namespace UIFramework
                 Default = item["default"]?.DeepClone(),
                 Kind = (string)item["kind"],
                 Page = (string)item["page"],
+                Tab = item["tab"]?.Type == JTokenType.String ? (string)item["tab"] : null,
                 Section = (string)item["section"],
                 Group = (string)item["group"],
                 Label = (string)item["label"],
@@ -345,6 +352,7 @@ namespace UIFramework
             var item = new JObject { ["key"] = Key, ["default"] = Default?.DeepClone() ?? JValue.CreateNull() };
             if (Kind != null) item["kind"] = Kind;
             if (Page != null) item["page"] = Page;
+            if (Tab != null) item["tab"] = Tab;
             if (Section != null) item["section"] = Section;
             if (Group != null) item["group"] = Group;
             if (Label != null) item["label"] = Label;

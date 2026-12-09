@@ -224,14 +224,29 @@ namespace UIFramework
                 mine.Add(setting);
             }
 
+            // The tab of a page that claims a field (T(id, title, fields…)), by page id and key: the first tab that names
+            // it. The field it claims is the page's too, after the page's own claims.
+            var tabClaims = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+            foreach (var page in spec.SpecPages)
+            {
+                var mineByTab = tabClaims[page.Id] = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var tab in page.Tabs.Where(t => !string.IsNullOrEmpty(t.Id)))
+                    foreach (var pattern in tab.Fields)
+                        foreach (var setting in Match(pattern, settings))
+                            if (!mineByTab.ContainsKey(setting.Key)) mineByTab[setting.Key] = tab.Id;
+            }
+
             foreach (var page in spec.SpecPages)
             {
                 pageOrder.Add(page);
                 var mine = new List<Setting>();
-                foreach (var pattern in page.Fields)
+                var claims = page.Fields.Select(pattern => (Pattern: pattern, Tab: (SpecTab)null))
+                    .Concat(page.Tabs.Where(t => !string.IsNullOrEmpty(t.Id)).SelectMany(t => t.Fields.Select(pattern => (Pattern: pattern, Tab: t))));
+                foreach (var (pattern, byTab) in claims)
                 {
                     if (!Match(pattern, settings).Any())
-                        spec.Problems.Add("Page '" + page.Id + "' names '" + pattern + "', which no setting matches.");
+                        spec.Problems.Add(byTab == null ? "Page '" + page.Id + "' names '" + pattern + "', which no setting matches."
+                            : "The tab '" + byTab.Id + "' of the page '" + page.Id + "' names '" + pattern + "', which no setting matches.");
                     foreach (var setting in Match(pattern, settings).Where(s => !claimed.Contains(s.Key)))
                     {
                         if (senderKeys.Contains(setting.Key))
@@ -277,7 +292,42 @@ namespace UIFramework
                 else if (!claimed.Contains(setting.Key))
                     Claim(page, setting, pageFields[page.Id]);
             }
-            CheckSplitSections(spec, asDeclared, claimedByWindow);
+            // The tabs each page can show: those with an id, each id once, none on a page the framework or the host draws.
+            var pageTabs = new Dictionary<string, List<SpecTab>>(StringComparer.Ordinal);
+            foreach (var page in spec.SpecPages.Where(p => p.Tabs.Count > 0))
+            {
+                if (page.Custom || page.Id == "messages" || Array.IndexOf(TrailingPages, page.Id) >= 0)
+                {
+                    spec.Problems.Add("The page '" + page.Id + "' declares tabs, but " + (page.Custom ? "the host builds it" : "the framework draws it") + "; its tabs are left out.");
+                    continue;
+                }
+                var usable = new List<SpecTab>();
+                foreach (var tab in page.Tabs)
+                {
+                    if (string.IsNullOrEmpty(tab.Id))
+                        spec.Problems.Add("A tab of the page '" + page.Id + "'" + (string.IsNullOrWhiteSpace(tab.Title) ? "" : " ('" + tab.Title.Trim() + "')") + " has no id; it is left out. Write T(\"id\", \"Title\").");
+                    else if (usable.Any(t => t.Id == tab.Id))
+                        spec.Problems.Add("The page '" + page.Id + "' has two tabs with the id '" + tab.Id + "'; the second is left out.");
+                    else
+                    {
+                        if (string.IsNullOrWhiteSpace(tab.Title))
+                            spec.Problems.Add("The tab '" + tab.Id + "' of the page '" + page.Id + "' has no title; it shows '" + Conventions.Humanize(tab.Id) + "'.");
+                        usable.Add(tab);
+                    }
+                }
+                if (usable.Count > 0) pageTabs[page.Id] = usable;
+            }
+            var declaredTabs = settings.GroupBy(s => s.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Tab, StringComparer.Ordinal);
+            // The tab a field goes on, on a page with tabs: the first tab that claims it, else the one it names, else the
+            // page's first. Null on a page without tabs.
+            string TabOf(string key, string pageId)
+            {
+                if (pageId == null || !pageTabs.TryGetValue(pageId, out var tabs)) return null;
+                if (tabClaims.TryGetValue(pageId, out var byKey) && byKey.TryGetValue(key, out var claimedBy) && tabs.Any(t => t.Id == claimedBy)) return claimedBy;
+                string named = declaredTabs.TryGetValue(key, out var own) ? own : null;
+                return named != null && tabs.Any(t => t.Id == named) ? named : tabs[0].Id;
+            }
+            CheckSplitSections(spec, asDeclared, claimedByWindow, TabOf);
 
             foreach (var setting in settings.OrderBy(s => s.Order))
             {
@@ -300,6 +350,28 @@ namespace UIFramework
             foreach (var page in settings.Where(s => !drawn.Contains(s.Key) && s.Key != spec.Log.WriteLogKey && !(s.Kind == "template" && s.Page == "messages"))
                 .GroupBy(s => s.Page))
                 PlaceUnsorted(page.ToList(), placedByUser, declaredOrder);
+
+            // The tab each field ends up on, by the page it ends up on: a field the user moved to another page goes on
+            // that page's tab of its name, or its first.
+            foreach (var setting in settings)
+                setting.TabId = null;
+            foreach (var pair in pageFields)
+                foreach (var setting in pair.Value)
+                    setting.TabId = TabOf(setting.Key, pair.Key);
+            // A tab a field names that the page it is declared on does not have: most likely a slip of the pen.
+            foreach (var setting in settings.Where(s => s.Tab != null && !s.Hidden && layout?.Field(s.Key)?.Page == null && pageFields.ContainsKey(s.Page ?? "")))
+            {
+                if (!pageTabs.TryGetValue(setting.Page, out var tabs))
+                    spec.Problems.Add("'" + setting.Key + "' names the tab '" + setting.Tab + "', but its page '" + setting.Page + "' has no tabs; the tab is not read.");
+                else if (tabs.All(t => t.Id != setting.Tab))
+                    spec.Problems.Add("'" + setting.Key + "' names the tab '" + setting.Tab + "', which the page '" + setting.Page + "' does not have; it shows on the tab '" + setting.TabId + "'.");
+            }
+            // A tab no setting is declared on shows nothing: left out, unless it has a preview of its own to offer.
+            var declaredOn = new HashSet<(string Page, string Tab)>(asDeclared.Where(s => !s.Hidden)
+                .Select(s => { string at = claimedByWindow.TryGetValue(s.Key, out var by) ? by : s.Page ?? "game"; return (at, TabOf(s.Key, at)); }));
+            foreach (var pair in pageTabs)
+                foreach (var tab in pair.Value.Where(t => t.Preview == null && !declaredOn.Contains((pair.Key, t.Id))))
+                    spec.Problems.Add("The tab '" + tab.Id + "' of the page '" + pair.Key + "' has no setting on it; it is left out.");
 
             // Standard pages the spec did not name: messages when there are templates, help when there are help
             // sections, custom triggers or methods to list, about always.
@@ -397,6 +469,33 @@ namespace UIFramework
                     string pageId = page.Id;
                     build = ctx => SchemaPage.Build(ctx, captured, pageId);
                 }
+                // Tabs and a preview button: a declared text each, in the window's language through the project's texts.
+                SpecPreview Worded(SpecPreview declared) => declared == null ? null : new SpecPreview
+                {
+                    Name = declared.Name,
+                    Title = lang.Translates ? lang.Text(declared.Title) : declared.Title,
+                    Help = lang.Translates ? lang.Text(declared.Help) : declared.Help
+                };
+                var pagePreview = page.Custom || page.Id == "messages" || Array.IndexOf(TrailingPages, page.Id) >= 0 ? null : Worded(page.Preview);
+                if (page.Preview != null && pagePreview == null)
+                    spec.Problems.Add("The page '" + page.Id + "' declares a preview, but " + (page.Custom ? "the host builds it" : "the framework draws it") + "; the preview is left out.");
+                var shownTabs = new List<PageTab>();
+                if (pageTabs.TryGetValue(page.Id, out var declaredTabList))
+                    foreach (var tab in declaredTabList)
+                    {
+                        // A tab nothing ends up on (in the customise mode as well) shows only for a preview of its own.
+                        if (tab.Preview == null && !fields.Any(f => f.TabId == tab.Id)) continue;
+                        string tabTitle = string.IsNullOrWhiteSpace(tab.Title) ? Conventions.Humanize(tab.Id) : lang.Translates ? lang.Text(tab.Title) : tab.Title;
+                        shownTabs.Add(new PageTab { Id = tab.Id, Title = tabTitle, Preview = Worded(tab.Preview) ?? pagePreview });
+                    }
+                if (shownTabs.Count > 0 || pagePreview != null)
+                {
+                    var captured = fields;
+                    string pageId = page.Id;
+                    var tabs = shownTabs;
+                    var preview = pagePreview;
+                    build = ctx => SchemaPage.Build(ctx, captured, pageId, tabs, preview);
+                }
                 // Fields the spec put on a standard page sit above its own content.
                 if (build != null && fields.Count > 0 && (page.Id == "messages" || page.Id == "log" || page.Id == "sblog" || page.Id == "help" || page.Id == "about"))
                 {
@@ -404,12 +503,15 @@ namespace UIFramework
                     var captured = fields;
                     build = ctx => SchemaPage.Prepend(ctx, captured, inner(ctx));
                 }
-                spec.Pages.Add(new PageSpec(page.Id, title, icon, build, bottom)
+                var pageSpec = new PageSpec(page.Id, title, icon, build, bottom)
                 {
                     Hidden = hidden,
                     Group = groupOf.TryGetValue(page.Id, out var inGroup) ? inGroup : null,
-                    DeclaredGroup = declaredIn.TryGetValue(page.Id, out var declaredGroup) ? declaredGroup : null
-                });
+                    DeclaredGroup = declaredIn.TryGetValue(page.Id, out var declaredGroup) ? declaredGroup : null,
+                    Preview = pagePreview
+                };
+                pageSpec.Tabs.AddRange(shownTabs);
+                spec.Pages.Add(pageSpec);
             }
 
             // 6. The user's layout for the sections, by the page each field ended up on: the line a section shares
@@ -1090,9 +1192,11 @@ namespace UIFramework
         /// them. As the game placed them, on its own page or the one the window's pages claim it for: where the user's
         /// layout moved a field is not the game author's to fix.</summary>
         private static void CheckSplitSections(WindowSpec spec, List<(string Key, string Page, int Order, string Section, bool Hidden)> asDeclared,
-            Dictionary<string, string> claimedByWindow)
+            Dictionary<string, string> claimedByWindow, Func<string, string, string> tabOf)
         {
-            foreach (var page in asDeclared.Where(s => !s.Hidden).GroupBy(s => claimedByWindow.TryGetValue(s.Key, out var claimedBy) ? claimedBy : s.Page ?? "game"))
+            string PageOf((string Key, string Page, int Order, string Section, bool Hidden) s) => claimedByWindow.TryGetValue(s.Key, out var claimedBy) ? claimedBy : s.Page ?? "game";
+            // Each tab of a page draws its own sections: one of the same name on another tab is no split.
+            foreach (var page in asDeclared.Where(s => !s.Hidden).GroupBy(s => (Page: PageOf(s), Tab: tabOf(s.Key, PageOf(s)))))
             {
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 var told = new HashSet<string>(StringComparer.Ordinal);
@@ -1101,7 +1205,8 @@ namespace UIFramework
                 {
                     if (s.Section == null || s.Section == previous) { previous = s.Section ?? previous; continue; }
                     if (!seen.Add(s.Section) && told.Add(s.Section))
-                        spec.Problems.Add("The section '" + s.Section + "' on the page '" + page.Key + "' is split by another section, so its heading shows twice; declare its settings one after the other.");
+                        spec.Problems.Add("The section '" + s.Section + "' on the " + (page.Key.Tab == null ? "page '" + page.Key.Page + "'" : "tab '" + page.Key.Tab + "' of the page '" + page.Key.Page + "'")
+                            + " is split by another section, so its heading shows twice; declare its settings one after the other.");
                     previous = s.Section;
                 }
             }

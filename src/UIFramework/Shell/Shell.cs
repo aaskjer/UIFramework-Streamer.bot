@@ -319,6 +319,9 @@ namespace UIFramework
             // and first, so it comes before the shortcuts of every rebuild.
             window.PreviewKeyDown += (s, e) => { if (_busy) e.Handled = true; };
             window.PreviewTextInput += (s, e) => { if (_busy) e.Handled = true; };
+            // The tab each page had open is kept while the window is (a rebuild); a window opened anew starts on each
+            // page's first tab.
+            _spec.ShownTabs.Clear();
             Func<int> changes = () => 0;
             Func<(string Id, double Offset)> currentPage = () => (null, 0);
             double? keepOffset = null;
@@ -696,10 +699,14 @@ namespace UIFramework
             var corrected = FieldBinding.Repaired(settings, pageHost, shownOtherwise: true);
             int Changes() => FieldBinding.CountChanged(pageHost, baseline);
             changes = () => { parts.CommitNames(); return Changes(); };
-            currentPage = () => (pages[current].Spec.Id, (pages[current].Page as ScrollViewer)?.VerticalOffset ?? 0);
+            currentPage = () => (pages[current].Spec.Id, PageTabs.ScrollerOf(pages[current].Page)?.VerticalOffset ?? 0);
+            // The pages with tabs: each tab that holds unsaved changes has a dot.
+            var tabbed = pages.Select(p => PageTabs.Of(p.Page)).Where(t => t != null && t.Stops.Count > 0).ToList();
             void ShowChanges()
             {
                 int n = Changes();
+                foreach (var tabs in tabbed)
+                    tabs.ShowChanges(panel => n > 0 && FieldBinding.CountChanged(panel, baseline) > 0);
                 // What the window shows other than the file holds it (a number beyond its limits, text where a number
                 // belongs) is said, not written in silence with some later save: the game still reads the file's value.
                 if (n == 0 && corrected.Count > 0)
@@ -1102,6 +1109,15 @@ namespace UIFramework
                     ShowPage(9);
                     e.Handled = true;
                 }
+                // Ctrl+Tab and Ctrl+PageDown show the next tab of the page in front, with Shift or Ctrl+PageUp the one
+                // before; the keyboard goes to the tab, whose name a screen reader says.
+                else if ((e.Key == Key.Tab || e.Key == Key.PageDown || e.Key == Key.PageUp) && current < pages.Count
+                    && PageTabs.Of(pages[current].Page) is PageTabs tabs && tabs.Stops.Count > 1)
+                {
+                    bool back = e.Key == Key.PageUp || (e.Key == Key.Tab && (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
+                    tabs.Step(back ? -1 : 1);
+                    e.Handled = true;
+                }
             };
             window.PreviewKeyDown += keyHandler;
 
@@ -1243,6 +1259,27 @@ namespace UIFramework
                         var item = rail.Items[index];
                         item.Dispatcher.BeginInvoke(new Action(() => item.Focus()), DispatcherPriority.Loaded);
                     } });
+                    // Each tab of a page is found by its title too; going there shows it, the keyboard on its tab.
+                    if (PageTabs.Of(pages[i].Page) is PageTabs tabs && tabs.Stops.Count > 1)
+                        for (int t = 0; t < tabs.Tabs.Count; t++)
+                        {
+                            int tab = t;
+                            entries.Add(new SearchEntry
+                            {
+                                Kind = SearchEntry.Tab,
+                                Key = pages[i].Spec.Id + "/" + tabs.Tabs[t].Id,
+                                PageId = pages[i].Spec.Id,
+                                Title = tabs.Tabs[t].Title,
+                                Where = pages[i].Spec.Title,
+                                Go = () =>
+                                {
+                                    ShowPage(index);
+                                    tabs.Select(tab, false);
+                                    var stop = tabs.Stops[tab];
+                                    stop.Dispatcher.BeginInvoke(new Action(() => stop.Focus()), DispatcherPriority.Loaded);
+                                }
+                            });
+                        }
                 }
                 foreach (var setting in _spec.ResolvedSettings)
                 {
@@ -1258,7 +1295,7 @@ namespace UIFramework
                         Key = setting.Key,
                         PageId = pages[index].Spec.Id,
                         Title = string.IsNullOrWhiteSpace(setting.Label) ? Conventions.Humanize(setting.Key) : setting.Label,
-                        Where = string.IsNullOrWhiteSpace(setting.Section) ? pages[index].Spec.Title : pages[index].Spec.Title + " › " + setting.Section,
+                        Where = string.Join(" › ", new[] { pages[index].Spec.Title, TabTitle(pages[index], setting.TabId), setting.Section }.Where(t => !string.IsNullOrWhiteSpace(t))),
                         Help = setting.Help,
                         // A multi field's choices stand on the page as its check boxes: found by them too.
                         Also = setting.Kind == "multi" ? string.Join(" ", Fields.MultiChoices(setting.Options).Select(o => o.Label)) : null,
@@ -1345,7 +1382,7 @@ namespace UIFramework
                         if (index < 0) continue;
                         var setting = _spec.ResolvedSettings.FirstOrDefault(s => s.Key == target);
                         shown.Target = () => field;
-                        shown.Show = () => ShowPage(index);
+                        shown.Show = () => { ShowPage(index); PageTabs.Reveal(field); };
                         shown.Title = shown.Title ?? setting?.Label ?? Conventions.Humanize(target);
                         shown.Text = shown.Text ?? setting?.Help;
                     }
@@ -1380,7 +1417,7 @@ namespace UIFramework
             if (startPage < 0 && headings.Count > 0)
                 startPage = pages.FindIndex(p => !p.Spec.Bottom && (p.Spec.Group == null || !Folded(p.Spec.Group)));
             ShowPage(startPage < 0 ? 0 : startPage);
-            if (keepOffset != null && pages[current].Page is ScrollViewer scroller)
+            if (keepOffset != null && PageTabs.ScrollerOf(pages[current].Page) is ScrollViewer scroller)
             {
                 double offset = keepOffset.Value;
                 keepOffset = null;
@@ -1467,30 +1504,40 @@ namespace UIFramework
                         string id = pages[i].Spec.Id;
                         if (request.Only != null && !request.Only.Contains(id)) continue;
                         ShowPage(i);
-                        window.UpdateLayout();
-                        WindowCapture.Settle(request.SettleMs);
-                        if (request.Pick > 0)
-                            foreach (var grid in WindowCapture.Descendants(window).OfType<DataGrid>())
-                                if (grid.Items.Count >= request.Pick) grid.SelectedIndex = request.Pick - 1;
-                        // The page at its full height: the content is laid out taller than the window by what the page
-                        // would scroll (a window cannot grow past the screen), photographed, and put back.
-                        var scroll = (pages[i].Page as ScrollViewer) ?? WindowCapture.Descendants(pages[i].Page).OfType<ScrollViewer>().FirstOrDefault(v => v.ScrollableHeight > 0);
-                        double width = root.ActualWidth, height = root.ActualHeight;
-                        if (scroll != null && scroll.ScrollableHeight > 0)
+                        string named = request.Names != null && request.Names.TryGetValue(id, out var name) ? name : id;
+                        // A page with tabs: each tab, the first under the page's name, the others with the tab's id
+                        // behind it ("broadcaster-online"). The first is shown again after.
+                        var tabs = PageTabs.Of(pages[i].Page);
+                        int tabCount = tabs != null && tabs.Stops.Count > 1 ? tabs.Stops.Count : 1;
+                        for (int t = 0; t < tabCount; t++)
                         {
-                            height = Math.Min(request.MaxHeight, height + scroll.ScrollableHeight + 2);
-                            root.Measure(new Size(width, height));
-                            root.Arrange(new Rect(0, 0, width, height));
-                            root.UpdateLayout();
-                            WindowCapture.Settle(300);
-                            root.Measure(new Size(width, height));
-                            root.Arrange(new Rect(0, 0, width, height));
+                            if (tabs != null && tabs.Stops.Count > 1) tabs.Select(t, false);
+                            window.UpdateLayout();
+                            WindowCapture.Settle(request.SettleMs);
+                            if (request.Pick > 0)
+                                foreach (var grid in WindowCapture.Descendants(window).OfType<DataGrid>())
+                                    if (grid.Items.Count >= request.Pick) grid.SelectedIndex = request.Pick - 1;
+                            // The page at its full height: the content is laid out taller than the window by what the page
+                            // would scroll (a window cannot grow past the screen), photographed, and put back.
+                            var scroll = PageTabs.ScrollerOf(pages[i].Page) ?? WindowCapture.Descendants(pages[i].Page).OfType<ScrollViewer>().FirstOrDefault(v => v.ScrollableHeight > 0);
+                            double width = root.ActualWidth, height = root.ActualHeight;
+                            if (scroll != null && scroll.ScrollableHeight > 0)
+                            {
+                                height = Math.Min(request.MaxHeight, height + scroll.ScrollableHeight + 2);
+                                root.Measure(new Size(width, height));
+                                root.Arrange(new Rect(0, 0, width, height));
+                                root.UpdateLayout();
+                                WindowCapture.Settle(300);
+                                root.Measure(new Size(width, height));
+                                root.Arrange(new Rect(0, 0, width, height));
+                            }
+                            string file = Path.Combine(request.Folder, (t == 0 ? named : named + "-" + tabs.Tabs[t].Id) + ".png");
+                            WindowCapture.Save(root, file, width, height);
+                            root.InvalidateMeasure();
+                            window.UpdateLayout();
+                            request.Written.Add(file);
                         }
-                        string file = Path.Combine(request.Folder, (request.Names != null && request.Names.TryGetValue(id, out var name) ? name : id) + ".png");
-                        WindowCapture.Save(root, file, width, height);
-                        root.InvalidateMeasure();
-                        window.UpdateLayout();
-                        request.Written.Add(file);
+                        if (tabCount > 1) tabs.Select(0, false);
                     }
                     closeConfirmed = true;
                     window.Close();
@@ -1754,12 +1801,20 @@ namespace UIFramework
         }
 
         /// <summary>Whether an element shows once its page is in front: neither it nor anything between it and the page
-        /// is hidden. The page itself is not asked: only the one in front is visible.</summary>
+        /// is hidden. The page itself is not asked: only the one in front is visible. Nor is the panel of a tab: showing
+        /// the tab shows it.</summary>
         public static bool ShownOn(DependencyObject element, DependencyObject page)
         {
             for (var node = element; node != null && !ReferenceEquals(node, page); node = LogicalTreeHelper.GetParent(node) ?? (node is Visual || node is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : null))
-                if (node is UIElement shown && shown.Visibility != Visibility.Visible) return false;
+                if (node is UIElement shown && shown.Visibility != Visibility.Visible && !(node is ScrollViewer panel && Equals(panel.Tag, PageTabs.PanelTag))) return false;
             return true;
+        }
+
+        /// <summary>The title of a page's tab by its id, as the strip shows it; null for a page without tabs.</summary>
+        private static string TabTitle((PageSpec Spec, UIElement Page) page, string tabId)
+        {
+            if (tabId == null || page.Spec.Tabs.Count < 2) return null;
+            return page.Spec.Tabs.FirstOrDefault(t => t.Id == tabId)?.Title;
         }
 
         /// <summary>What stands between settings and their file, for a save and an import alike: the window's own

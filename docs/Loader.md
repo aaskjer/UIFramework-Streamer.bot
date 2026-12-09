@@ -193,4 +193,5 @@ the red **i**, so no settings action has to be kept away from it. 2.2.0 only add
 pill of several states, a hint in an empty field) and leaves the settings action at 0.3.3. So does 2.3.0 (a list
 stored as pairs of text, a list the project keeps itself, Streamer.bot's log as a page). 2.6.0 changes the
 settings action itself, to 0.3.4 (it asks the first of several actions), and asks no project to follow:
-`MinHostStub` stays 0.1.0.
+`MinHostStub` stays 0.1.0. 2.12.0 (tabs inside a page, a preview button) adds to the host block only; its preview
+travels as a `test` request, so the settings action stays at 0.4.0.
