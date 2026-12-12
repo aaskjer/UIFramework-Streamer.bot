@@ -75,7 +75,12 @@ namespace UIFramework.Tests
             _now = _now.AddSeconds(20);
             var notice = Trivia();
             Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0, UIFramework v1.3.0. Details are in Streamer.bot's log." }, Chat(notice));
-            Assert.Contains(notice["log"], l => ((string)l).Contains("https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0"));
+            // In the log each update has its link, after the words of the chat line, so a search for them finds both.
+            Assert.Equal(new[]
+            {
+                "🔔 Updates are out: Hangman Game v13.2.0 (this Streamer.bot runs v13.1.1): https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0",
+                "🔔 Updates are out: UIFramework v1.3.0 (installed: v1.2.0; open the settings of any extension to update it): https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
+            }, notice["log"].Select(l => (string)l).ToArray());
             var toast = (JObject)notice["toast"].Single();
             Assert.Equal("Updates for Streamer.bot", (string)toast["title"]);
             Assert.Equal("Hangman Game v13.2.0, UIFramework v1.3.0. Details are in Streamer.bot's log.", (string)toast["text"]);
@@ -97,6 +102,12 @@ namespace UIFramework.Tests
             var notice = Trivia("{ \"chat\": false, \"toast\": false }");
             // Trivia delivers: UIFramework goes with its texts, which say no chat and no toast; Hangman's own update its way.
             Assert.Equal(new[] { "Hangman news: Hangman Game v13.2.0 (1)" }, Chat(notice));
+            // Each line in the log starts with the words its own notice uses; without chat or toast, the framework's.
+            Assert.Equal(new[]
+            {
+                "Hangman news: Hangman Game v13.2.0 (this Streamer.bot runs v13.1.1): https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0",
+                "🔔 Updates are out: UIFramework v1.3.0 (installed: v1.2.0; open the settings of any extension to update it): https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
+            }, notice["log"].Select(l => (string)l).ToArray());
             var toast = (JObject)notice["toast"].Single();
             Assert.Equal("Hangman", (string)toast["title"]);
             Assert.Equal("Hangman Game v13.2.0", (string)toast["text"]);
@@ -144,7 +155,14 @@ namespace UIFramework.Tests
             UpdateNotices.Register("trivia", "Trivia Game", "v9.1.0", "aaskjer/Trivia-Game", Settings("trivia"), "0.2.0");
             Assert.Empty(Trivia());
             _now = _now.AddSeconds(30);
-            Assert.Equal(new[] { "🔔 Updates verfügbar: Trivia Game (neu importieren), UIFramework v1.3.0. Details stehen im Log von Streamer.bot." }, Chat(Trivia()));
+            var notice = Trivia();
+            Assert.Equal(new[] { "🔔 Updates verfügbar: Trivia Game (neu importieren), UIFramework v1.3.0. Details stehen im Log von Streamer.bot." }, Chat(notice));
+            // In the log as in chat: the game's language, its words, then what the line adds and the link.
+            Assert.Equal(new[]
+            {
+                "🔔 Updates verfügbar: Trivia Game (neu importieren) - its settings action is v0.2.0, UIFramework v1.3.0 needs v0.3.0: https://github.com/aaskjer/Trivia-Game/releases/tag/v9.1.0",
+                "🔔 Updates verfügbar: UIFramework v1.3.0 (installed: v1.2.0; open the settings of any extension to update it): https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
+            }, notice["log"].Select(l => (string)l).ToArray());
         }
 
         [Fact]
@@ -187,7 +205,7 @@ namespace UIFramework.Tests
             var cph = Started(new FakeCph { Twitch = new object(), Kick = new object() }, Settings("demo"));
             Assert.Equal(new[] { "twitch 🔔 Updates are out: UIFramework v1.3.0. Details are in Streamer.bot's log.", "kick 🔔 Updates are out: UIFramework v1.3.0. Details are in Streamer.bot's log." }, cph.Sent);
             Assert.Empty(cph.Toasts);                      // a broadcaster account is connected: no toast
-            Assert.Contains(cph.Log, l => l.Contains("Update: UIFramework v1.3.0 is out"));
+            Assert.Contains(cph.Log, l => l.Contains("Update: 🔔 Updates are out: UIFramework v1.3.0 (installed: v1.2.0;") && l.EndsWith("/releases/tag/v1.3.0"));
         }
 
         [Fact]

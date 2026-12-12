@@ -42,7 +42,21 @@ namespace UIFramework
         public static readonly string FrameworkLatestUrl = LatestUrlOf(typeof(UpdateNotices).Assembly.GetName().Version.Major);
 
         public static string LatestUrlOf(int major) =>
-            "https://raw.githubusercontent.com/aaskjer/UIFramework-Streamer.bot/main/lib/v" + major + "/latest.json";
+            "https://raw.githubusercontent.com/" + FrameworkRepo + "/main/lib/v" + major + "/latest.json";
+
+        private const string FrameworkRepo = "aaskjer/UIFramework-Streamer.bot";
+
+        /// <summary>What a notice's text says before its list of updates ("Updates are out: " after the bell), with
+        /// {count} filled in; empty when the list comes first.</summary>
+        private static string Head(string template, int count)
+        {
+            int at = (template ?? "").IndexOf("{updates}", StringComparison.Ordinal);
+            return at <= 0 ? "" : template.Substring(0, at).Replace("{count}", count.ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>A release's page on GitHub; without a tag, the repository's releases.</summary>
+        private static string ReleaseUrl(string repo, string tag) =>
+            "https://github.com/" + repo + "/releases" + (string.IsNullOrWhiteSpace(tag) ? "" : "/tag/" + tag);
 
         // ---- What tests change: the shared file's folder, how a URL is fetched, the clock, the run, background checks. ----
         public static string Folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UIFramework");
@@ -111,8 +125,8 @@ namespace UIFramework
                     var lang = Conventions.Load((string)((state["languages"] as JObject)?[host ?? ""] as JValue) ?? layout?.Language ?? "en").Lang;
                     var games = Obj(run, "games");
                     var me = games[host ?? ""] as JObject;
-                    var items = new List<KeyValuePair<JObject, string>>();   // the game whose texts say it, what it says
-                    var log = new JArray();
+                    // The game whose texts say it, what the notice says, and what its line in the log adds to that.
+                    var items = new List<(JObject Game, string Says, string Detail)>();
 
                     foreach (var game in games.Properties().Select(p => p.Value).OfType<JObject>().Where(g => (bool?)g["wants"] != false))
                     {
@@ -120,20 +134,19 @@ namespace UIFramework
                         string tag = string.IsNullOrWhiteSpace(repo) ? null : (string)(checks["game:" + repo] as JObject)?["tag"];
                         if (tag != null && Web.IsNewerVersion(tag, running))
                         {
-                            items.Add(new KeyValuePair<JObject, string>(game, name + " " + tag));
-                            log.Add(name + " " + tag + " is out (this Streamer.bot runs " + running + "): https://github.com/" + repo + "/releases/tag/" + tag);
+                            items.Add((game, name + " " + tag, " (this Streamer.bot runs " + running + "): " + ReleaseUrl(repo, tag)));
                         }
                         var stub = Web.ParseVersion((string)Obj(state, "stubs")[(string)game["host"] ?? ""]);
                         if (latest != null && needs != null && stub != null && needs > stub)
                         {
-                            items.Add(new KeyValuePair<JObject, string>(game, Format(lang, "update.chat.reimport", name)));
-                            log.Add(name + ": its settings action is older than UIFramework " + Tag(latest) + " needs (" + Tag(needs) + "); import the latest " + name + " release.");
+                            items.Add((game, Format(lang, "update.chat.reimport", name), " - its settings action is " + Tag(stub) + ", UIFramework " + Tag(latest)
+                                + " needs " + Tag(needs) + (string.IsNullOrWhiteSpace(repo) ? "" : ": " + ReleaseUrl(repo, tag))));
                         }
                     }
                     if (latest != null && installed != null && latest > installed && Offered(latest, games))
                     {
-                        items.Add(new KeyValuePair<JObject, string>(me, "UIFramework " + Tag(latest)));
-                        log.Add("UIFramework " + Tag(latest) + " is out (installed: " + Tag(installed) + "); open the settings of any game to update it.");
+                        items.Add((me, "UIFramework " + Tag(latest), " (installed: " + Tag(installed) + "; open the settings of any extension to update it): "
+                            + ReleaseUrl(FrameworkRepo, Tag(latest))));
                     }
 
                     run["notified"] = true;
@@ -147,9 +160,9 @@ namespace UIFramework
                     var toastShape = new Dictionary<string, JObject>(StringComparer.Ordinal);
                     foreach (var item in items)
                     {
-                        var o = item.Key?["options"] as JObject;
+                        var o = item.Game?["options"] as JObject;
                         if ((bool?)o?["chat"] != false)
-                            Add(chat, (string)o?["chatText"] ?? Text(lang, "update.chat"), item.Value);
+                            Add(chat, (string)o?["chatText"] ?? Text(lang, "update.chat"), item.Says);
                         if ((bool?)o?["toast"] != false)
                         {
                             var shape = new JObject
@@ -160,8 +173,25 @@ namespace UIFramework
                             };
                             string key = shape.ToString(Formatting.None);
                             toastShape[key] = shape;
-                            Add(toast, key, item.Value);
+                            Add(toast, key, item.Says);
                         }
+                    }
+
+                    // An update's line in the log starts as the chat line that names it does, in the game's language and
+                    // its own words, so a search for them finds the line beside Streamer.bot's copy of the chat message.
+                    // What the line adds (the version that runs, the link) is in English, as the rest of the log.
+                    string Words((JObject Game, string Says, string Detail) item)
+                    {
+                        var o = item.Game?["options"] as JObject;
+                        if ((bool?)o?["chat"] != false) return (string)o?["chatText"] ?? Text(lang, "update.chat");
+                        if ((bool?)o?["toast"] != false) return (string)o?["toastText"] ?? Text(lang, "update.toast");
+                        return Text(lang, "update.chat");
+                    }
+                    var log = new JArray();
+                    foreach (var item in items)
+                    {
+                        string words = Words(item);
+                        log.Add(Head(words, items.Count(i => Words(i) == words)) + item.Says + item.Detail);
                     }
                     var answer = new JObject
                     {
