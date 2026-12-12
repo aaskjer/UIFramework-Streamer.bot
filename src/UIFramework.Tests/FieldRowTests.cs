@@ -87,6 +87,25 @@ namespace UIFramework.Tests
         });
 
         [Fact]
+        public void A_long_value_or_paragraph_does_not_move_the_fields() => Sta(() =>
+        {
+            var box = new TextBox { Text = "" };
+            var cells = new FrameworkElement[]
+            {
+                Ui.Labeled("Webhook", box),
+                Ui.Labeled("Name", new TextBox { Text = "Short" }),
+                new TextBlock { Text = string.Join(" ", Enumerable.Repeat("A paragraph that wraps.", 20)), TextWrapping = TextWrapping.Wrap }
+            };
+            var row = (FieldRow)Ui.Row(cells);
+            Lay(row, 400);
+            Assert.Equal(1, row.LineCount);
+            // Typing a long value leaves the fields where they are: the box scrolls its text.
+            box.Text = "https://discord.com/api/webhooks/123456789012345678/" + new string('x', 68);
+            Lay(row, 400);
+            Assert.Equal(1, row.LineCount);
+        });
+
+        [Fact]
         public void A_hidden_field_needs_no_room() => Sta(() =>
         {
             var cells = Enumerable.Range(0, 3).Select(_ => Field(150)).ToArray();

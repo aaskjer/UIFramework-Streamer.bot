@@ -13,7 +13,8 @@ namespace UIFramework
     /// box with its swatch and picker button, a dropdown's longest choice, a switch's text), the fields go on as many
     /// lines as they need instead of running into each other or out of the window, in the order they had. Cells of the
     /// same weight keep one width then, the same number on every line, so they stay lined up. A label longer than its
-    /// cell still ends in an ellipsis: it does not count.
+    /// cell still ends in an ellipsis: it does not count. Nor does the text a field holds: a long value in a text box
+    /// scrolls and a paragraph wraps, so typing never moves the fields to other lines.
     /// </summary>
     public sealed class FieldRow : Grid
     {
@@ -198,7 +199,7 @@ namespace UIFramework
             var target = _sizedBy(cell) ?? cell;
             if (target.Visibility == Visibility.Collapsed) return 0;
             target.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double natural = target.DesiredSize.Width;
+            double natural = Math.Max(0, target.DesiredSize.Width - Give(target));
             for (DependencyObject d = target; d != null && !ReferenceEquals(d, this); d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
             {
                 (d as UIElement)?.InvalidateMeasure();
@@ -206,5 +207,28 @@ namespace UIFramework
             }
             return natural;
         }
+
+        /// <summary>The least width a text box or a text that wraps or ends in an ellipsis keeps.</summary>
+        private const double LeastText = 40;
+
+        /// <summary>How much of an element's natural width is only the text it holds: what its text boxes, and its texts
+        /// that wrap or end in an ellipsis, are wider than they need be. A box of a fixed width (a colour's) gives
+        /// nothing, and neither does a button or a dropdown, which show their text whole.</summary>
+        private static double Give(DependencyObject node)
+        {
+            if (node is UIElement shown && shown.Visibility == Visibility.Collapsed) return 0;
+            if (node is TextBox box) return Excess(box);
+            if (node is TextBlock text) return text.TextWrapping != TextWrapping.NoWrap || text.TextTrimming != TextTrimming.None ? Excess(text) : 0;
+            if (node is Control && !(node is UserControl)) return 0;
+            double give = 0;
+            for (int i = 0, n = VisualTreeHelper.GetChildrenCount(node); i < n; i++)
+                give += Give(VisualTreeHelper.GetChild(node, i));
+            return give;
+        }
+
+        private static double Excess(FrameworkElement text) =>
+            double.IsNaN(text.Width)
+                ? Math.Max(0, text.DesiredSize.Width - text.Margin.Left - text.Margin.Right - Math.Max(text.MinWidth, LeastText))
+                : 0;
     }
 }

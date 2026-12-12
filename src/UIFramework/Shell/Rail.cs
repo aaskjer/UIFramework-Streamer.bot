@@ -24,9 +24,13 @@ namespace UIFramework
         private Border _active;
 
         /// <summary>A word longer than the label is wide ("Abklingzeiten") would be broken mid-word by the wrapping:
-        /// the label's font shrinks instead, as far as the longest word needs, so every title reads as its words.</summary>
+        /// the label's font shrinks instead, as far as the longest word needs, so every title reads as its words. A
+        /// word too long even then ends in an ellipsis; the lines break only between words. The whole title is the
+        /// item's name to a screen reader and in its tooltip.</summary>
         private static void Fit(TextBlock label, double width)
         {
+            label.TextWrapping = TextWrapping.WrapWithOverflow;
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
             double longest = 0;
             var typeface = new Typeface(label.FontFamily, label.FontStyle, label.FontWeight, label.FontStretch);
             double dip = VisualTreeHelper.GetDpi(label).PixelsPerDip;
