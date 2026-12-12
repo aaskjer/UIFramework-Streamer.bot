@@ -175,6 +175,9 @@ namespace UIFramework
         /// <summary>Locked by a Set Argument or by the project: shown with a pill and the reason, not edited.</summary>
         public bool Locked => Argument != null || LockReason != null;
         public bool Hidden;
+        /// <summary>For a note: it declared a label of its own, so it folds under that label (2.13.0). Filled in by
+        /// <see cref="Resolve"/> from the declaration, since the conventions give every setting a label.</summary>
+        [Newtonsoft.Json.JsonIgnore] public bool Folds;
         /// <summary>Shown and taken into a live snapshot, but never written to the file and never counted as a
         /// change: the inputs of a Try button.</summary>
         public bool Transient;

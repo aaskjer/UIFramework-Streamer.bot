@@ -460,7 +460,9 @@ namespace UIFramework
                 {
                     var note = Ui.NoteWithLinks(string.IsNullOrEmpty(help) ? (s.Default?.Type == JTokenType.String ? (string)s.Default : "") : help, ctx.OpenUrl);
                     note.Margin = new Thickness(0, 8, 0, 0);
-                    element = note;
+                    // A label of its own makes the note a fold: the label as a heading, the text hidden until it is
+                    // clicked. Without one the note stands open, as before 2.13.0.
+                    element = s.Folds ? new NoteFold(label, note) : (FrameworkElement)note;
                     break;
                 }
                 case "text":
