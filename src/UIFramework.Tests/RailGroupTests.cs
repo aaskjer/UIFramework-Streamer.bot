@@ -303,6 +303,30 @@ namespace UIFramework.Tests
             }
         }
 
+        // ---- The window's least width ------------------------------------------------------------------------
+
+        [Fact]
+        public void TheWindowIsNeverNarrowerThanItsHeaderPillsNeed()
+        {
+            using (var w = new Opened(SchemaJson(), Folder()))
+                Assert.Equal(560, w.On(() => w.Window.MinWidth));
+            string pills = @"""headerPills"": [ { ""states"": [ { ""text"": ""Broadcaster: ready"", ""tone"": ""ok"" } ] },
+                { ""states"": [ { ""text"": ""Friends: ready"", ""tone"": ""ok"" } ] },
+                { ""states"": [ { ""text"": ""Discord bot: offline"", ""tone"": ""warn"" } ] },
+                { ""states"": [ { ""text"": ""Overlay: connected"", ""tone"": ""ok"" } ] },
+                { ""states"": [ { ""text"": ""Chat: listening"", ""tone"": ""ok"" } ] } ]";
+            using (var w = new Opened(SchemaJson(more: pills), Folder()))
+            {
+                double least = w.On(() => w.Window.MinWidth);
+                Assert.True(least > 560, "five pills need more than the default " + least);
+                // Asked to be narrower, the window keeps its least width, and every pill shows whole.
+                w.On(() => w.Window.Width = 300);
+                w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.Equal(least, w.On(() => w.Window.ActualWidth), 0);
+                Assert.True(w.On(() => w.PillsWhole()));
+            }
+        }
+
         // ---- The search --------------------------------------------------------------------------------------
 
         [Fact]
@@ -695,6 +719,16 @@ namespace UIFramework.Tests
             {
                 var button = All(Window).OfType<Button>().First(b => b.ToolTip as string == tip);
                 button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+            }
+
+            /// <summary>Whether every pill in the header shows whole, none cut by the window's edge or the buttons.</summary>
+            public bool PillsWhole()
+            {
+                var search = All(Window).OfType<Button>().First(b => b.Name == "SearchButton");
+                double edge = search.TranslatePoint(new Point(0, 0), Window).X;
+                var pills = All(Window).OfType<Border>().Where(b => b.Child is TextBlock t && t.Text.Contains(":") && b.IsVisible).ToList();
+                return pills.Count == 5 && pills.All(p => p.RenderSize.Width >= p.DesiredSize.Width - p.Margin.Left - p.Margin.Right - 0.5
+                    && p.TranslatePoint(new Point(p.ActualWidth, 0), Window).X <= edge + 0.5);
             }
 
             /// <summary>Opens the search bar by its button and hands back its box.</summary>

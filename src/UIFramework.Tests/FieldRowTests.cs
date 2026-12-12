@@ -1,0 +1,126 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using Xunit;
+
+namespace UIFramework.Tests
+{
+    /// <summary>Fields side by side go on more lines when the window is too narrow for them, instead of running into
+    /// each other or out of the window, and come back onto one line with room again.</summary>
+    public class FieldRowTests
+    {
+        private sealed class QuietLog : IHostLog
+        {
+            public void Info(string message) { }
+            public void Warn(string message) { }
+            public void Error(string message) { }
+        }
+
+        private static void Sta(Action body)
+        {
+            Exception failure = null;
+            var thread = new Thread(() => { try { body(); } catch (Exception ex) { failure = ex; } });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
+        /// <summary>A labelled field whose control needs <paramref name="least"/> pixels, as a colour box with its
+        /// swatch and picker button does; its label is longer than that and may end in an ellipsis.</summary>
+        private static FrameworkElement Field(double least) =>
+            Ui.Labeled("A label that is longer than the field itself", new Border { Width = least, Height = 26 });
+
+        private static void Lay(FrameworkElement row, double width)
+        {
+            var host = new Border { Child = row, Width = width };
+            host.Measure(new Size(width, 2000));
+            host.Arrange(new Rect(0, 0, width, 2000));
+            host.UpdateLayout();
+            host.Child = null;
+        }
+
+        [Fact]
+        public void Four_fields_too_wide_for_one_line_go_two_and_two_and_back() => Sta(() =>
+        {
+            var cells = Enumerable.Range(0, 4).Select(_ => Field(150)).ToArray();
+            var row = (FieldRow)Ui.Row(cells);
+            Lay(row, 900);
+            Assert.Equal(1, row.LineCount);
+            Lay(row, 450);   // three would fit, but two and two keeps them even
+            Assert.Equal(2, row.LineCount);
+            Assert.Equal(new[] { 0, 0, 1, 1 }, cells.Select(row.LineOf).ToArray());
+            Assert.All(cells, c => Assert.True(c.ActualWidth >= 150));
+            // Alike cells keep one width on every line, and none runs past the row's edge.
+            Assert.Single(cells.Select(c => Math.Round(c.ActualWidth)).Distinct());
+            Assert.All(cells, c => Assert.True(c.TranslatePoint(new Point(c.ActualWidth, 0), row).X <= 450.5));
+            Lay(row, 200);
+            Assert.Equal(4, row.LineCount);
+            Lay(row, 900);
+            Assert.Equal(1, row.LineCount);
+        });
+
+        [Fact]
+        public void A_long_label_does_not_push_a_field_onto_another_line() => Sta(() =>
+        {
+            var cells = Enumerable.Range(0, 3).Select(_ => Field(60)).ToArray();
+            var row = (FieldRow)Ui.Row(cells);
+            Lay(row, 300);
+            Assert.Equal(1, row.LineCount);
+        });
+
+        [Fact]
+        public void Beside_a_button_a_field_goes_on_the_next_line_where_it_no_longer_fits() => Sta(() =>
+        {
+            var first = Field(150);
+            var second = Field(150);
+            var button = new Button { Content = "Try it out", Width = 100 };
+            var row = (FieldRow)Ui.Row(new[] { 1.0, 1.0, 0.0 }, first, second, button);
+            Lay(row, 600);
+            Assert.Equal(1, row.LineCount);
+            Assert.Equal(100, button.ActualWidth, 0);
+            Lay(row, 300);
+            Assert.Equal(new[] { 0, 1, 1 }, new FrameworkElement[] { first, second, button }.Select(row.LineOf).ToArray());
+            Assert.True(second.ActualWidth >= 150);
+        });
+
+        [Fact]
+        public void A_hidden_field_needs_no_room() => Sta(() =>
+        {
+            var cells = Enumerable.Range(0, 3).Select(_ => Field(150)).ToArray();
+            var row = (FieldRow)Ui.Row(cells);
+            Lay(row, 300);
+            Assert.Equal(3, row.LineCount);
+            foreach (var cell in cells.Skip(1)) cell.Visibility = Visibility.Collapsed;
+            Lay(row, 300);
+            // The hidden ones leave no gap under the one that shows.
+            Assert.True(cells[0].ActualWidth >= 150);
+            Assert.Equal(cells[0].DesiredSize.Height, row.DesiredSize.Height, 1);
+        });
+
+        [Fact]
+        public void Fields_on_a_page_that_share_a_row_wrap_too() => Sta(() =>
+        {
+            var schema = Schema.Parse(@"{ ""host"": ""rows"", ""version"": ""v1.0.0"", ""settingsFile"": ""Rows/settings.json"",
+                ""settings"": [
+                  { ""key"": ""a"", ""kind"": ""colour"", ""default"": ""#9146FF"", ""page"": ""p"", ""row"": ""c"" },
+                  { ""key"": ""b"", ""kind"": ""colour"", ""default"": ""#FF0000"", ""page"": ""p"", ""row"": ""c"" },
+                  { ""key"": ""c"", ""kind"": ""colour"", ""default"": ""#00E701"", ""page"": ""p"", ""row"": ""c"" },
+                  { ""key"": ""d"", ""kind"": ""colour"", ""default"": ""#f15f09"", ""page"": ""p"", ""row"": ""c"" } ],
+                ""window"": { ""title"": ""Rows"", ""pages"": [ { ""id"": ""p"", ""title"": ""P"" } ] } }");
+            string settings = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UIFramework.Tests", "rows-" + Guid.NewGuid().ToString("N"), "settings.json");
+            var spec = Entry.SpecFor(schema, settings);
+            Entry.Prepare(spec, schema);
+            var ctx = Entry.ContextFor(spec, new Newtonsoft.Json.Linq.JObject(), new WindowParts(), new QuietLog(), null);
+            var page = (StackPanel)((ScrollViewer)spec.Pages.First(p => p.Id == "p").Build(ctx)).Content;
+            var row = page.Children.OfType<FieldRow>().Single();
+            page.Children.Remove(row);
+            Lay(row, 1000);
+            Assert.Equal(1, row.LineCount);
+            Lay(row, 400);
+            Assert.Equal(2, row.LineCount);
+        });
+    }
+}

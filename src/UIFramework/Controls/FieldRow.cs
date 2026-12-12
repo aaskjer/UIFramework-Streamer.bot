@@ -1,0 +1,210 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace UIFramework
+{
+    /// <summary>
+    /// Fields side by side on one line. A cell with a weight of 0 is as wide as its field (a button); the others share
+    /// what is left by their weights. When the line is too narrow for a field's control at its natural width (a colour
+    /// box with its swatch and picker button, a dropdown's longest choice, a switch's text), the fields go on as many
+    /// lines as they need instead of running into each other or out of the window, in the order they had. Cells of the
+    /// same weight keep one width then, the same number on every line, so they stay lined up. A label longer than its
+    /// cell still ends in an ellipsis: it does not count.
+    /// </summary>
+    public sealed class FieldRow : Grid
+    {
+        private const double Gap = 8, LineGap = 6;
+        private readonly double[] _weights;
+        private readonly FrameworkElement[] _cells;
+        private readonly Func<FrameworkElement, FrameworkElement> _sizedBy;
+        private Placement _placed;
+
+        private sealed class Placement
+        {
+            public readonly List<int[]> Lines = new List<int[]>();
+            public double[] Widths;   // per cell
+            public double[] Heights;  // per line
+        }
+
+        /// <param name="sizedBy">For a cell, the part whose natural width it needs (its control without the label and
+        /// the help under it); null: the control of a labelled field, else the cell itself.</param>
+        internal FieldRow(double[] weights, FrameworkElement[] cells, Func<FrameworkElement, FrameworkElement> sizedBy = null)
+        {
+            _weights = weights;
+            _cells = cells;
+            _sizedBy = sizedBy ?? Ui.ControlOf;
+            foreach (var cell in cells)
+                Children.Add(cell);
+        }
+
+        /// <summary>How many lines the fields take at the width they were last laid out for.</summary>
+        public int LineCount => _placed?.Lines.Count ?? 1;
+
+        /// <summary>The line a cell was last laid out on, counted from 0.</summary>
+        public int LineOf(FrameworkElement cell)
+        {
+            int index = Array.IndexOf(_cells, cell);
+            if (_placed == null || index < 0) return 0;
+            return _placed.Lines.FindIndex(l => l.Contains(index));
+        }
+
+        protected override Size MeasureOverride(Size available)
+        {
+            int n = _cells.Length;
+            var least = new double[n];
+            for (int i = 0; i < n; i++)
+                least[i] = Natural(_cells[i]);
+            double width = available.Width;
+            var placed = new Placement { Widths = new double[n] };
+
+            if (double.IsInfinity(width) || n <= 1 || Fits(Enumerable.Range(0, n).ToArray(), least, width))
+                placed.Lines.Add(Enumerable.Range(0, n).ToArray());
+            else if (_weights.All(w => w > 0 && Math.Abs(w - _weights[0]) < 1e-9))
+            {
+                // Cells alike: as many to a line as the widest field allows, spread evenly over the lines (four
+                // colours go two and two, not three and one).
+                double widest = least.Max();
+                int per = n - 1;
+                while (per > 1 && (width - (per - 1) * Gap) / per < widest - 0.5)
+                    per--;
+                int lines = (n + per - 1) / per;
+                per = (n + lines - 1) / lines;
+                for (int start = 0; start < n; start += per)
+                    placed.Lines.Add(Enumerable.Range(start, Math.Min(per, n - start)).ToArray());
+            }
+            else
+            {
+                // A button beside fields: a new line where the next cell no longer fits.
+                var line = new List<int>();
+                for (int i = 0; i < n; i++)
+                {
+                    if (line.Count > 0 && !Fits(line.Concat(new[] { i }).ToArray(), least, width))
+                    {
+                        placed.Lines.Add(line.ToArray());
+                        line.Clear();
+                    }
+                    line.Add(i);
+                }
+                placed.Lines.Add(line.ToArray());
+            }
+
+            // Alike cells on more than one line all get the width of a cell on a full line.
+            int slots = placed.Lines.Count > 1 && placed.Lines.All(l => l.All(i => _weights[i] > 0)) ? placed.Lines.Max(l => l.Length) : 0;
+            placed.Heights = new double[placed.Lines.Count];
+            double used = 0, height = 0;
+            for (int l = 0; l < placed.Lines.Count; l++)
+            {
+                var cells = placed.Lines[l];
+                Share(cells, least, width, slots, placed.Widths);
+                double lineWidth = 0, lineHeight = 0;
+                foreach (int i in cells)
+                {
+                    _cells[i].Measure(new Size(placed.Widths[i], double.PositiveInfinity));
+                    lineWidth += _cells[i].DesiredSize.Width;
+                    lineHeight = Math.Max(lineHeight, _cells[i].DesiredSize.Height);
+                }
+                lineWidth += Gap * (cells.Length - 1);
+                used = Math.Max(used, lineWidth);
+                placed.Heights[l] = lineHeight;
+                if (lineHeight > 0 && height > 0) height += LineGap;
+                height += lineHeight;
+            }
+            _placed = placed;
+            return new Size(double.IsInfinity(width) ? used : Math.Min(used, width), height);
+        }
+
+        protected override Size ArrangeOverride(Size final)
+        {
+            var placed = _placed;
+            if (placed == null) return final;
+            int slots = placed.Lines.Count > 1 && placed.Lines.All(l => l.All(i => _weights[i] > 0)) ? placed.Lines.Max(l => l.Length) : 0;
+            double y = 0;
+            for (int l = 0; l < placed.Lines.Count; l++)
+            {
+                var cells = placed.Lines[l];
+                // Laid out again for the width the row got, which a parent may make wider than it was measured at.
+                var widths = (double[])placed.Widths.Clone();
+                if (!double.IsInfinity(final.Width))
+                    Share(cells, AutoWidths(placed, cells), final.Width, slots, widths);
+                if (placed.Heights[l] > 0 && y > 0) y += LineGap;
+                double x = 0;
+                foreach (int i in cells)
+                {
+                    _cells[i].Arrange(new Rect(x, y, Math.Max(0, widths[i]), placed.Heights[l]));
+                    x += widths[i] + Gap;
+                }
+                y += placed.Heights[l];
+            }
+            return final;
+        }
+
+        /// <summary>For a line, the widths its auto cells were given, so arranging keeps them.</summary>
+        private double[] AutoWidths(Placement placed, int[] cells)
+        {
+            var widths = new double[_cells.Length];
+            foreach (int i in cells)
+                widths[i] = _weights[i] <= 0 ? placed.Widths[i] : 0;
+            return widths;
+        }
+
+        /// <summary>Whether the cells fit side by side in the width: every one at least as wide as its field needs.</summary>
+        private bool Fits(int[] cells, double[] least, double width)
+        {
+            var widths = new double[_cells.Length];
+            Share(cells, least, width, 0, widths);
+            double total = Gap * (cells.Length - 1);
+            foreach (int i in cells)
+            {
+                if (widths[i] < least[i] - 0.5) return false;
+                total += widths[i];
+            }
+            return total <= width + 0.5;
+        }
+
+        /// <summary>The widths of one line's cells, as a grid would give them: a cell of weight 0 its field's width,
+        /// the others what is left by their weights. <paramref name="slots"/> above 0: that many equal cells to the
+        /// line, whatever this line holds.</summary>
+        private void Share(int[] cells, double[] least, double width, int slots, double[] widths)
+        {
+            if (slots > 0)
+            {
+                double each = Math.Max(0, (width - Gap * (slots - 1)) / slots);
+                foreach (int i in cells)
+                    widths[i] = each;
+                return;
+            }
+            double fixedWidth = Gap * (cells.Length - 1), stars = 0;
+            foreach (int i in cells)
+            {
+                if (_weights[i] <= 0) fixedWidth += least[i];
+                else stars += _weights[i];
+            }
+            double left = double.IsInfinity(width) ? 0 : Math.Max(0, width - fixedWidth);
+            foreach (int i in cells)
+                widths[i] = _weights[i] <= 0 ? least[i]
+                    : double.IsInfinity(width) ? least[i] : left * _weights[i] / stars;
+        }
+
+        /// <summary>The width a cell's field needs at its natural size; 0 while the cell is hidden. Measuring at no
+        /// limit leaves the field and the panels around it measured for that, so they are marked to be measured
+        /// again for the width they get.</summary>
+        private double Natural(FrameworkElement cell)
+        {
+            if (cell.Visibility == Visibility.Collapsed) return 0;
+            var target = _sizedBy(cell) ?? cell;
+            if (target.Visibility == Visibility.Collapsed) return 0;
+            target.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double natural = target.DesiredSize.Width;
+            for (DependencyObject d = target; d != null && !ReferenceEquals(d, this); d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
+            {
+                (d as UIElement)?.InvalidateMeasure();
+                if (ReferenceEquals(d, cell)) break;
+            }
+            return natural;
+        }
+    }
+}

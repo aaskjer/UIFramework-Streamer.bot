@@ -42,7 +42,16 @@ namespace UIFramework
         public static readonly string FrameworkLatestUrl = LatestUrlOf(typeof(UpdateNotices).Assembly.GetName().Version.Major);
 
         public static string LatestUrlOf(int major) =>
-            "https://raw.githubusercontent.com/aaskjer/UIFramework-Streamer.bot/main/lib/v" + major + "/latest.json";
+            "https://raw.githubusercontent.com/" + FrameworkRepo + "/main/lib/v" + major + "/latest.json";
+
+        private const string FrameworkRepo = "aaskjer/UIFramework-Streamer.bot";
+        /// <summary>How every log line of the notice starts: the words of the framework's chat text, so a search for
+        /// them in Streamer.bot's log finds the links beside the copy of the chat message.</summary>
+        private const string LogHead = "\uD83D\uDD14 Updates are out: ";
+
+        /// <summary>A release's page on GitHub; without a tag, the repository's releases.</summary>
+        private static string ReleaseUrl(string repo, string tag) =>
+            "https://github.com/" + repo + "/releases" + (string.IsNullOrWhiteSpace(tag) ? "" : "/tag/" + tag);
 
         // ---- What tests change: the shared file's folder, how a URL is fetched, the clock, the run, background checks. ----
         public static string Folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UIFramework");
@@ -121,19 +130,20 @@ namespace UIFramework
                         if (tag != null && Web.IsNewerVersion(tag, running))
                         {
                             items.Add(new KeyValuePair<JObject, string>(game, name + " " + tag));
-                            log.Add(name + " " + tag + " is out (this Streamer.bot runs " + running + "): https://github.com/" + repo + "/releases/tag/" + tag);
+                            log.Add(LogHead + name + " " + tag + " (this Streamer.bot runs " + running + "): " + ReleaseUrl(repo, tag));
                         }
                         var stub = Web.ParseVersion((string)Obj(state, "stubs")[(string)game["host"] ?? ""]);
                         if (latest != null && needs != null && stub != null && needs > stub)
                         {
                             items.Add(new KeyValuePair<JObject, string>(game, Format(lang, "update.chat.reimport", name)));
-                            log.Add(name + ": its settings action is older than UIFramework " + Tag(latest) + " needs (" + Tag(needs) + "); import the latest " + name + " release.");
+                            log.Add(LogHead + name + ", import it again (its settings action is " + Tag(stub) + ", UIFramework " + Tag(latest) + " needs " + Tag(needs) + ")"
+                                + (string.IsNullOrWhiteSpace(repo) ? "" : ": " + ReleaseUrl(repo, tag)));
                         }
                     }
                     if (latest != null && installed != null && latest > installed && Offered(latest, games))
                     {
                         items.Add(new KeyValuePair<JObject, string>(me, "UIFramework " + Tag(latest)));
-                        log.Add("UIFramework " + Tag(latest) + " is out (installed: " + Tag(installed) + "); open the settings of any game to update it.");
+                        log.Add(LogHead + "UIFramework " + Tag(latest) + " (installed: " + Tag(installed) + "; open the settings of any extension to update it): " + ReleaseUrl(FrameworkRepo, Tag(latest)));
                     }
 
                     run["notified"] = true;

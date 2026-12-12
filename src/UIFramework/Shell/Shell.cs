@@ -427,7 +427,8 @@ namespace UIFramework
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = Theme.LabelFg,
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
 
             var rail = new Rail();
@@ -1237,6 +1238,24 @@ namespace UIFramework
             layers.Children.Add(root);
             window.Content = layers;
 
+            // The window is never narrower than its header and footer need: the pills and buttons with some of the page
+            // title beside them, the footer's buttons on one line. Pills come and go (a state, an update), so it follows.
+            void KeepMinWidth()
+            {
+                if (!window.IsLoaded || layers.ActualWidth <= 0) return;
+                double frame = window.ActualWidth - layers.ActualWidth;
+                double head = headerBorder.Padding.Left + headerBorder.Padding.Right + LeastTitle
+                    + Natural(pills) + Natural(btnSearch) + Natural(btnProblems) + (btnTour.Parent == null ? 0 : Natural(btnTour));
+                double foot = footer.Padding.Left + footer.Padding.Right + Natural(leftButtons) + Natural(rightButtons);
+                double least = Math.Ceiling(Math.Max(_spec.MinWidth, Math.Max(head, foot) + frame));
+                if (Math.Abs(window.MinWidth - least) > 0.5) window.MinWidth = least;
+            }
+            pills.SizeChanged += (s, e) => KeepMinWidth();
+            leftButtons.SizeChanged += (s, e) => KeepMinWidth();
+            rightButtons.SizeChanged += (s, e) => KeepMinWidth();
+            if (window.IsLoaded) window.Dispatcher.BeginInvoke(new Action(KeepMinWidth), DispatcherPriority.Loaded);
+            else window.Loaded += (s, e) => KeepMinWidth();
+
             // ---- The tour: each stop the spec names, resolved against this build's parts. ----
             var tourParts = new Dictionary<string, FrameworkElement>(StringComparer.Ordinal)
             {
@@ -1791,6 +1810,21 @@ namespace UIFramework
                 if (found != null) return found;
             }
             return null;
+        }
+
+        /// <summary>The width the page title keeps at least beside the header's pills and buttons, as the window
+        /// narrows; a longer title ends in an ellipsis.</summary>
+        private const double LeastTitle = 120;
+
+        /// <summary>How wide an element of the header or footer is when it has all the room it wants: a row of pills
+        /// or buttons as the sum of its parts, which a narrow window would cut.</summary>
+        private static double Natural(FrameworkElement element)
+        {
+            if (element == null || element.Visibility == Visibility.Collapsed) return 0;
+            if (element is StackPanel row && row.Orientation == Orientation.Horizontal)
+                return row.Margin.Left + row.Margin.Right
+                    + row.Children.OfType<UIElement>().Where(c => c.Visibility != Visibility.Collapsed).Sum(c => c.DesiredSize.Width);
+            return element.DesiredSize.Width;
         }
 
         private static bool Inside(DependencyObject element, DependencyObject page)

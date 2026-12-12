@@ -6,6 +6,29 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
 follows it go to `lib/v2/latest.json`.
 
+## [2.13.1] - 2026-12-12
+
+Fields that share a line wrap in a narrow window, the window keeps the width its header needs, and the update
+notice's lines in the log carry their links. It comes with the DLL alone: the settings action stays as it is (0.4.0),
+`MinHostStub` stays 0.1.0, and the host block needs no refresh.
+
+### Fixed
+
+- **Fields side by side in a narrow window.** The fields of one line (a `row`, three numbers, two switches) ran into
+  each other or out of the window when it was too narrow for them: four colour fields covered each other's picker
+  buttons, and the last one went under the scrollbar. Now they go on as many lines as they need, each at least as
+  wide as its control (a colour box with its swatch and button, a dropdown's longest choice), two and two rather
+  than three and one; with room again they come back onto one line. A label longer than its field still ends in an
+  ellipsis, and a button beside fields keeps its width.
+- **The window's least width.** The window is never narrower than its header and footer need: every pill whole
+  beside the buttons with some of the page title, the footer's buttons on one line. With few pills that is the 560
+  pixels it was; more pills make it wider, also one that comes later (an update). A page title too long for the
+  room that is left ends in an ellipsis instead of being cut off.
+- **The update notice in Streamer.bot's log.** Its lines start with *🔔 Updates are out:* as the English chat line
+  does, so a search for those words finds them beside Streamer.bot's copy of the chat message. UIFramework's line
+  has the link to its release now, and a project's *import it again* line the link to the project's newest release.
+  "Open the settings of any game" became "any extension".
+
 ## [2.13.0] - 2026-12-12
 
 A note can fold. It comes with the DLL alone: the settings action stays as it is (0.4.0), `MinHostStub` stays 0.1.0,

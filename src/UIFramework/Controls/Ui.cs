@@ -83,8 +83,16 @@ namespace UIFramework
             });
             panel.Children.Add(control);
             AutomationProperties.SetName(control, label);
+            LabeledControls.Add(panel, control);
             return panel;
         }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, FrameworkElement> LabeledControls =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, FrameworkElement>();
+
+        /// <summary>The control of a field made with <see cref="Labeled"/>, without its label; any other element itself.</summary>
+        internal static FrameworkElement ControlOf(FrameworkElement field) =>
+            field != null && LabeledControls.TryGetValue(field, out var control) ? control : field;
 
         /// <summary>Drops a switch down by the height of the labels beside it, so a Row of fields and switches
         /// lines up along one baseline instead of stepping.</summary>
@@ -97,20 +105,13 @@ namespace UIFramework
 
         public static Grid Row(params FrameworkElement[] cells) => Row(cells.Select(c => 1.0).ToArray(), cells);
 
-        public static Grid Row(double[] weights, params FrameworkElement[] cells)
-        {
-            var grid = new Grid();
-            for (int i = 0; i < cells.Length; i++)
-            {
-                if (i > 0)
-                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-                // A weight of 0 sizes the column to its content (a button beside a dropdown).
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = weights[i] <= 0 ? GridLength.Auto : new GridLength(weights[i], GridUnitType.Star) });
-                Grid.SetColumn(cells[i], i * 2);
-                grid.Children.Add(cells[i]);
-            }
-            return grid;
-        }
+        /// <summary>Fields side by side, sharing the width by their weights; a weight of 0 sizes a cell to its field (a
+        /// button beside a dropdown). Too narrow for them, they go on more lines (<see cref="FieldRow"/>).</summary>
+        public static Grid Row(double[] weights, params FrameworkElement[] cells) => new FieldRow(weights, cells);
+
+        /// <param name="sizedBy">For a cell, the part whose natural width it needs.</param>
+        internal static Grid Row(double[] weights, FrameworkElement[] cells, Func<FrameworkElement, FrameworkElement> sizedBy) =>
+            new FieldRow(weights, cells, sizedBy);
 
         /// <summary>Sections side by side, each in a column of the same width. In a window too narrow for that
         /// (less than <paramref name="least"/> per column) they go under each other instead, and back beside each

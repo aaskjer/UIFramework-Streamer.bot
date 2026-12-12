@@ -221,7 +221,7 @@ namespace UIFramework
                                 }
                             }
                         }
-                    into.Children.Add(Ui.Row(weights, cells.ToArray()));
+                    into.Children.Add(Ui.Row(weights, cells.ToArray(), c => Ui.ControlOf(Core(c))));
                     foreach (var line in lines)
                         into.Children.Add(line);
                     foreach (var box in answers)

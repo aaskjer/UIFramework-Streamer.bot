@@ -194,4 +194,4 @@ pill of several states, a hint in an empty field) and leaves the settings action
 stored as pairs of text, a list the project keeps itself, Streamer.bot's log as a page). 2.6.0 changes the
 settings action itself, to 0.3.4 (it asks the first of several actions), and asks no project to follow:
 `MinHostStub` stays 0.1.0. 2.12.0 (tabs inside a page, a preview button) adds to the host block only; its preview
-travels as a `test` request, so the settings action stays at 0.4.0. 2.13.0 (a note that folds) is the DLL alone.
+travels as a `test` request, so the settings action stays at 0.4.0. 2.13.0 (a note that folds) is the DLL alone, and so is 2.13.1.
