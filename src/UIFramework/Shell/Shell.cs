@@ -703,11 +703,17 @@ namespace UIFramework
             currentPage = () => (pages[current].Spec.Id, PageTabs.ScrollerOf(pages[current].Page)?.VerticalOffset ?? 0);
             // The pages with tabs: each tab that holds unsaved changes has a dot.
             var tabbed = pages.Select(p => PageTabs.Of(p.Page)).Where(t => t != null && t.Stops.Count > 0).ToList();
+            // The dots, drawn against the baseline as it is now: also where the baseline moved and no field changed (a
+            // save, rows a project handed over), or a tab keeps the dot of what was just saved.
+            void ShowDots(int n)
+            {
+                foreach (var tabs in tabbed)
+                    tabs.ShowChanges(panel => n > 0 && FieldBinding.CountChanged(panel, baseline) > 0);
+            }
             void ShowChanges()
             {
                 int n = Changes();
-                foreach (var tabs in tabbed)
-                    tabs.ShowChanges(panel => n > 0 && FieldBinding.CountChanged(panel, baseline) > 0);
+                ShowDots(n);
                 // What the window shows other than the file holds it (a number beyond its limits, text where a number
                 // belongs) is said, not written in silence with some later save: the game still reads the file's value.
                 if (n == 0 && corrected.Count > 0)
@@ -754,7 +760,11 @@ namespace UIFramework
                 finally { handing = false; }
                 baseline[editor] = editor.Serialized;
                 if (unread || Changes() != before) ShowChanges();
-                else DrawPills();
+                else
+                {
+                    ShowDots(before);
+                    DrawPills();
+                }
             };
             // The old version's values, over the baseline as well and as an answer's `set` arrives: unsaved, for the
             // user to look at and save. Not in the customise mode, whose values are frozen, and no more once a
@@ -795,7 +805,13 @@ namespace UIFramework
                 corrected.Clear();
                 // What reached the fields while the game checked (an answer's `set`) was not written: it is still unsaved.
                 if (Changes() > 0) ShowChanges();
-                else SetStatus(Text.T("status.saved"), Theme.SuccessText);
+                else
+                {
+                    // Nothing is unsaved: no tab keeps a dot, and the pills read the saved values.
+                    ShowDots(0);
+                    DrawPills();
+                    SetStatus(Text.T("status.saved"), Theme.SuccessText);
+                }
                 return true;
             }
             // A button with saveFirst: what the status counts as unsaved (a change, a value shown corrected) is written

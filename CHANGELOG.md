@@ -6,6 +6,18 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
 follows it go to `lib/v2/latest.json`.
 
+## [2.13.2] - 2026-12-12
+
+A save takes the unsaved dots off a page's tabs. It comes with the DLL alone: the settings action stays as it is
+(0.4.0), `MinHostStub` stays 0.1.0, and the host block needs no refresh.
+
+### Fixed
+
+- **The dots on a page's tabs after Save.** A tab that held unsaved changes kept its dot after a save while the
+  footer said *Saved*, until a field changed again. A save now draws the dots anew, so no tab keeps one for what was
+  just written; a change that reached the fields while the project checked the save is still unsaved and keeps its
+  dot. The header pills are drawn anew with the saved values as well.
+
 ## [2.13.1] - 2026-12-12
 
 Fields that share a line wrap in a narrow window, the window keeps the width its header needs, long page names in

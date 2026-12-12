@@ -422,6 +422,35 @@ namespace UIFramework.Tests
         }
 
         [Fact]
+        public void ASaveTakesTheDotsOffTheTabs()
+        {
+            // 2.13.2: after Save the status said "Saved" while the tabs kept their dots until a field changed again.
+            using (var w = new Opened(Tabbed, Folder()))
+            {
+                w.On(() =>
+                {
+                    w.Press(w.Item("Broadcaster"));
+                    var tabs = w.Tabs("broadcaster");
+                    w.Context.Parts.Boxes["twitchChannel"].Text = "someone";
+                    w.Context.Parts.Switches["showThumbnail"].IsChecked = false;
+                    Assert.True(tabs.ShowsUnsaved(0));
+                    Assert.True(tabs.ShowsUnsaved(1));
+                    w.Click(Text.T("btn.save"));
+                    Assert.Equal(Text.T("status.saved"), w.Status().Text);
+                    for (int i = 0; i < tabs.Stops.Count; i++)
+                        Assert.False(tabs.ShowsUnsaved(i), "tab " + i + " still has its dot after Save");
+                    Assert.Equal("", AutomationProperties.GetItemStatus(tabs.Stops[0]));
+
+                    // A change after the save has its dot again, on its own tab only.
+                    w.Context.Parts.Boxes["onlineTitle"].Text = "{user} is on";
+                    Assert.False(tabs.ShowsUnsaved(0));
+                    Assert.True(tabs.ShowsUnsaved(1));
+                });
+                Assert.Equal("someone", (string)JObject.Parse(File.ReadAllText(w.SettingsPath))["twitchChannel"]);
+            }
+        }
+
+        [Fact]
         public void TheTabShownStaysAcrossARebuild()
         {
             using (var w = new Opened(Tabbed, Folder()))
@@ -674,6 +703,16 @@ namespace UIFramework.Tests
             }
 
             public List<Border> Results() => All(Window).OfType<Border>().Where(b => b.Tag as string == SearchBar.RowTag).ToList();
+
+            /// <summary>Clicks the footer button with this text.</summary>
+            public void Click(string text)
+            {
+                var button = All(Window).OfType<Button>().First(b => b.Content as string == text);
+                button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+            }
+
+            /// <summary>The status line: the footer's text with a tooltip of its own.</summary>
+            public TextBlock Status() => All(Window).OfType<TextBlock>().First(t => t.TextTrimming == TextTrimming.CharacterEllipsis && t.TextAlignment == TextAlignment.Right);
 
             public void Dispose()
             {
