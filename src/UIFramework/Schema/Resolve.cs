@@ -52,6 +52,8 @@ namespace UIFramework
                 setting.RowsFrom = declared.RowsFrom;
                 setting.RowNumbers = declared.RowNumbers;
                 setting.FitWidth = declared.FitWidth;
+                // A note with a label of its own folds under it; the label the conventions make up from the key does not count.
+                setting.Folds = setting.Kind == "note" && !string.IsNullOrWhiteSpace(declared.Label);
                 // A switch that sets an action holds no value of its own: it shows whether the action is enabled, and is
                 // never saved and never a change.
                 if (setting.Kind == "bool" && !string.IsNullOrWhiteSpace(setting.SetsAction))

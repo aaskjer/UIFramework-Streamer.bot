@@ -6,6 +6,21 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
 follows it go to `lib/v2/latest.json`.
 
+## [2.13.0] - 2026-12-12
+
+A note can fold. It comes with the DLL alone: the settings action stays as it is (0.4.0), `MinHostStub` stays 0.1.0,
+and the host block needs no refresh, since `label` on a setting is declared already.
+
+### Added
+
+- **A note that folds.** A `note` with a `label` of its own shows the label as a heading with an arrow and keeps its
+  text hidden until the heading is clicked, or Enter or Space is pressed on it; a second click folds it again. For
+  an explanation only some users need, such as how to make a webhook, which would otherwise push the fields apart.
+  The text keeps its links, a fold starts closed each time the page is built, and a screen reader meets a button
+  that expands and collapses. A note without a label stands open as before; the label the conventions make up
+  from a key does not count. A UIFramework before 2.13.0 shows the text open and leaves the label out: set
+  `requires: "2.13.0"` on the window where the heading matters.
+
 ## [2.12.0] - 2026-12-09
 
 A page can hold tabs, and a page or a tab a preview button. Both come with the DLL and the host block: the settings
