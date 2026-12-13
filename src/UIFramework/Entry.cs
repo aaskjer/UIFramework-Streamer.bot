@@ -41,8 +41,8 @@ namespace UIFramework
                 stubVersion = stub?.GetRawConstantValue() as string ?? stub?.GetValue(null) as string;
             }
             catch (Exception) { }
-            // A settings action older than this DLL works with gets no window: latest.json's minHostStub kept such a
-            // DLL from being downloaded by it, but one another game had installed or loaded was used all the same.
+            // A settings action older than this DLL works with gets no window. It passes such a DLL over itself; this
+            // is for one too old to do that.
             string refusal = StubRefusal(stubVersion, MinHostStub);
             if (refusal != null)
                 throw new InvalidOperationException(refusal);
@@ -50,7 +50,6 @@ namespace UIFramework
             var schema = Schema.Parse(schemaJson);
             var spec = SpecFor(schema, settingsPath);
             spec.HostBuildsPages = false;   // a settings action hands over a schema, never a page of its own
-            spec.FilesBeside = ProjectFolder.Beside(stubVersion);
             // A window that declares no log prefix writes with the settings action's, so a game's lines read the same
             // from the first ("the window cannot open") to the last.
             if (schema.Window?["logPrefix"] == null && !string.IsNullOrWhiteSpace(bridge.HostLogPrefix()))
@@ -78,16 +77,14 @@ namespace UIFramework
         }
 
         /// <summary>What a settings action older than <paramref name="minHostStub"/> is told instead of getting a
-        /// window, or null when it fits. A stub that names no version (the preview, a test) and a DLL that asks for
-        /// none always fit; missing parts of a version count as 0, as in the stub.</summary>
+        /// window, or null when it fits. One that names no version is from before 0.2.1, older than any that is
+        /// asked for; a DLL that asks for none fits all. Missing parts of a version count as 0, as in the stub.</summary>
         public static string StubRefusal(string stubVersion, string minHostStub)
         {
             Version has = Web.ParseVersion(stubVersion), needs = Web.ParseVersion(minHostStub);
-            if (has == null || needs == null)
+            if (needs == null || (has != null && has >= needs))
                 return null;
-            if (has >= needs)
-                return null;
-            return "UIFramework " + FrameworkVersion + " needs a newer settings action (stub " + minHostStub + ", this game's is " + stubVersion +
+            return "UIFramework " + FrameworkVersion + " needs a newer settings action (stub " + minHostStub + ", this game's is " + (stubVersion ?? "older than 0.2.1") +
                 "). Update the game, or remove this version's folder under <Streamer.bot>\\UIFramework\\lib and restart Streamer.bot, so that an older UIFramework.dll is used.";
         }
 
@@ -106,8 +103,6 @@ namespace UIFramework
         /// <summary>Resolves the schema into the spec's pages, then opens the window.</summary>
         public static bool Show(WindowSpec spec, Schema schema, IHostLog log, IHostHooks hooks, Action pump = null)
         {
-            // Known before the first resolve: without globals a setting kept in one is shown locked.
-            spec.HostHasGlobals = hooks != null && hooks.HasGlobals;
             Prepare(spec, schema);
             return Shell.Run(spec, log, hooks, pump);
         }
@@ -115,7 +110,7 @@ namespace UIFramework
         /// <summary>Resolve without opening: fills pages, defaults, messages and aliases on the spec.</summary>
         public static void Prepare(WindowSpec spec, Schema schema)
         {
-            var layout = !string.IsNullOrEmpty(spec.SettingsPath) ? LayoutFile.Load(spec.SettingsPath, spec.FilesBeside) : new LayoutFile("layout");
+            var layout = !string.IsNullOrEmpty(spec.SettingsPath) ? LayoutFile.Load(spec.SettingsPath) : new LayoutFile("layout");
             // Every language there are texts for: the conventions' (in the DLL or beside Streamer.bot) and the game's
             // own. Where the game brought none, its own wording stays English and the rest is translated.
             // A code stands for the language it names, spelt as that language is here: a game's Lang("pt-br"), or
@@ -135,7 +130,7 @@ namespace UIFramework
             }
             // The languages of the user's own beside the layout file (OwnLanguage): each is laid over the language it
             // names as its base, and is offered beside the others unless the window names its language itself.
-            var found = string.IsNullOrEmpty(spec.SettingsPath) ? new List<OwnLanguage>() : OwnLanguage.List(spec.SettingsPath, spec.FilesBeside);
+            var found = string.IsNullOrEmpty(spec.SettingsPath) ? new List<OwnLanguage>() : OwnLanguage.List(spec.SettingsPath);
             var real = spec.Languages.ToList();
             spec.OwnLanguages = string.IsNullOrEmpty(spec.Language) ? found.Where(o => o.Problem == null).ToList() : new List<OwnLanguage>();
             spec.OwnLanguage = spec.OwnLanguages.FirstOrDefault(o => string.Equals(o.Code, layout.Language?.Trim(), StringComparison.OrdinalIgnoreCase));

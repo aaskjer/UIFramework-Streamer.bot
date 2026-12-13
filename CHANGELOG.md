@@ -8,14 +8,32 @@ to `lib/v2/latest.json`, 3.0.0 and what follows it to `lib/v3/latest.json`.
 
 ## [3.0.0] - 2026-12-13
 
-The v3 line. What the settings action kept for older partners and what nothing used any more is gone, and a handful
-of small faults are fixed. It brings the settings action 0.5.0, which reads `lib/v3/latest.json`. Nothing a published
-project uses went: `MinHostStub` stays 0.1.0, so a project on an older settings action runs on 3.0.0 once another
-project has installed it, and is offered the v2 line's releases until it ships the new one. To move a project to
-v3, take the new settings action (`stub/Stub.cs`) and refresh its host block (`tools/update-host-block.ps1`).
+The v3 line. It brings the settings action 1.0.0 and needs it: `MinHostStub` goes from 0.1.0 to 1.0.0, so an
+older settings action passes 3.0.0 over and gets no window from it. With that, what the DLL and the settings action
+kept for older partners is gone, and so are two readers of older files and what nothing used any more. A handful of
+small faults are fixed.
+
+To move a project to v3, take the new settings action (`stub/Stub.cs`) and refresh its host block
+(`tools/update-host-block.ps1`). A project that has not moved keeps the v2 line. Only one UIFramework runs in a
+Streamer.bot: where one project has loaded 3.x, the settings of a project on an older settings action do not open,
+and its dialog says to update it; where the older project loaded its 2.x first, a project on the new settings
+action uses that one until the next start. So move the projects a streamer runs together at the same time.
 
 ### Removed
 
+- **What the DLL kept for older settings actions.** The layout file, the declared layout and the user's own
+  languages next to the settings file for a settings action before 0.4.0 (`ProjectFolder.Beside`,
+  `WindowSpec.FilesBeside`, the `beside` parameters of `LayoutFile` and `OwnLanguage`); what a version before
+  2.9.0 left there is still moved into the folder `UIFramework`. The lock on a field with `global` for a host
+  without globals (`IHostHooks.HasGlobals`, `WindowSpec.HostHasGlobals`, the text `field.global.locked`). A
+  settings action that names no version (one before 0.2.1) is refused like any other older one.
+- **The theme from a project's settings file** (`LayoutFile.AdoptFromHost`). At the first open the window took
+  `darkMode` or `DarkMode` from a settings file written before the project used the framework, and removed it
+  there with `Egg`, `egg` and `rainbow`. These keys now stay where they are, and the window starts dark until the
+  user picks a theme.
+- **Log lines in columns** (`LogEntry.ParseColumns`). The Log page read the lines projects wrote before the
+  format in brackets (`2026-10-25 11:26:50 START   user   [R1] Word: …`). Such a line is now shown as it is,
+  without a time, a result or a user of its own.
 - **Settings action: the answer under the old name.** A request's answer is read from the variable the request
   names (`uiframework.var`), which every host block since 1.0.0 answers into. The second variable, under the
   action's name alone, was for a host block from before that; it is no longer set or read.

@@ -23,8 +23,8 @@ namespace UIFramework
         public static IEnumerable<Setting> Of(IEnumerable<Setting> settings) =>
             (settings ?? Enumerable.Empty<Setting>()).Where(s => s.Global != null);
 
-        /// <summary>Whether the window reads and writes the setting's global: not one declared so that it cannot work,
-        /// and none while the host has no globals (<see cref="Setting.GlobalOff"/>).</summary>
+        /// <summary>Whether the window reads and writes the setting's global: not one declared so that it cannot work
+        /// (<see cref="Setting.GlobalOff"/>).</summary>
         public static bool Used(Setting setting) => setting != null && setting.Global != null && !setting.GlobalOff;
 
         /// <summary>As the window opens: each global's value into the settings object, where the fields read it. A
@@ -138,7 +138,6 @@ namespace UIFramework
         public string ReadTable(string key) => _host.ReadTable(key);
         public string EmoteSources() => _host.EmoteSources();
         public string Groups() => _host.Groups();
-        public bool HasGlobals => _host.HasGlobals;
         public string GetGlobal(string name) => _host.GetGlobal(name);
         public bool SetGlobal(string name, string value) => _host.SetGlobal(name, value);
         public string ActionStates(string ids) => _host.ActionStates(ids);

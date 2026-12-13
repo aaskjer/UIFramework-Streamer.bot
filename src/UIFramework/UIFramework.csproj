@@ -15,7 +15,7 @@
     <!-- The oldest settings action (StubVersion in stub/Stub.cs) this DLL works with. It goes into the product
          version ("1.8.4+stub.0.1.0"), where a stub reads it without loading the file and the DLL reads it to refuse
          an older stub, and the release workflow writes it into latest.json as minHostStub. -->
-    <MinHostStub>0.1.0</MinHostStub>
+    <MinHostStub>1.0.0</MinHostStub>
     <InformationalVersion>$(Version)+stub.$(MinHostStub)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>aaskjer</Authors>

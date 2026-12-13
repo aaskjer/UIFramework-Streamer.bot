@@ -69,9 +69,8 @@ namespace UIFramework
             _spec = spec ?? throw new ArgumentNullException(nameof(spec));
             _log = log ?? new NullLog();
             // A window that keeps a setting in a global of Streamer.bot talks to its host through a guard that lets no
-            // such value out; whether the host has globals at all is known before the window resolves.
+            // such value out.
             _hooks = Globals.Guard(hooks ?? new NoHooks(), spec);
-            spec.HostHasGlobals = _hooks.HasGlobals;
             if (string.IsNullOrWhiteSpace(spec.SettingsPath))
                 throw new ArgumentException("WindowSpec.SettingsPath is required.");
             _store = new SettingsStore(spec.SettingsPath, spec.Defaults).WithAliases(spec.Aliases, spec.AliasFactors, spec.AliasesShared);
@@ -253,20 +252,13 @@ namespace UIFramework
             // Every open resolves afresh, so a layout change made in the customise mode shows up after the rebuild.
             if (_spec.Schema != null)
                 Entry.Prepare(_spec, _spec.Schema);
-            var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);
+            var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath);
             _spec.Layout = layout;
             WriteDeclaredLayout(layout);
             if (layout.Problem != null)
             {
                 _log.Warn(_spec.LogPrefix + " " + LayoutFile.FileName + ": " + layout.Problem);
                 _problems.Add(LayoutFile.FileName + ": " + layout.Problem);
-            }
-            if (layout.AdoptFromHost(settings, new HashSet<string>(_spec.ResolvedSettings.Select(s => s.Key), StringComparer.Ordinal), "darkMode", "DarkMode"))
-            {
-                // Split with nothing changed: a list still in the settings file whose own file is not there yet moves
-                // there now, instead of being dropped with the theme key's write.
-                try { layout.Save(); if (loaded.Damaged == null) _store.Save(Sidecars.Split(settings, _spec.ResolvedSettings, _spec.SettingsPath, new HashSet<string>())); }
-                catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Theme not moved to the layout file: " + ex.Message); }
             }
             layout.ApplyTheme();
             if (_spec.Locked) Theme.AccentOverride = null;   // a locked window keeps the game's look
@@ -344,7 +336,7 @@ namespace UIFramework
                 keepOffset = pageId == shown.Id ? shown.Offset : (double?)null;
                 if (_spec.Schema != null)
                     Entry.Prepare(_spec, _spec.Schema);
-                layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);
+                layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath);
                 _spec.Layout = layout;
                 WriteDeclaredLayout(layout);
                 layout.ApplyTheme();

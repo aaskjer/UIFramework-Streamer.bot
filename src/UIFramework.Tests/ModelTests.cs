@@ -42,7 +42,7 @@ namespace UIFramework.Tests
         }
 
         [Fact]
-        public void LayoutFileAdoptsThemeFromHostOnce()
+        public void LayoutFileKeepsTheThemeAcrossALoad()
         {
             string folder = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
@@ -50,24 +50,14 @@ namespace UIFramework.Tests
             {
                 string settingsPath = Path.Combine(folder, "host.json");
                 var layout = LayoutFile.Load(settingsPath);
-                var host = JObject.Parse(@"{ ""DarkMode"": false, ""Egg"": true, ""other"": 1 }");
-                Assert.True(layout.AdoptFromHost(host, "darkMode", "DarkMode"));
-                Assert.False(layout.Dark);
-                Assert.Null(host["DarkMode"]);
-                Assert.Null(host["Egg"]);
-                Assert.Equal(1, (int)host["other"]);
-
+                Assert.Null(layout.Dark);
+                layout.Dark = false;
                 layout.Accent = "#7C3AED";
                 layout.Save();
                 var again = LayoutFile.Load(settingsPath);
                 Assert.False(again.Dark);
                 Assert.Equal("#7C3AED", again.Accent);
                 Assert.True(again.AutoUpdate);
-
-                // A later host file with the key again does not override what the user set since.
-                var host2 = JObject.Parse(@"{ ""DarkMode"": true }");
-                again.AdoptFromHost(host2, "DarkMode");
-                Assert.False(again.Dark);
             }
             finally { try { Directory.Delete(folder, true); } catch { } }
         }

@@ -68,7 +68,7 @@ conventions cannot know.
 | `shows`        | no       | on a dropdown: per option value the keys of the fields that option shows, `{ "igdb": ["igdbClientId", "igdbClientSecret"], "opentdb": ["cacheSize"] }` (host block: `shows: new[] { "igdb: igdbClientId, igdbClientSecret", "opentdb: cacheSize" }`). A field named by several options shows with any of them; a field with a `showWhen` of its own needs both |
 | `masked`       | no       | true: a text field shown as dots, with an eye button that reveals it (a token, a client secret); the value is saved like any other |
 | `hint`         | no       | for a one-line text field, masked or not: grey text inside the field while it is empty (`not set`, `optional`). `Tx` translates it |
-| `global`       | no       | the name of a persisted global of Streamer.bot that holds this value instead of the settings file (a token another action reads from there). The settings action reads it when the window opens and writes it after a save; the value is never in the file, an export or the log, and a reset leaves it. Needs stub 0.3.3; see *A secret in a global* under *The game's side* |
+| `global`       | no       | the name of a persisted global of Streamer.bot that holds this value instead of the settings file (a token another action reads from there). The settings action reads it when the window opens and writes it after a save; the value is never in the file, an export or the log, and a reset leaves it. See *A secret in a global* under *The game's side* |
 | `readOnly`     | no       | true: shown, not editable (a status the project writes); `readonly` is read too (host block: `readOnly:` on `S()`) |
 | `followsAction` | no      | on a switch: the name of an action of Streamer.bot the window watches (`Actions`, below). While that action is disabled or gone, the switch shows off, cannot be changed and says why in a line under it; its own value is kept, is what a save writes, and shows again once the action is back. See *Actions of Streamer.bot* below |
 | `setsAction`   | no       | on a switch: the name of a watched action the switch stands for. It shows whether the action is enabled and enables or disables it in Streamer.bot at once, with the click; it holds no value, is never saved and is no change. While the action is gone it cannot be used and says so |
@@ -571,8 +571,8 @@ with Set Arguments keeps working once its values live in the settings file, and 
 dry run for one of three). Pass `arguments: true` to `UiHost.Handle` beside it: the window then shows such a setting
 with a *Set Argument* pill and the argument's name instead of a field, since what the file holds does not count
 while the argument is there. Only the action's own Set Arguments count, the ones that stand before its code. The
-arguments the settings action itself was run with (its trigger's) reach your action too; from stub 0.3.3 it names
-them (`uiframework.callerArgs`), and they are left out. In the schema: `"arguments": { "sendAction": "sendAsMe" }`,
+arguments the settings action itself was run with (its trigger's) reach your action too; it names them
+(`uiframework.callerArgs`), and they are left out. In the schema: `"arguments": { "sendAction": "sendAsMe" }`,
 key and argument name, or a list of keys.
 
 **A locked field.** `locked: s => "tournamentOdds|Set by the tournament.\nleague"` in `UiHost.Handle` names the
@@ -603,8 +603,7 @@ the window follows what the user does in Streamer.bot without being opened again
 - **A switch that sets** (`setsAction: "poster"`) is the action's own switch: it shows whether the action is enabled,
   and a click enables or disables it in Streamer.bot at once. It is never saved.
 
-It needs the settings action of 2.7.0 (stub 0.3.5). With an older one, in the preview and in the pictures for the
-docs nobody tells the window, and every watched action counts as enabled: nothing is greyed out, and a switch that
+In the preview and in the pictures for the docs nobody tells the window, and every watched action counts as enabled: nothing is greyed out, and a switch that
 sets has nothing to set. The red **i** names a condition on an action the window does not watch, a state that is
 none of `on`, `off` and `missing`, and `followsAction` or `setsAction` on what is no switch. In the schema:
 `"actions": [ { "name": "poster", "id": "<guid>", "title": "My Project Poster" } ]` in the window, and
@@ -617,8 +616,7 @@ it after a save, and only when the field changed; an emptied field unsets the gl
 to the file, an export or the log, an import does not take it, and a reset leaves it. A value an older file holds
 under that key goes with the next save. Your handlers never get it either: in `test`, `validate` and `saved` such
 a setting is `""` when it is empty and `"*"` when it holds something, which is enough to say "neither a token nor
-a webhook is set"; read the value itself with `CPH.GetGlobalVar<string>(name, true)`. With a settings action
-before stub 0.3.3, and in the preview, the field is locked and shows nothing. A UIFramework before this release
+a webhook is set"; read the value itself with `CPH.GetGlobalVar<string>(name, true)`. A UIFramework before 2.1.0
 knows no `global` and would write the value into the file, so declare `requires:` on the window with it.
 
 **The values of a `multi`, a `namelist` or a `grouplist`** come as a `string[]` from `UiSettings.Values(key)`:

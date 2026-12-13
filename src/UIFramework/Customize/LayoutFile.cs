@@ -17,7 +17,7 @@ namespace UIFramework
     {
         public const string FileName = "uiframework.layout.json";
 
-        public string Path { get; }
+        public string Path { get; private set; }
         /// <summary>The folder the file lies in, with the project's other files of the window's.</summary>
         public string Folder => System.IO.Path.GetDirectoryName(Path) ?? ".";
         public JObject Root { get; private set; } = new JObject();
@@ -30,28 +30,28 @@ namespace UIFramework
         /// window starts from defaults and writes nothing over it, since what it holds is fine.</summary>
         public bool Unreadable { get; private set; }
 
-        /// <param name="beside">Next to the settings file itself, where a settings action before 0.4.0 looks for it,
-        /// instead of in the folder UIFramework there.</param>
-        public LayoutFile(string settingsPath, bool beside = false)
+        public LayoutFile(string settingsPath)
         {
-            Path = System.IO.Path.Combine(ProjectFolder.Of(settingsPath, beside), FileName);
+            Path = System.IO.Path.Combine(ProjectFolder.Of(settingsPath), FileName);
         }
 
-        /// <summary>The project's layout file, after its files were moved to where they belong
+        /// <summary>The project's layout file, after its files were moved into the folder
         /// (<see cref="ProjectFolder.Settle"/>).</summary>
-        public static LayoutFile Load(string settingsPath, bool beside = false)
+        public static LayoutFile Load(string settingsPath)
         {
-            ProjectFolder.Settle(settingsPath, beside);
-            return Read(new LayoutFile(settingsPath, beside));
+            ProjectFolder.Settle(settingsPath);
+            return Read(new LayoutFile(settingsPath));
         }
 
         /// <summary>A project's layout file wherever it lies, in the folder first, with nothing moved: for what only
-        /// looks at it, like the update notice, which knows nothing of the project's settings action.</summary>
+        /// looks at it, like the update notice. Next to the settings file it is one from before 2.9.0 whose window was
+        /// not opened since.</summary>
         public static LayoutFile Find(string settingsPath)
         {
             var file = new LayoutFile(settingsPath);
-            var beside = new LayoutFile(settingsPath, true);
-            return Read(!File.Exists(file.Path) && File.Exists(beside.Path) ? beside : file);
+            string before = System.IO.Path.Combine(ProjectFolder.Before(settingsPath), FileName);
+            if (!File.Exists(file.Path) && File.Exists(before)) file.Path = before;
+            return Read(file);
         }
 
         private static LayoutFile Read(LayoutFile file)
@@ -174,34 +174,6 @@ namespace UIFramework
 
         private string Text(string key) => Root[key]?.Type == JTokenType.String ? (string)Root[key] : null;
         private void SetText(string key, string value) { if (string.IsNullOrWhiteSpace(value)) Root.Remove(key); else Root[key] = value.Trim(); }
-
-        /// <summary>Takes the theme from a host's settings file when the layout has none yet (the first open after
-        /// the host moved to the framework). Returns true when the host settings changed and should be saved.</summary>
-        public bool AdoptFromHost(JObject hostSettings, params string[] darkKeys) => AdoptFromHost(hostSettings, null, darkKeys);
-
-        /// <summary>As above, leaving alone a key the game declares as a setting of its own (<paramref name="declared"/>):
-        /// a game may have a switch called darkMode or egg, and it is not the window's theme.</summary>
-        public bool AdoptFromHost(JObject hostSettings, ISet<string> declared, params string[] darkKeys)
-        {
-            bool changed = false;
-            foreach (var key in darkKeys)
-            {
-                if (declared != null && declared.Contains(key)) continue;
-                if (hostSettings[key]?.Type != JTokenType.Boolean) continue;
-                if (!Dark.HasValue)
-                    Dark = (bool)hostSettings[key];
-                hostSettings.Remove(key);
-                changed = true;
-            }
-            foreach (var key in new[] { "Egg", "egg", "rainbow" })
-            {
-                if (declared != null && declared.Contains(key)) continue;
-                if (hostSettings[key]?.Type != JTokenType.Boolean) continue;
-                hostSettings.Remove(key);
-                changed = true;
-            }
-            return changed;
-        }
 
         /// <summary>Puts the stored theme into <see cref="Theme"/>.</summary>
         public void ApplyTheme()

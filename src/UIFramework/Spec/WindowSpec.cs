@@ -113,10 +113,6 @@ namespace UIFramework
         /// <summary>Whether the host builds the pages the spec marks as custom (<see cref="IHostHooks.BuildPage"/>): a
         /// host in code does, a game behind the generic settings action cannot, and is told so.</summary>
         public bool HostBuildsPages = true;
-        /// <summary>Whether the host reads and writes Streamer.bot's persisted globals for the window
-        /// (<see cref="IHostHooks.HasGlobals"/>): the shell says so before it resolves. Without it a setting kept in a
-        /// global (<c>global</c>) is shown locked.</summary>
-        public bool HostHasGlobals;
         /// <summary>What <see cref="Resolve"/> found wrong with the schema or the spec (an unknown kind, a
         /// requirement on a key that is not there): listed under the red "i" in the header, so the
         /// host's author sees it without reading Streamer.bot's log.</summary>
@@ -143,10 +139,6 @@ namespace UIFramework
         public Schema Schema;
         public Conventions Conventions;
         public LayoutFile Layout;
-
-        /// <summary>The settings action is one from before 0.4.0, which reads the layout file next to the settings
-        /// file: the window keeps its files there instead of in the folder UIFramework (<see cref="ProjectFolder"/>).</summary>
-        public bool FilesBeside;
 
         /// <summary>The window as the project declares it, without the user's layout, in the layout file's shape
         /// (<see cref="LayoutDefault"/>): what the shell writes beside the layout file. Null before the first
@@ -477,7 +469,7 @@ namespace UIFramework
             if (string.IsNullOrEmpty(line)) return entry;
             int closeIdx = line[0] != '[' ? -1 : line.IndexOf(']');
             if (closeIdx < 0)
-                return ParseColumns(line, entry);
+                return entry;
             string payload = line.Substring(closeIdx + 1).TrimStart();
             if (payload.Length == 0)
                 return entry;
@@ -507,41 +499,6 @@ namespace UIFramework
             if (key.Equals("User", StringComparison.OrdinalIgnoreCase)) entry.User = value;
             else if (key.Equals("Platform", StringComparison.OrdinalIgnoreCase)) entry.Platform = value;
             else entry.Fields[key] = value;
-        }
-
-        /// <summary>An older line in columns, as games wrote them before the format above:
-        /// "yyyy-MM-dd HH:mm:ss RESULT   user   [round] Key: value | Key: value". The result is the first word after the
-        /// time, a user is a word followed by a run of spaces, a round sits in brackets; the rest reads as fields.
-        /// Anything else stays a raw line without a time.</summary>
-        private static LogEntry ParseColumns(string line, LogEntry entry)
-        {
-            if (line.Length < 21 || line[19] != ' ' ||
-                !DateTime.TryParseExact(line.Substring(0, 19), "yyyy-MM-dd HH:mm:ss",
-                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime stamp))
-                return entry;
-            entry.Timestamp = stamp;
-            string rest = line.Substring(20).TrimStart();
-            int space = rest.IndexOf(' ');
-            entry.Result = (space < 0 ? rest : rest.Substring(0, space)).Trim();
-            rest = space < 0 ? "" : rest.Substring(space).TrimStart();
-            // A user: one word, then at least two spaces (the padding of its column), before the round or the details.
-            int gap = rest.IndexOf("  ", StringComparison.Ordinal);
-            if (gap > 0 && rest.Substring(0, gap).IndexOf(' ') < 0 && rest.Substring(0, gap).IndexOf(':') < 0)
-            {
-                entry.User = rest.Substring(0, gap);
-                rest = rest.Substring(gap).TrimStart();
-            }
-            if (rest.StartsWith("[", StringComparison.Ordinal) && rest.IndexOf(']') > 0)
-            {
-                int close = rest.IndexOf(']');
-                string round = rest.Substring(1, close - 1);
-                int bar = round.IndexOf('|');
-                entry.Fields["Round"] = (bar < 0 ? round : round.Substring(0, bar)).TrimStart('R', 'r');
-                rest = rest.Substring(close + 1).TrimStart();
-            }
-            foreach (var part in rest.Split(new[] { " | " }, StringSplitOptions.None))
-                AddField(entry, part);
-            return entry;
         }
     }
 

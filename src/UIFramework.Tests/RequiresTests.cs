@@ -50,7 +50,7 @@ namespace UIFramework.Tests
             string newer = Own.Major + "." + (Own.Minor + 1) + ".0";
             var problem = Assert.Single(Prepared(Quoted(newer)).Problems);
             Assert.StartsWith("The window requires UIFramework " + newer + " or newer, and this is " + Own.ToString(3) + ":", problem);
-            Assert.Contains("stub 0.3.3", problem);
+            Assert.EndsWith("may not work.", problem);
             Assert.Single(Prepared(Quoted(Own.ToString(3) + ".1")).Problems);                  // a fourth part counts too
             Assert.Single(Prepared(Quoted((Own.Major + 1) + ".0")).Problems);
         }
@@ -369,7 +369,6 @@ namespace UIFramework.Tests
         {
             var stub = new StubUnderTest();
             var host = new StubUnderTest.Host(stub);
-            Assert.True(new ReflectionHost(host).HasGlobals);
 
             // Written from the window's thread: through the queue, on Streamer.bot's thread.
             host.SetGlobal("Demo_botToken", "s3cret");

@@ -66,13 +66,13 @@ whether it asked, skipped or is turned off.
 otherwise), SHA-256 from `latest.json`, and a global mutex so that several hosts do not download at once (one still
 waiting after a minute gives up with a message instead of downloading beside it). The major line is in the path of
 `latest.json`: the release workflow writes 1.x.y to `lib/v1/latest.json`, 2.x.y to `lib/v2/latest.json` and 3.0.0
-and what follows it to `lib/v3/latest.json`. A stub reads the file of its own line (stub 0.5.0 reads `lib/v3/`,
+and what follows it to `lib/v3/latest.json`. A stub reads the file of its own line (stub 1.0.0 reads `lib/v3/`,
 0.3.2 to 0.4.0 `lib/v2/`, every stub before `lib/v1/`), so a stub is never offered a release of another line. The
 DLL's own update check reads the file of its own major line too.
 The DLLs themselves are not kept apart by line: every version goes under `lib\<version>\`, and a stub takes the
 highest one there that it fits. 2.0.0 breaks nothing and names stub 0.1.0, so a v1 settings action uses it once
-another project has installed it, and 3.0.0 does the same for a v1 and a v2 one; a release that would break a
-project names a newer settings action (`MinHostStub`, below), and an older stub then passes it over.
+another project has installed it. 3.0.0 names stub 1.0.0 (`MinHostStub`, below), and every older stub passes it
+over.
 
 The hash is kept beside the DLL (`UIFramework.dll.sha256`, written before the DLL is moved in) and checked on every
 load. A file damaged since is set aside as `UIFramework.dll.broken`, an older one opens the window, and the next
@@ -86,7 +86,7 @@ equal to the stub's): only one UIFramework runs in a Streamer.bot, and once the 
 project's own window could not open until a restart (an older host block took the newest DLL). This catches damage,
 not someone who can write to the Streamer.bot folder: a DLL put in by hand has no hash file and is loaded as it is.
 
-A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 0.5.0 now) is not
+A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 1.0.0 now) is not
 offered to that stub; the project has to ship the newer settings action first. The same holds for a DLL that is
 there already, installed by another project. A DLL names the stub it needs in its product version
 (`1.8.4+stub.0.1.0`, from `MinHostStub` in `UIFramework.csproj`); a stub from 0.2.1 on reads that without loading
@@ -164,8 +164,8 @@ From UIFramework 2.9.0 and stub 0.4.0 on the layout file lies in the folder `UIF
 file, with the window's other files for the project (docs/Customize.md). The window moves there what lay next to
 the settings file. The stub reads and writes the layout file where the UIFramework this open would use looks for
 it: in the folder from 2.9.0 on, next to the settings file for an older one, and there too until the window has
-moved it. With a stub before 0.4.0, UIFramework leaves the files next to the settings file, where that stub keeps
-its note, a skipped version and `autoUpdate`.
+moved it. A UIFramework 2.x leaves the files next to the settings file for a stub before 0.4.0, which keeps its
+note, a skipped version and `autoUpdate` there; 3.0.0 opens no window for such a stub.
 
 **References:** none to add. The dialogs are Win32 message boxes (`user32.dll` through P/Invoke), and the download
 runs through `System.Net.WebClient` from `System.dll`; both come with the references every action has.
@@ -196,7 +196,12 @@ stored as pairs of text, a list the project keeps itself, Streamer.bot's log as 
 settings action itself, to 0.3.4 (it asks the first of several actions), and asks no project to follow:
 `MinHostStub` stays 0.1.0. 2.12.0 (tabs inside a page, a preview button) adds to the host block only; its preview
 travels as a `test` request, so the settings action stays at 0.4.0. 2.13.0 (a note that folds) is the DLL alone, and so are 2.13.1 and 2.13.2.
-3.0.0 is the line for stub 0.5.0 and removes nothing a published project uses, so `MinHostStub` stays 0.1.0 and a
-project on an older stub runs on it once another project has installed it. What went is what the settings action
-kept for an older partner (a host block from before 1.0.0, a UIFramework before 1.9.0) and, in the DLL, the entry
-for the host block of 1.3.0 and what nothing used any more (the CHANGELOG lists it).
+3.0.0 is the line for stub 1.0.0 and the first release to raise `MinHostStub`, to 1.0.0. With that the DLL drops
+what it kept for older settings actions (the files next to the settings file for one before 0.4.0, a field locked
+for one without globals) and two readers of older files (the theme in a project's settings file, a log line in
+columns), and the settings action drops what it kept for an older partner (a host block from before 1.0.0, a
+UIFramework before 1.9.0); the CHANGELOG lists it all. A project on an older stub keeps the v2 line. Only one
+UIFramework runs in a Streamer.bot: where one project has loaded 3.x, the settings of a project on an older stub
+do not open, and its dialog says to update it (see *Safety*); where the older project loaded its 2.x first, a
+project on the new stub uses that one until the next start. So the projects a streamer runs together move
+together.

@@ -1003,7 +1003,7 @@ namespace UIFramework
                     ctx.Layout.Language = existing.Code;
                     return existing;
                 }
-                var made = OwnLanguage.Create(ctx.Spec.SettingsPath, name, ctx.Spec.Conventions?.Lang?.Code ?? "en", copy, ctx.Spec.FilesBeside);
+                var made = OwnLanguage.Create(ctx.Spec.SettingsPath, name, ctx.Spec.Conventions?.Lang?.Code ?? "en", copy);
                 if (made == null) return null;
                 if (Taken(ctx, name, null) || System.IO.File.Exists(made.Path))
                 {

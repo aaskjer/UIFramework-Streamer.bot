@@ -60,15 +60,15 @@ namespace UIFramework
         }
 
         /// <summary>Every language file of the project, by name. One that cannot be read is among them with its
-        /// <see cref="Problem"/>. <paramref name="beside"/>: next to the settings file itself, as with the layout file.</summary>
-        public static List<OwnLanguage> List(string settingsPath, bool beside = false)
+        /// <see cref="Problem"/>.</summary>
+        public static List<OwnLanguage> List(string settingsPath)
         {
             var found = new List<OwnLanguage>();
             if (string.IsNullOrEmpty(settingsPath)) return found;
             try
             {
-                ProjectFolder.Settle(settingsPath, beside);
-                string folder = ProjectFolder.Of(settingsPath, beside);
+                ProjectFolder.Settle(settingsPath);
+                string folder = ProjectFolder.Of(settingsPath);
                 if (!Directory.Exists(folder)) return found;
                 foreach (var file in Directory.GetFiles(folder, FilePrefix + "*.json"))
                 {
@@ -87,13 +87,13 @@ namespace UIFramework
 
         /// <summary>A new language under this name, laid over <paramref name="baseCode"/>; <paramref name="copy"/>: the
         /// texts it starts with. Not written yet. Null for a name that makes no file name.</summary>
-        public static OwnLanguage Create(string settingsPath, string name, string baseCode, JObject copy = null, bool beside = false)
+        public static OwnLanguage Create(string settingsPath, string name, string baseCode, JObject copy = null)
         {
             string slug = SlugOf(name);
             if (slug == null || string.IsNullOrEmpty(settingsPath)) return null;
             var language = new OwnLanguage
             {
-                Path = System.IO.Path.Combine(ProjectFolder.Of(settingsPath, beside), FilePrefix + slug + ".json"),
+                Path = System.IO.Path.Combine(ProjectFolder.Of(settingsPath), FilePrefix + slug + ".json"),
                 Slug = slug,
                 Root = new JObject()
             };

@@ -126,11 +126,10 @@ namespace UIFramework
         public string PlaceholderStyle;
         /// <summary>A secret that lives in a persisted global of Streamer.bot of this name, not in the settings file:
         /// the settings action reads it for the window and writes it after a save. Never in the file, an export or the
-        /// log; a reset leaves it. Needs a settings action that knows globals (stub 0.3.3).</summary>
+        /// log; a reset leaves it.</summary>
         public string Global;
-        /// <summary>The setting names a global the window neither reads nor writes: declared so that it cannot work,
-        /// or the host has no globals (<see cref="IHostHooks.HasGlobals"/>). Filled in by <see cref="Resolve"/>, which
-        /// locks the field; not part of a setting's own declaration.</summary>
+        /// <summary>The setting names a global the window neither reads nor writes: declared so that it cannot work.
+        /// Filled in by <see cref="Resolve"/>, which locks the field; not part of a setting's own declaration.</summary>
         public bool GlobalOff;
         /// <summary>For a dropdown: its options come from the project (<see cref="IHostHooks.Options"/>), asked when the
         /// window opens and whenever the field of this key changes. "groups" offers Streamer.bot's groups; an empty
