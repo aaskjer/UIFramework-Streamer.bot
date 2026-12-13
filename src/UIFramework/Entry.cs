@@ -192,6 +192,7 @@ namespace UIFramework
                 Hooks = hooks ?? new NoHooks()
             };
             ctx.Fields = new Fields(parts, settings, spec.Defaults, url => Web.OpenUrl(url, log, spec.LogPrefix));
+            ctx.RefreshPage = parts.Refresh;
             return ctx;
         }
     }

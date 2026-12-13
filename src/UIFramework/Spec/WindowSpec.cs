@@ -412,6 +412,10 @@ namespace UIFramework
         /// <summary>What a game declares its results are filtered by (log.outcome), in order: a result or a pattern and
         /// the filter value, "DUEL WIN" to "WIN".</summary>
         public readonly List<KeyValuePair<string, string>> Outcomes = new List<KeyValuePair<string, string>>();
+        /// <summary>For a host in code: colours an outcome, ahead of <see cref="Styles"/>.</summary>
+        public Func<string, PillStyle> ResultStyle;
+        /// <summary>For a host in code: a raw result's filter value, ahead of <see cref="Outcomes"/>.</summary>
+        public Func<string, string> Outcome;
     }
 
     public sealed class LogColumn

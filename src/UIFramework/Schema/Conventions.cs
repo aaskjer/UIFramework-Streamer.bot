@@ -17,6 +17,9 @@ namespace UIFramework
     {
         public readonly Dictionary<string, PageConvention> Pages = new Dictionary<string, PageConvention>(StringComparer.Ordinal);
         public readonly Dictionary<string, Setting> Keys = new Dictionary<string, Setting>(StringComparer.Ordinal);
+        /// <summary>The placeholders the conventions know by name (placeholders.known in keys.json). The window
+        /// itself reads none of it: it is there for a host in code.</summary>
+        public readonly List<string> KnownPlaceholders = new List<string>();
         public Lang Lang { get; private set; } = new Lang();
         /// <summary>The links every About page ends with (keys.json's <c>about.links</c>): a text (a ui text key or
         /// plain text) and an address, where <c>{issues}</c> stands for the game's issue tracker, else <see cref="FrameworkIssues"/>.</summary>
@@ -151,6 +154,8 @@ namespace UIFramework
             if (root["keys"] is JObject keys)
                 foreach (var property in keys.Properties().Where(p => !p.Name.StartsWith("$")))
                     conventions.Keys[property.Name] = ParseKey(property.Name, (JObject)property.Value);
+            if (root["placeholders"]?["known"] is JArray known)
+                conventions.KnownPlaceholders.AddRange(known.Select(k => k.ToString()));
             if (root["about"] is JObject about)
             {
                 foreach (var link in (about["links"] as JArray ?? new JArray()).OfType<JObject>())

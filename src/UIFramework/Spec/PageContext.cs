@@ -30,6 +30,10 @@ namespace UIFramework
         /// <summary>Writes a line into the footer. Colour from the theme, an optional tooltip for the why.</summary>
         public Action<string, Color, string> SetStatus { get; internal set; } = (text, colour, why) => { };
 
+        /// <summary>Redraws the refreshers registered for a page (<see cref="WindowParts.OnShow"/>), by page id: for a
+        /// page a host in code builds, when what it shows changed.</summary>
+        public Action<string> RefreshPage { get; internal set; } = id => { };
+
         /// <summary>Runs once every page is built, for wiring that reaches across pages (a field that follows a
         /// switch elsewhere).</summary>
         public List<Action> AfterBuild { get; } = new List<Action>();

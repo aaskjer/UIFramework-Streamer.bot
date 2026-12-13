@@ -2,7 +2,7 @@ using Xunit;
 
 namespace UIFramework.Tests
 {
-    /// <summary>The Log page's reading of a game's log lines: the current format, older lines in columns, fields with
+    /// <summary>The Log page's reading of a game's log lines: the current format, fields with
     /// a fallback key, quoted values.</summary>
     public class LogParseTests
     {
@@ -27,6 +27,18 @@ namespace UIFramework.Tests
             Assert.Equal("", e.User);
             Assert.Equal("", e.Field("Lives"));
             Assert.StartsWith("2026-10-25 11:27:02 MISS-LTTR", e.Raw);
+        }
+
+        [Fact]
+        public void AHostInCodeNamesAnOutcomeAndItsColourItself()
+        {
+            var spec = new LogSpec();
+            spec.Outcomes.Add(new System.Collections.Generic.KeyValuePair<string, string>("DUEL WIN", "WIN"));
+            Assert.Equal("WIN", LogPage.OutcomeOf(spec, "DUEL WIN"));
+            spec.Outcome = raw => "MINE";
+            Assert.Equal("MINE", LogPage.OutcomeOf(spec, "DUEL WIN"));
+            spec.ResultStyle = outcome => outcome == "MINE" ? PillStyle.Accent : PillStyle.None;
+            Assert.Equal(PillStyle.Accent, LogPage.StyleOf(spec, "DUEL WIN"));
         }
 
         [Fact]

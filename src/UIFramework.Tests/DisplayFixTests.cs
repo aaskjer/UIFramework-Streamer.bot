@@ -291,6 +291,14 @@ namespace UIFramework.Tests
         }
 
         [Fact]
+        public void ABannerSaysItsTextInAPillStylesColours() => Sta(() =>
+        {
+            var banner = Ui.Banner("Read this first.", PillStyle.Warning);
+            Assert.Equal("Read this first.", ((TextBlock)banner.Child).Text);
+            Assert.NotNull(banner.Background);
+        });
+
+        [Fact]
         public void AFolderIsFollowedAgainAfterWindowsUnloadedAndLoadedThePage() => Sta(() =>
         {
             string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UIFramework.Tests", "follow-" + System.Guid.NewGuid().ToString("N"));

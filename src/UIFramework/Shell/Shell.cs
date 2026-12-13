@@ -366,6 +366,7 @@ namespace UIFramework
                 Hooks = _hooks
             };
             ctx.Fields = new Fields(parts, settings, defaults, url => Web.OpenUrl(url, _log, _spec.LogPrefix));
+            ctx.RefreshPage = parts.Refresh;
             ctx.LiveSettings = () => settings;
             var changeListeners = new List<Action>();
             ctx.OnAnyChange = listener => changeListeners.Add(listener);
@@ -1930,6 +1931,8 @@ namespace UIFramework
         /// window after going to the first result (search-found.png).</summary>
         public string Search;
         public readonly List<string> Written = new List<string>();
+
+        public static void Save(FrameworkElement element, string file) => Save(element, file, element.ActualWidth, element.ActualHeight);
 
         public static void Save(FrameworkElement element, string file, double width, double height)
         {

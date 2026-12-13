@@ -63,6 +63,7 @@ namespace UIFramework
         /// "WIN"), else the result itself, in capitals.</summary>
         public static string OutcomeOf(LogSpec spec, string raw)
         {
+            if (spec.Outcome != null) return spec.Outcome(raw);
             foreach (var declared in spec.Outcomes)
                 if (Matches(declared.Key, raw))
                     return (declared.Value ?? "").Trim().ToUpperInvariant();
@@ -74,6 +75,7 @@ namespace UIFramework
         public static PillStyle StyleOf(LogSpec spec, string raw)
         {
             string outcome = OutcomeOf(spec, raw);
+            if (spec.ResultStyle != null) return spec.ResultStyle(outcome);
             foreach (var declared in spec.Styles)
                 if ((Matches(declared.Key, raw) || Matches(declared.Key, outcome)) && TryStyle(declared.Value, out var style))
                     return style;

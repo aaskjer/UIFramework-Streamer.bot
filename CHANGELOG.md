@@ -45,11 +45,13 @@ action uses that one until the next start. So move the projects a streamer runs 
 - **A window passed by the settings action is not looked at.** No settings action has passed one since 0.9.3. The
   line behind the red **i** about it is gone, and with it the case where a first argument that was no JSON object
   kept the window from opening.
-- **What nothing read.** The `framework` section of the language files and of `conventions/keys.json` (theme,
-  language and accent take their texts from `ui`), and in the DLL `LogSpec.ResultStyle` and `Outcome`,
-  `PageContext.RefreshPage`, `Conventions.KnownPlaceholders`, `Lang.Framework`, `Ui.Banner`, `Icons.Pin`,
-  `PageTabs.IndexOf` and `SelectionChanged`, `LayoutGroup.Folded`, `LayoutFile.ParseVersion` (the pill reads a
-  version as everything else does) and `FieldBinding.ResetToDefaults`.
+- **What had no effect, or was there twice.** The `framework` section of the language files and of
+  `conventions/keys.json` with `Lang.Framework`: labels for the theme, the language and the accent that no part of
+  the window showed (it takes them from `ui`). `LayoutGroup.Folded` (`LayoutFile.GroupFolded` says it),
+  `LayoutFile.ParseVersion` (`Web.ParseVersion` reads all it read, and more) and `FieldBinding.ResetToDefaults`
+  (`FieldBinding.Apply(page, defaults, false)`). What a host in code can use stays, also where the window itself
+  does not: `LogSpec.ResultStyle` and `Outcome`, `PageContext.RefreshPage`, `Ui.Banner`, `Icons.Pin`,
+  `PageTabs.IndexOf` and `SelectionChanged`, `Conventions.KnownPlaceholders`.
 
 ### Changed
 

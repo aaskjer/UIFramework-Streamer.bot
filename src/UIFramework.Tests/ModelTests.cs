@@ -63,6 +63,25 @@ namespace UIFramework.Tests
         }
 
         [Fact]
+        public void TheConventionsNameThePlaceholdersTheyKnow()
+        {
+            Assert.Contains("user", Conventions.Default.KnownPlaceholders);
+            Assert.Contains("pointsName", Conventions.Default.KnownPlaceholders);
+        }
+
+        [Fact]
+        public void APageOfAHostInCodeAsksForItsRefreshByPageId()
+        {
+            var parts = new WindowParts();
+            int drawn = 0;
+            parts.OnShow("stats", () => drawn++);
+            var ctx = Entry.ContextFor(new WindowSpec(), new JObject(), parts, null, null);
+            ctx.RefreshPage("stats");
+            ctx.RefreshPage("another");
+            Assert.Equal(1, drawn);
+        }
+
+        [Fact]
         public void ColoursRoundTrip()
         {
             Assert.True(Colours.TryParseHex("#1E90FF", out var c));
