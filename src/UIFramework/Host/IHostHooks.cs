@@ -48,10 +48,6 @@ namespace UIFramework
         /// <c>{ "value", "label" }</c>. Null: the project names none.</summary>
         string Options(string key, JObject settings);
 
-        /// <summary>Whether the host reads and writes Streamer.bot's persisted globals for the window (a setting with
-        /// <c>global</c>): a settings action from stub 0.3.3 on does. Without it such a field is shown locked.</summary>
-        bool HasGlobals { get; }
-
         /// <summary>The text of a persisted global, or null when there is none.</summary>
         string GetGlobal(string name);
 
@@ -61,8 +57,8 @@ namespace UIFramework
         /// <summary>The actions the window watches (<c>window.actions</c>), by their ids with commas between them: for
         /// each whether Streamer.bot has it and whether it is enabled, as a JSON object of id to
         /// <c>{ "state": "on" | "off" | "missing", "name": "what Streamer.bot calls it now" }</c>. Asked about once a
-        /// second while the window is open, off the window's thread. Null: the host cannot tell (a settings action
-        /// before stub 0.3.5, a preview), and every watched action counts as enabled.</summary>
+        /// second while the window is open, off the window's thread. Null: the host cannot tell (a preview), and
+        /// every watched action counts as enabled.</summary>
         string ActionStates(string ids);
 
         /// <summary>Enables or disables an action of Streamer.bot, for a switch that sets one (<c>setsAction</c>).
@@ -82,7 +78,6 @@ namespace UIFramework
         public virtual string Validate(JObject settings) => null;
         public virtual string Groups() => null;
         public virtual string Options(string key, JObject settings) => null;
-        public virtual bool HasGlobals => false;
         public virtual string GetGlobal(string name) => null;
         public virtual bool SetGlobal(string name, string value) => false;
         public virtual string ActionStates(string ids) => null;

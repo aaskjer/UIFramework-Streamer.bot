@@ -105,8 +105,6 @@ namespace UIFramework
             }
         }
 
-        /// <summary>Whether the release is newer than the game's version. A version that is no number ("", "dev") is never
-        /// behind: .NET Framework's Version comparison throws on null.</summary>
         /// <summary>A repository's recent releases, pre-releases included: only a round X.0.0 is a stable release, so
         /// GitHub's "latest release" would miss every version between them.</summary>
         public static string ReleasesUrl(string gitHubRepo) => "https://api.github.com/repos/" + gitHubRepo.Trim() + "/releases?per_page=20";
@@ -131,6 +129,8 @@ namespace UIFramework
             return best;
         }
 
+        /// <summary>Whether the release is newer than the game's version. A version that is no number ("", "dev") is never
+        /// behind: .NET Framework's Version comparison throws on null.</summary>
         public static bool IsNewerVersion(string latestTag, string currentTag)
         {
             var latest = ParseVersion(latestTag);

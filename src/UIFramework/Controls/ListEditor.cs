@@ -30,7 +30,6 @@ namespace UIFramework
         private readonly List<Row> _items = new List<Row>();
         private readonly TextBlock _count;
         private readonly TextBlock _empty;
-        private readonly string _label;
         private readonly IHostHooks _hooks;
         private readonly TextBox _search;
         private readonly Grid _searchHost;
@@ -72,7 +71,6 @@ namespace UIFramework
             bool fixedRows = false, bool asLoaded = false, IDictionary<string, string> without = null, bool rowNumbers = true, bool fitWidth = true)
         {
             _without = without;
-            _label = label;
             _hooks = hooks;
             _fixedRows = fixedRows;
             _asLoaded = asLoaded || fixedRows;
@@ -134,7 +132,7 @@ namespace UIFramework
                     var row = AddRow(new JObject(), false);
                     Renumber();
                     Notify();
-                    var first = row.Cells.Values.OfType<TextBox>().FirstOrDefault();
+                    var first = row.Cells.Values.OfType<TextBox>().FirstOrDefault(box => !box.IsReadOnly);
                     first?.Focus();
                 };
                 buttons.Children.Add(add);
@@ -397,10 +395,11 @@ namespace UIFramework
                     var box = new TextBox { Text = text, VerticalAlignment = VerticalAlignment.Top };
                     Ui.StyleInput(box);
                     if (column.ReadOnly) MakeReadOnly(box);
-                    if (column.Kind == "int" || column.Kind == "long") Ui.DigitsOnly(box);
+                    // A number cell has no min: it takes a minus, as the table's does.
+                    if (column.Kind == "int" || column.Kind == "long") Ui.DigitsOnly(box, true);
                     else if (column.Kind == "double")
                     {
-                        Ui.DecimalsOnly(box);
+                        Ui.DecimalsOnly(box, true);
                         // Text that is no clear number ("1,000": a thousand or one?) is refused when the cell is left,
                         // as the table refuses it: the cell goes back to the last number it held.
                         // The last number is kept on the cell, so a save while the cell still has the focus takes it too.

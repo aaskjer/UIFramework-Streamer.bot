@@ -20,14 +20,6 @@
     "about":       { "order": 99, "icon": "info" }
   },
 
-  "framework": {
-    "$comment": "Diese Keys gehören dem Fenster, nicht dem Host. Sie liegen in uiframework.layout.json und gelten für alle Hosts. Trägt eine Host-Datei sie noch, übernimmt der Store den Wert einmalig und entfernt ihn dort.",
-    "darkMode": { "kind": "bool",    "default": true,  "aliases": ["DarkMode"] },
-    "rainbow":  { "kind": "bool",    "default": false, "aliases": ["Egg"] },
-    "language": { "kind": "options", "default": "en",  "aliases": ["Language"] },
-    "accent":   { "kind": "colour",  "default": "" }
-  },
-
   "about": {
     "$comment": "Die Links, mit denen jede About-Seite endet, solange das Spiel sie nicht abschaltet (UiWindow.About(defaultLinks: false), im Schema about.defaultLinks). text: ein Key aus dem ui-Abschnitt der Sprachdateien oder fester Text; url: eine Adresse, {issues} ist der Issue-Tracker des Spiels, wenn es sein Repository nennt (releases), sonst der des Frameworks (issues).",
     "links": [

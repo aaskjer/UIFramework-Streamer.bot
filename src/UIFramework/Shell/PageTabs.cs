@@ -45,7 +45,7 @@ namespace UIFramework
         /// <summary>The preview button of the tab shown, or null when it has none.</summary>
         public Button ShownPreview => Selected < _previews.Count ? _previews[Selected] : null;
 
-        /// <summary>Raised after another tab is shown, with its index.</summary>
+        /// <summary>Raised after <see cref="Select"/> showed another tab, with its index.</summary>
         public event Action<int> SelectionChanged;
 
         private readonly List<PageTab> _tabs;

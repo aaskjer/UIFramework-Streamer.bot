@@ -14,7 +14,7 @@ namespace UIFramework
     /// What an action's answer looks like in its panel. Plain text is shown as it is. An answer that is a JSON
     /// object may carry <c>lines</c> (strings, or <c>{text, big}</c> for a headline figure) and <c>bar</c>
     /// (segments <c>{label, value, text, colour}</c>, drawn proportionally with a legend, the colour as #rrggbb;
-    /// without one the segments take the accent, the success colour and the surface in turn). A line
+    /// without one the segments take five of the theme's colours in turn, the accent first). A line
     /// <c>{emotes: [codes], platform, text}</c> shows the emotes as pictures (see <see cref="EmotePictures"/>),
     /// each with its name beneath, after the text when there is one. A line <c>{label, text, copy}</c> is a labelled
     /// value, the labels of one box in a column of their own; with <c>copy</c> a small button puts the text on the

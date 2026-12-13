@@ -69,9 +69,8 @@ namespace UIFramework
             _spec = spec ?? throw new ArgumentNullException(nameof(spec));
             _log = log ?? new NullLog();
             // A window that keeps a setting in a global of Streamer.bot talks to its host through a guard that lets no
-            // such value out; whether the host has globals at all is known before the window resolves.
+            // such value out.
             _hooks = Globals.Guard(hooks ?? new NoHooks(), spec);
-            spec.HostHasGlobals = _hooks.HasGlobals;
             if (string.IsNullOrWhiteSpace(spec.SettingsPath))
                 throw new ArgumentException("WindowSpec.SettingsPath is required.");
             _store = new SettingsStore(spec.SettingsPath, spec.Defaults).WithAliases(spec.Aliases, spec.AliasFactors, spec.AliasesShared);
@@ -253,20 +252,13 @@ namespace UIFramework
             // Every open resolves afresh, so a layout change made in the customise mode shows up after the rebuild.
             if (_spec.Schema != null)
                 Entry.Prepare(_spec, _spec.Schema);
-            var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);
+            var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath);
             _spec.Layout = layout;
             WriteDeclaredLayout(layout);
             if (layout.Problem != null)
             {
                 _log.Warn(_spec.LogPrefix + " " + LayoutFile.FileName + ": " + layout.Problem);
                 _problems.Add(LayoutFile.FileName + ": " + layout.Problem);
-            }
-            if (layout.AdoptFromHost(settings, new HashSet<string>(_spec.ResolvedSettings.Select(s => s.Key), StringComparer.Ordinal), "darkMode", "DarkMode"))
-            {
-                // Split with nothing changed: a list still in the settings file whose own file is not there yet moves
-                // there now, instead of being dropped with the theme key's write.
-                try { layout.Save(); if (loaded.Damaged == null) _store.Save(Sidecars.Split(settings, _spec.ResolvedSettings, _spec.SettingsPath, new HashSet<string>())); }
-                catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Theme not moved to the layout file: " + ex.Message); }
             }
             layout.ApplyTheme();
             if (_spec.Locked) Theme.AccentOverride = null;   // a locked window keeps the game's look
@@ -344,7 +336,7 @@ namespace UIFramework
                 keepOffset = pageId == shown.Id ? shown.Offset : (double?)null;
                 if (_spec.Schema != null)
                     Entry.Prepare(_spec, _spec.Schema);
-                layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);
+                layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath);
                 _spec.Layout = layout;
                 WriteDeclaredLayout(layout);
                 layout.ApplyTheme();
@@ -588,10 +580,11 @@ namespace UIFramework
                 updatePill.ToolTip = Text.T("pill.update.tip");
                 pills.Children.Insert(0, updatePill);
             }
-            // A framework release the user answered "No" to in the loader's dialog: a pill until it is taken.
+            // A framework release the user answered "not now" to in the loader's dialog, or that could not be
+            // downloaded: a pill until it is taken.
             {
-                var running = LayoutFile.ParseVersion(Entry.FrameworkVersion);
-                var available = LayoutFile.ParseVersion(layout.FrameworkAvailable);
+                var running = Web.ParseVersion(Entry.FrameworkVersion);
+                var available = Web.ParseVersion(layout.FrameworkAvailable);
                 if (running != null && available != null && available > running)
                 {
                     var colours = Ui.PillColours(PillStyle.Accent);
@@ -602,7 +595,7 @@ namespace UIFramework
                 }
                 else if (available != null)
                 {
-                    layout.FrameworkAvailable = null;   // a stale note from an older loader
+                    layout.FrameworkAvailable = null;   // that version runs by now: the settings action clears the note only when its release check runs
                     try { layout.Save(); } catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Layout file not written: " + ex.Message); }
                 }
             }
@@ -1811,7 +1804,6 @@ namespace UIFramework
             }
         }
 
-        /// <summary>Whether <paramref name="element"/> sits somewhere inside <paramref name="page"/>, laid out or not.</summary>
         /// <summary>The search bar of the window as it is built now, for the tests and the screenshots.</summary>
         internal SearchBar Search => _search;
         private SearchBar _search;
@@ -1843,6 +1835,7 @@ namespace UIFramework
             return element.DesiredSize.Width;
         }
 
+        /// <summary>Whether <paramref name="element"/> sits somewhere inside <paramref name="page"/>, laid out or not.</summary>
         private static bool Inside(DependencyObject element, DependencyObject page)
         {
             for (var node = element; node != null; node = LogicalTreeHelper.GetParent(node) ?? (node is Visual || node is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : null))
@@ -1876,8 +1869,8 @@ namespace UIFramework
             // Asked off the window's thread: a game that takes its time leaves the window alive, without input.
             try { fromHost = Patient.Wait(() => _hooks.Validate(draft), Busy); }
             catch (OperationCanceledException) { return false; }   // the window is gone; nothing is saved behind it
-            catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message); _problems.Add("The game's handler failed: " + ex.Message); }
-            // A stub from 0.2.0 on tells "the game did not answer" from "no problems"; an older one says null for both.
+            catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message); _problems.Add("The project's handler failed: " + ex.Message); }
+            // The settings action tells "the game did not answer" from "no problems".
             if (Patient.IsNoAnswer(fromHost))
             {
                 string why = Patient.Why(fromHost);
@@ -1909,7 +1902,7 @@ namespace UIFramework
         private void SafeHook(Action hook)
         {
             try { hook(); }
-            catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message); _problems.Add("The game's handler failed: " + ex.Message); }
+            catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message); _problems.Add("The project's handler failed: " + ex.Message); }
         }
 
         private sealed class NullLog : IHostLog
@@ -1920,7 +1913,6 @@ namespace UIFramework
         }
     }
 
-    /// <summary>The rainbow mode: headings, rail borders and the header line cycle through the hues.</summary>
     /// <summary>What <see cref="Shell.Capture"/> asks for: the folder, which pages (null: all) and under which file
     /// names, how long each page gets for pictures to arrive, which grid row to pick, the tallest a shot may be.</summary>
     public sealed class WindowCapture
@@ -1983,6 +1975,7 @@ namespace UIFramework
         }
     }
 
+    /// <summary>The rainbow mode: headings, rail borders and the header line cycle through the hues.</summary>
     public static class Rainbow
     {
         public static DispatcherTimer Start(object root, Border headerBorder, List<Border> railItems)

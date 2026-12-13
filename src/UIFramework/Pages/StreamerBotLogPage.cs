@@ -279,7 +279,7 @@ namespace UIFramework
             };
             Ui.StyleColors(details);
             AutomationProperties.SetName(details, Text.T("log.line"));
-            var capped = Ui.Note(Text.T("sblog.capped", StreamerBotLog.MaxRows.ToString("N0", CultureInfo.CurrentCulture)));
+            var capped = Ui.Note(Text.T("sblog.capped", StreamerBotLog.MaxRows.ToString("N0", CultureInfo.InvariantCulture).Replace(",", Text.GroupSeparator)));
             capped.Visibility = Visibility.Collapsed;
 
             DockPanel.SetDock(toolbar, Dock.Top);
@@ -332,10 +332,11 @@ namespace UIFramework
                 finally { filling = false; }
             }
 
-            // Newest first: what is read in the file's order goes in at the top, one after the other.
+            // Newest first: what is read in the file's order goes in at the top, one after the other. Only what can
+            // stay: a day's whole file put in line by line would move every row for every line.
             void Add(List<SbLogLine> read)
             {
-                foreach (var line in read)
+                foreach (var line in read.Skip(Math.Max(0, read.Count - StreamerBotLog.MaxRows)))
                     entries.Insert(0, line);
                 while (entries.Count > StreamerBotLog.MaxRows)
                     entries.RemoveAt(entries.Count - 1);
@@ -415,56 +416,8 @@ namespace UIFramework
 
             FillDays(null);
             Load(days.SelectedItem as string);
-            Watch(root, folder, ctx, Follow);
+            LogPage.FollowFolder(root, folder, "log_*.log", 700, false, ctx, "Streamer.bot's log", Follow);
             return root;
-        }
-
-        /// <summary>Calls <paramref name="changed"/> shortly after a log file in the folder was written, created or
-        /// renamed; a folder that is not there yet is looked for every few seconds. It ends with the page or the window.</summary>
-        private static void Watch(FrameworkElement page, string folder, PageContext ctx, Action changed)
-        {
-            FileSystemWatcher watcher = null;
-            var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
-            settle.Tick += (sender, e) =>
-            {
-                settle.Stop();
-                try { changed(); }
-                catch (Exception ex) { ctx.Log?.Warn(ctx.Spec.LogPrefix + " Streamer.bot's log could not be read again: " + ex.Message); }
-            };
-            var dispatcher = page.Dispatcher;
-            void Changed(object sender, FileSystemEventArgs e) => dispatcher.BeginInvoke(new Action(() => { if (!settle.IsEnabled) settle.Start(); }));
-            bool Start()
-            {
-                if (!Directory.Exists(folder)) return false;
-                try
-                {
-                    watcher = new FileSystemWatcher(folder, "log_*.log") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size };
-                    watcher.Changed += Changed;
-                    watcher.Created += Changed;
-                    watcher.Renamed += (sender, e) => Changed(sender, e);
-                    watcher.EnableRaisingEvents = true;
-                }
-                catch (Exception ex)
-                {
-                    ctx.Log?.Warn(ctx.Spec.LogPrefix + " Streamer.bot's log folder is not followed: " + ex.Message);
-                    watcher = null;
-                }
-                return true;
-            }
-            var look = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-            look.Tick += (sender, e) => { if (Start()) { look.Stop(); settle.Start(); } };
-            if (!Start()) look.Start();
-            EventHandler closing = null;
-            void Stop()
-            {
-                look.Stop();
-                settle.Stop();
-                if (watcher != null) { watcher.EnableRaisingEvents = false; watcher.Dispose(); watcher = null; }
-                dispatcher.ShutdownStarted -= closing;
-            }
-            closing = (sender, e) => Stop();
-            dispatcher.ShutdownStarted += closing;
-            page.Unloaded += (sender, e) => Stop();
         }
 
         private static DataGridTemplateColumn LevelColumn()

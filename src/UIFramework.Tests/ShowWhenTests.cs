@@ -1,6 +1,5 @@
 using System.IO;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using Newtonsoft.Json.Linq;
@@ -11,16 +10,6 @@ namespace UIFramework.Tests
     /// <summary>Fields bound to a dropdown's options: showWhen on a field, a section's showWhen, a dropdown's shows.</summary>
     public class ShowWhenTests
     {
-        private static void Sta(System.Action body)
-        {
-            System.Exception failure = null;
-            var thread = new Thread(() => { try { body(); } catch (System.Exception ex) { failure = ex; } });
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            thread.Join();
-            if (failure != null) throw failure;
-        }
-
         private const string Settings = @"
             { ""key"": ""source"", ""default"": ""a"", ""kind"": ""options"", ""page"": ""game"", ""section"": ""Where"",
               ""options"": [ { ""value"": ""a"", ""label"": ""A"" }, { ""value"": ""b"", ""label"": ""B"" }, { ""value"": ""igdb"", ""label"": ""IGDB"" } ],

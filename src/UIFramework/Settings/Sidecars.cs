@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -141,14 +140,7 @@ namespace UIFramework
 
         private static JToken Read(string path)
         {
-            string json;
-            for (int attempt = 1; ; attempt++)
-            {
-                try { json = File.ReadAllText(path); break; }
-                catch (IOException) when (attempt < 5) { Thread.Sleep(40); }
-            }
-            using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
-                return JToken.ReadFrom(reader);
+            return JsonText.Parse(JsonText.ReadFile(path));
         }
     }
 }

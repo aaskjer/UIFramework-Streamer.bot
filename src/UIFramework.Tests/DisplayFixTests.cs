@@ -290,6 +290,52 @@ namespace UIFramework.Tests
             public void Error(string message) { }
         }
 
+        [Fact]
+        public void ABannerSaysItsTextInAPillStylesColours() => Sta(() =>
+        {
+            var banner = Ui.Banner("Read this first.", PillStyle.Warning);
+            Assert.Equal("Read this first.", ((TextBlock)banner.Child).Text);
+            Assert.NotNull(banner.Background);
+        });
+
+        [Fact]
+        public void AFolderIsFollowedAgainAfterWindowsUnloadedAndLoadedThePage() => Sta(() =>
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UIFramework.Tests", "follow-" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            var page = new StackPanel();
+            try
+            {
+                var ctx = new PageContext();
+                typeof(PageContext).GetProperty("Spec").SetValue(ctx, new WindowSpec());
+                int read = 0;
+                typeof(LogPage).GetMethod("FollowFolder", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new object[] { page, folder, "*.log", 50, true, ctx, "The log", new System.Action(() => read++) });
+                System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "a.log"), "one");
+                Pump(3000, () => read >= 1);
+                Assert.Equal(1, read);
+                // A change of the system's theme: Windows unloads the page and loads it again. It is read once for what
+                // was written meanwhile, and followed as before.
+                page.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+                page.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Pump(3000, () => read >= 2);
+                Assert.Equal(2, read);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "b.log"), "two");
+                Pump(3000, () => read >= 3);
+                Assert.Equal(3, read);
+                // The page gone: nothing is followed.
+                page.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+                System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "c.log"), "three");
+                Pump(400);
+                Assert.Equal(3, read);
+            }
+            finally
+            {
+                page.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+                try { System.IO.Directory.Delete(folder, true); } catch (System.IO.IOException) { }
+            }
+        });
+
         private static string Line(int second, string result) =>
             "[2026-11-07 13:" + (second / 60).ToString("00") + ":" + (second % 60).ToString("00") + "] " + result + " | User: user" + second + " | Platform: twitch";
 

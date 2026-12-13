@@ -123,7 +123,6 @@ namespace UIFramework.Preview
         /// <summary>Globals of the preview's own, kept while it runs: a setting kept in a global (a token) is a field
         /// here, as it is behind Streamer.bot. <c>-globals name=value,...</c> fills some before the window opens.</summary>
         public readonly Dictionary<string, string> Globals = new Dictionary<string, string>(StringComparer.Ordinal);
-        public override bool HasGlobals => true;
         public override string GetGlobal(string name) => Globals.TryGetValue(name ?? "", out var value) ? value : null;
         public override bool SetGlobal(string name, string value)
         {

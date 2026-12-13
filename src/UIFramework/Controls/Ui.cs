@@ -158,7 +158,7 @@ namespace UIFramework
         }
 
         /// <summary>A line across the window in a pill style's colours, for something the user should know
-        /// before reading the page (a schema problem).</summary>
+        /// before reading the page. Nothing of the window's own uses it: it is there for a page a host in code builds.</summary>
         public static Border Banner(string text, PillStyle style)
         {
             var (background, foreground) = PillColours(style);
@@ -362,32 +362,30 @@ namespace UIFramework
             };
         }
 
-        public static void DigitsOnly(TextBox box)
+        /// <summary>Digits only, typed or pasted; with <paramref name="negative"/> a minus in front of them too.</summary>
+        public static void DigitsOnly(TextBox box, bool negative = false)
         {
-            box.PreviewTextInput += (s, e) => e.Handled = !FieldBinding.IsDigits(e.Text);
+            bool Fits(string text) => !string.IsNullOrEmpty(text) && text.IndexOfAny(new[] { '.', ',' }) < 0 && DecimalText(text, box.SelectionStart, negative);
+            box.PreviewTextInput += (s, e) => e.Handled = !Fits(e.Text);
             box.PreviewKeyDown += (s, e) => { if (e.Key == Key.Space) e.Handled = true; };
             DataObject.AddPastingHandler(box, (s, e) =>
             {
-                if (e.DataObject.GetDataPresent(DataFormats.Text))
-                {
-                    var paste = (string)e.DataObject.GetData(DataFormats.Text);
-                    if (!FieldBinding.IsDigits(paste))
-                        e.CancelCommand();
-                }
-                else
+                if (!e.DataObject.GetDataPresent(DataFormats.Text) || !Fits((string)e.DataObject.GetData(DataFormats.Text)))
                     e.CancelCommand();
             });
         }
 
         /// <summary>Digits and a decimal mark (point or comma), and a leading minus once the field's setting allows
-        /// negatives (its tag's Min, read when typing). A paste that is not such a number is refused, not taken as 0.</summary>
-        public static void DecimalsOnly(TextBox box)
+        /// negatives (its tag's Min, read when typing) or <paramref name="negative"/> says so (a list's cell, which
+        /// has no setting). A paste that is not such a number is refused, not taken as 0.</summary>
+        public static void DecimalsOnly(TextBox box, bool negative = false)
         {
-            box.PreviewTextInput += (s, e) => e.Handled = !DecimalText(e.Text, box.SelectionStart, FieldBinding.AllowsNegative(FieldTag.Of(box.Tag)));
+            bool Negative() => negative || FieldBinding.AllowsNegative(FieldTag.Of(box.Tag));
+            box.PreviewTextInput += (s, e) => e.Handled = !DecimalText(e.Text, box.SelectionStart, Negative());
             box.PreviewKeyDown += (s, e) => { if (e.Key == Key.Space) e.Handled = true; };
             DataObject.AddPastingHandler(box, (s, e) =>
             {
-                if (!e.DataObject.GetDataPresent(DataFormats.Text) || !DecimalText(((string)e.DataObject.GetData(DataFormats.Text)).Trim(), box.SelectionStart, FieldBinding.AllowsNegative(FieldTag.Of(box.Tag))))
+                if (!e.DataObject.GetDataPresent(DataFormats.Text) || !DecimalText(((string)e.DataObject.GetData(DataFormats.Text)).Trim(), box.SelectionStart, Negative()))
                     e.CancelCommand();
             });
         }

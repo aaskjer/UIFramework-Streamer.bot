@@ -319,7 +319,7 @@ namespace UIFramework
                     Renumber();
                     _grid.SelectedItem = record;
                     _grid.ScrollIntoView(record);
-                    var first = _grid.Columns.Skip(1).FirstOrDefault(c => !c.IsReadOnly && !(c is DataGridTemplateColumn));
+                    var first = _grid.Columns.FirstOrDefault(c => !c.IsReadOnly && !(c is DataGridTemplateColumn));
                     if (first != null)
                     {
                         _grid.CurrentCell = new DataGridCellInfo(record, first);

@@ -358,7 +358,7 @@ namespace UIFramework.Tests
             var english = Raw("en");
             var other = Raw(code);
             var wrong = new List<string>();
-            foreach (var section in new[] { "pages", "framework", "keys", "placeholders", "ui" })
+            foreach (var section in new[] { "pages", "keys", "placeholders", "ui" })
             {
                 var theirs = Entries(english, section);
                 var mine = Entries(other, section);

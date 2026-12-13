@@ -8,8 +8,8 @@ namespace UIFramework
 {
     /// <summary>
     /// How a host's window is put together: what it is called, where its settings live, which pages it shows.
-    /// Phase 1: pages are built by code (the host's or the framework's standard pages). Phase 2 adds pages built
-    /// from the host's schema; this class stays the single description the shell reads.
+    /// <see cref="Resolve"/> fills it from the host's schema; a host in code (the preview) builds one itself. It is
+    /// the single description the shell reads.
     /// </summary>
     public sealed class WindowSpec
     {
@@ -27,7 +27,7 @@ namespace UIFramework
         /// <summary>Prefix for every log line the framework writes for this host: "[Blackjack Game/Settings]".</summary>
         public string LogPrefix = "[UIFramework]";
 
-        /// <summary>Full path of the host's settings file. The layout file lives next to it.</summary>
+        /// <summary>Full path of the host's settings file. The window's own files lie in the folder UIFramework next to it.</summary>
         public string SettingsPath;
 
         /// <summary>Every setting with its default. The window reads a missing key from here, Reset writes these.</summary>
@@ -110,16 +110,12 @@ namespace UIFramework
         /// <summary>The game action's methods for an Execute C# Method sub-action (window.methods), listed there too.</summary>
         public readonly List<Declared> Methods = new List<Declared>();
 
-        /// <summary>What <see cref="Resolve"/> found wrong with the schema or the spec (an unknown kind, a
-        /// requirement on a key that is not there): listed under the red "i" in the header, so the
-        /// host's author sees it without reading Streamer.bot's log.</summary>
         /// <summary>Whether the host builds the pages the spec marks as custom (<see cref="IHostHooks.BuildPage"/>): a
         /// host in code does, a game behind the generic settings action cannot, and is told so.</summary>
         public bool HostBuildsPages = true;
-        /// <summary>Whether the host reads and writes Streamer.bot's persisted globals for the window
-        /// (<see cref="IHostHooks.HasGlobals"/>): the shell says so before it resolves. Without it a setting kept in a
-        /// global (<c>global</c>) is shown locked.</summary>
-        public bool HostHasGlobals;
+        /// <summary>What <see cref="Resolve"/> found wrong with the schema or the spec (an unknown kind, a
+        /// requirement on a key that is not there): listed under the red "i" in the header, so the
+        /// host's author sees it without reading Streamer.bot's log.</summary>
         public readonly List<string> Problems = new List<string>();
         /// <summary>What reading the window's declaration found (a tour stop that is none, a help line of no kind):
         /// kept apart, since <see cref="Problems"/> is gathered anew with every resolve, and added to it there.</summary>
@@ -143,10 +139,6 @@ namespace UIFramework
         public Schema Schema;
         public Conventions Conventions;
         public LayoutFile Layout;
-
-        /// <summary>The settings action is one from before 0.4.0, which reads the layout file next to the settings
-        /// file: the window keeps its files there instead of in the folder UIFramework (<see cref="ProjectFolder"/>).</summary>
-        public bool FilesBeside;
 
         /// <summary>The window as the project declares it, without the user's layout, in the layout file's shape
         /// (<see cref="LayoutDefault"/>): what the shell writes beside the layout file. Null before the first
@@ -481,7 +473,7 @@ namespace UIFramework
             if (string.IsNullOrEmpty(line)) return entry;
             int closeIdx = line[0] != '[' ? -1 : line.IndexOf(']');
             if (closeIdx < 0)
-                return ParseColumns(line, entry);
+                return entry;
             string payload = line.Substring(closeIdx + 1).TrimStart();
             if (payload.Length == 0)
                 return entry;
@@ -512,44 +504,8 @@ namespace UIFramework
             else if (key.Equals("Platform", StringComparison.OrdinalIgnoreCase)) entry.Platform = value;
             else entry.Fields[key] = value;
         }
-
-        /// <summary>An older line in columns, as games wrote them before the format above:
-        /// "yyyy-MM-dd HH:mm:ss RESULT   user   [round] Key: value | Key: value". The result is the first word after the
-        /// time, a user is a word followed by a run of spaces, a round sits in brackets; the rest reads as fields.
-        /// Anything else stays a raw line without a time.</summary>
-        private static LogEntry ParseColumns(string line, LogEntry entry)
-        {
-            if (line.Length < 21 || line[19] != ' ' ||
-                !DateTime.TryParseExact(line.Substring(0, 19), "yyyy-MM-dd HH:mm:ss",
-                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime stamp))
-                return entry;
-            entry.Timestamp = stamp;
-            string rest = line.Substring(20).TrimStart();
-            int space = rest.IndexOf(' ');
-            entry.Result = (space < 0 ? rest : rest.Substring(0, space)).Trim();
-            rest = space < 0 ? "" : rest.Substring(space).TrimStart();
-            // A user: one word, then at least two spaces (the padding of its column), before the round or the details.
-            int gap = rest.IndexOf("  ", StringComparison.Ordinal);
-            if (gap > 0 && rest.Substring(0, gap).IndexOf(' ') < 0 && rest.Substring(0, gap).IndexOf(':') < 0)
-            {
-                entry.User = rest.Substring(0, gap);
-                rest = rest.Substring(gap).TrimStart();
-            }
-            if (rest.StartsWith("[", StringComparison.Ordinal) && rest.IndexOf(']') > 0)
-            {
-                int close = rest.IndexOf(']');
-                string round = rest.Substring(1, close - 1);
-                int bar = round.IndexOf('|');
-                entry.Fields["Round"] = (bar < 0 ? round : round.Substring(0, bar)).TrimStart('R', 'r');
-                rest = rest.Substring(close + 1).TrimStart();
-            }
-            foreach (var part in rest.Split(new[] { " | " }, StringSplitOptions.None))
-                AddField(entry, part);
-            return entry;
-        }
     }
 
-    /// <summary>A pill in the header, redrawn from the live controls on every change.</summary>
     /// <summary>Another heading for a section while a condition holds: the section by its declared name, on one page
     /// or (without a page) wherever a section of that name is.</summary>
     public sealed class SectionTitle
@@ -582,6 +538,7 @@ namespace UIFramework
         public static readonly string[] Tones = { "ok", "warn", "accent", "muted" };
     }
 
+    /// <summary>A pill in the header, redrawn from the live controls on every change.</summary>
     public sealed class HeaderPill
     {
         /// <summary>For a pill of several states: the states in order, the first that holds is shown. Null for a pill

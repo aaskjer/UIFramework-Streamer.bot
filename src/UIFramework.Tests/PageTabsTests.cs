@@ -451,6 +451,26 @@ namespace UIFramework.Tests
         }
 
         [Fact]
+        public void ATabIsFoundByItsIdAndAnotherTabShownIsTold()
+        {
+            using (var w = new Opened(Tabbed, Folder()))
+            {
+                var told = new List<int>();
+                w.On(() =>
+                {
+                    w.Press(w.Item("Broadcaster"));
+                    var tabs = w.Tabs("broadcaster");
+                    Assert.Equal(2, tabs.IndexOf("offline"));
+                    Assert.Equal(-1, tabs.IndexOf("nothing"));
+                    tabs.SelectionChanged += told.Add;
+                    tabs.Select(tabs.IndexOf("offline"), false);
+                    tabs.Select(2, false);   // the same tab again: nothing to tell
+                });
+                Assert.Equal(new[] { 2 }, told.ToArray());
+            }
+        }
+
+        [Fact]
         public void TheTabShownStaysAcrossARebuild()
         {
             using (var w = new Opened(Tabbed, Folder()))

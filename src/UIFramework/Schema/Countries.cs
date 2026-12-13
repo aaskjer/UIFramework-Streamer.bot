@@ -158,6 +158,8 @@ namespace UIFramework
 
             public static string Country(string code, string displayLocale) => Available ? Try(_which, code, displayLocale) : null;
 
+            private const int UsingDefault = -127;   // U_USING_DEFAULT_WARNING
+
             private static string Try(int which, string code, string displayLocale)
             {
                 try
@@ -167,8 +169,9 @@ namespace UIFramework
                     int length = which == 1
                         ? DisplayCountryIcu("und_" + code, displayLocale, buffer, Capacity, ref status)
                         : DisplayCountryIcuuc("und_" + code, displayLocale, buffer, Capacity, ref status);
-                    // Above zero is a failure; below it a warning (a name from a parent language), which is fine.
-                    if (status > 0 || length <= 0 || length > Capacity) return null;
+                    // Above zero is a failure; below it a warning. -128 is a name from a parent language, which is fine;
+                    // -127 is one in the language of this Windows, for a language ICU has no names in: none, then.
+                    if (status > 0 || status == UsingDefault || length <= 0 || length > Capacity) return null;
                     return Encoding.Unicode.GetString(buffer, 0, length * 2);
                 }
                 catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is BadImageFormatException

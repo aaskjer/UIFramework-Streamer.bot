@@ -17,6 +17,8 @@ namespace UIFramework
     {
         public readonly Dictionary<string, PageConvention> Pages = new Dictionary<string, PageConvention>(StringComparer.Ordinal);
         public readonly Dictionary<string, Setting> Keys = new Dictionary<string, Setting>(StringComparer.Ordinal);
+        /// <summary>The placeholders the conventions know by name (placeholders.known in keys.json). The window
+        /// itself reads none of it: it is there for a host in code.</summary>
         public readonly List<string> KnownPlaceholders = new List<string>();
         public Lang Lang { get; private set; } = new Lang();
         /// <summary>The links every About page ends with (keys.json's <c>about.links</c>): a text (a ui text key or
@@ -282,7 +284,6 @@ namespace UIFramework
         /// <summary>The key texts in English, the language the games declare in: a declared label equal to one is the
         /// conventions' own wording, and another language translates it.</summary>
         public readonly Dictionary<string, (string Label, string Help)> EnglishKeys = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
-        public readonly Dictionary<string, (string Label, string Help)> Framework = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
         public readonly Dictionary<string, string> Placeholders = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>The window's own texts by key (<see cref="Text"/>).</summary>
         public readonly Dictionary<string, string> Ui = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -324,7 +325,6 @@ namespace UIFramework
             Read(root["keys"] as JObject, Keys);
             if (own)
                 Read(root["keys"] as JObject, OwnKeys);
-            Read(root["framework"] as JObject, Framework);
             if (root["placeholders"] is JObject placeholders)
                 foreach (var p in placeholders.Properties())
                     Placeholders[p.Name] = p.Value.ToString();

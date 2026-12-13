@@ -2,7 +2,7 @@ using Xunit;
 
 namespace UIFramework.Tests
 {
-    /// <summary>The Log page's reading of a game's log lines: the current format, older lines in columns, fields with
+    /// <summary>The Log page's reading of a game's log lines: the current format, fields with
     /// a fallback key, quoted values.</summary>
     public class LogParseTests
     {
@@ -20,21 +20,25 @@ namespace UIFramework.Tests
         }
 
         [Fact]
-        public void AnOlderLineInColumnsReads()
+        public void ALineInTheColumnsFromBefore1_0_0StaysRaw()
         {
-            var e = LogEntry.Parse("2026-10-25 11:26:50 START       mod                         [R1|5c3fdcdc66ed4ee89648d69281406ed0] Word: 'apfel' | Category: Obst | Difficulty: 1 | Length: 5 letters");
-            Assert.Equal(new System.DateTime(2026, 10, 25, 11, 26, 50), e.Timestamp);
-            Assert.Equal("START", e.Result);
-            Assert.Equal("mod", e.User);
-            Assert.Equal("1", e.Field("Round"));
-            Assert.Equal("apfel", e.Field("Word"));
-            Assert.Equal("Obst", e.Field("Category"));
-            Assert.Equal("5 letters", e.Field("Length"));
+            var e = LogEntry.Parse("2026-10-25 11:27:02 MISS-LTTR   alice                       Letter: 'x' | Lives: 5/6");
+            Assert.Equal(System.DateTime.MinValue, e.Timestamp);
+            Assert.Equal("", e.User);
+            Assert.Equal("", e.Field("Lives"));
+            Assert.StartsWith("2026-10-25 11:27:02 MISS-LTTR", e.Raw);
+        }
 
-            var plain = LogEntry.Parse("2026-10-25 11:27:02 MISS-LTTR   alice                       Letter: 'x' | Lives: 5/6");
-            Assert.Equal("MISS-LTTR", plain.Result);
-            Assert.Equal("alice", plain.User);
-            Assert.Equal("5/6", plain.Field("Lives"));
+        [Fact]
+        public void AHostInCodeNamesAnOutcomeAndItsColourItself()
+        {
+            var spec = new LogSpec();
+            spec.Outcomes.Add(new System.Collections.Generic.KeyValuePair<string, string>("DUEL WIN", "WIN"));
+            Assert.Equal("WIN", LogPage.OutcomeOf(spec, "DUEL WIN"));
+            spec.Outcome = raw => "MINE";
+            Assert.Equal("MINE", LogPage.OutcomeOf(spec, "DUEL WIN"));
+            spec.ResultStyle = outcome => outcome == "MINE" ? PillStyle.Accent : PillStyle.None;
+            Assert.Equal(PillStyle.Accent, LogPage.StyleOf(spec, "DUEL WIN"));
         }
 
         [Fact]

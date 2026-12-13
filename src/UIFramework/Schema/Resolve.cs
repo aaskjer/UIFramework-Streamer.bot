@@ -750,8 +750,6 @@ namespace UIFramework
             }
         }
 
-        /// <summary>What a host's author got wrong, in words: an unknown kind, a requirement on a key that is not
-        /// there, a page or pill naming a setting that does not exist.</summary>
         /// <summary>The cooldowns the window declares read settings: a key that is none would set nothing, and only the
         /// settings action's log line on every save would say so.</summary>
         private static void CheckCooldowns(WindowSpec spec, Schema schema, List<Setting> settings)
@@ -768,6 +766,8 @@ namespace UIFramework
                 }
         }
 
+        /// <summary>What a host's author got wrong, in words: an unknown kind, a requirement on a key that is not
+        /// there, a page or pill naming a setting that does not exist.</summary>
         private static void Check(WindowSpec spec, List<Setting> settings, ISet<string> declaredSections)
         {
             var keys = new HashSet<string>(settings.Select(s => s.Key), StringComparer.Ordinal);
@@ -1066,8 +1066,7 @@ namespace UIFramework
 
         /// <summary>A setting kept in a persisted global of Streamer.bot (<c>global</c>, see <see cref="Globals"/>). One
         /// declared so that it cannot work is named, and so that its value never falls back to the settings file its
-        /// field is locked and the value neither read nor saved. So is every such field while the host has no globals
-        /// (a settings action before stub 0.3.3, a preview), with the reason in the window's language.</summary>
+        /// field is locked and the value neither read nor saved.</summary>
         private static void CheckGlobals(WindowSpec spec, List<Setting> settings)
         {
             const string locked = " The field is locked, and its value is neither read nor saved.";
@@ -1093,18 +1092,18 @@ namespace UIFramework
                     wrong = "'" + s.Key + "' names the global '" + s.Global + "', which '" + first + "' names already: two fields cannot share one.";
                 else
                     namedBy[s.Global] = s.Key;
-                if (wrong != null) spec.Problems.Add(wrong + locked);
-                else if (spec.HostHasGlobals) continue;
+                if (wrong == null) continue;
+                spec.Problems.Add(wrong + locked);
                 s.GlobalOff = true;
                 s.ReadOnly = true;
                 // A Set Argument's lock and the project's own say why already.
-                if (!s.Locked) s.LockReason = wrong != null ? "" : Text.T("field.global.locked");
+                if (!s.Locked) s.LockReason = "";
             }
         }
 
-        /// <summary>The oldest UIFramework the window works with (<c>requires</c>). A settings action from stub 0.3.3 on
-        /// offers the update instead of opening the window with an older DLL; one before it opens the window all the
-        /// same, and the window says here what that means.</summary>
+        /// <summary>The oldest UIFramework the window works with (<c>requires</c>). A settings action offers the update
+        /// instead of opening the window with an older DLL, so only a host that calls the DLL itself (the preview)
+        /// gets here with one, and the window says what that means.</summary>
         private static void CheckRequires(WindowSpec spec)
         {
             if (string.IsNullOrWhiteSpace(spec.Requires)) return;
@@ -1114,7 +1113,7 @@ namespace UIFramework
                 spec.Problems.Add("The window requires UIFramework '" + spec.Requires.Trim() + "', which is no version number like 2.1.0; it is not checked.");
             else if (own != null && needs > own)
                 spec.Problems.Add("The window requires UIFramework " + spec.Requires.Trim().TrimStart('v', 'V') + " or newer, and this is " + Entry.FrameworkVersion.TrimStart('v')
-                    + ": what it declares for the newer one may not work. A settings action from stub 0.3.3 on offers the update instead of opening the window; update the extension.");
+                    + ": what it declares for the newer one may not work.");
         }
 
         /// <summary>A version as the settings action reads one: numbers with dots, a leading v dropped, a number alone
@@ -1126,9 +1125,6 @@ namespace UIFramework
             return new Version(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
         }
 
-        /// <summary>A list the project fills as well: <c>rowKey</c>, <c>fixedRows</c> and <c>filter</c> belong to a list,
-        /// a key column is one of its columns, no two default rows share a key, and a filter condition has an operator,
-        /// a left side that is a column or a setting, and only settings as <c>{key}</c>.</summary>
         /// <summary>A list's <c>format</c>: only a list has one, the only one is <c>pairs</c>, and that one is a list
         /// of two columns of plain values (a key and its value) that keeps no file's rows apart by a key.</summary>
         private static void CheckFormat(WindowSpec spec, Setting s)
@@ -1157,6 +1153,9 @@ namespace UIFramework
             }
         }
 
+        /// <summary>A list the project fills as well: <c>rowKey</c>, <c>fixedRows</c> and <c>filter</c> belong to a list,
+        /// a key column is one of its columns, no two default rows share a key, and a filter condition has an operator,
+        /// a left side that is a column or a setting, and only settings as <c>{key}</c>.</summary>
         private static void CheckProjectList(WindowSpec spec, Dictionary<string, Setting> byKey, Setting s)
         {
             var keys = ListMerge.KeyColumns(s.RowKey);

@@ -46,7 +46,6 @@ namespace UIFramework.Tests
             Assert.DoesNotContain(english.Keys.Keys, k => !german.Keys.ContainsKey(k));
             Assert.Empty(english.Keys.Where(k => k.Value.Help != null && german.Keys[k.Key].Help == null).Select(k => k.Key));
             Assert.DoesNotContain(english.Pages.Keys, k => !german.Pages.ContainsKey(k));
-            Assert.DoesNotContain(english.Framework.Keys, k => !german.Framework.ContainsKey(k));
             Assert.DoesNotContain(english.Placeholders.Keys, k => !german.Placeholders.ContainsKey(k));
             Assert.True(german.Texts.Count > 80, "the German texts (sections, pills, page titles) are missing or thin");
             Assert.Equal("Punkte", german.Text("Points"));

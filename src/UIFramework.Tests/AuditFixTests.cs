@@ -27,19 +27,6 @@ namespace UIFramework.Tests
             Assert.True(Web.IsNewerVersion("v1.1.0", "v1.0.0"));
         }
 
-        [Fact]
-        public void A_game_setting_named_like_a_theme_key_stays_in_the_game_file()
-        {
-            var layout = new LayoutFile(Path.Combine(Folder(), "settings.json"));
-            var host = new JObject { ["egg"] = true, ["darkMode"] = false };
-            Assert.False(layout.AdoptFromHost(host, new HashSet<string> { "egg", "darkMode" }, "darkMode", "DarkMode"));
-            Assert.True((bool)host["egg"]);
-            Assert.False((bool)host["darkMode"]);
-            Assert.Null(layout.Dark);
-            Assert.True(layout.AdoptFromHost(host, new HashSet<string>(), "darkMode"));   // not declared: the theme moves
-            Assert.Null(host["darkMode"]);
-        }
-
         private static WindowSpec Prepared(string settings, string window)
         {
             var root = JObject.Parse(@"{ ""host"": ""demo"", ""version"": ""v1"", ""settingsFile"": ""x"", ""settings"": [" + settings + @"], ""window"": " + window + " }");

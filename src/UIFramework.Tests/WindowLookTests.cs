@@ -176,6 +176,7 @@ namespace UIFramework.Tests
             Assert.Equal(Countries.SystemNames ? "Deutschland" : "Germany", Countries.Name("DE", "de"));
             Assert.Equal(Countries.SystemNames ? "Alemanha" : "Germany", Countries.Name("DE", "pt-BR"));
             Assert.False(string.IsNullOrWhiteSpace(Countries.Name("DE", "no-such-language")));
+            Assert.Equal("Germany", Countries.Name("DE", "xx"));   // a language Windows has no names in: English, not this Windows' language
 
             var listed = Countries.Listed("en");
             Assert.Equal(250, listed.Count);

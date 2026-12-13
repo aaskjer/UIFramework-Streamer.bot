@@ -1200,7 +1200,7 @@ public static class UiUpdateNotice
 
     // The settings action released with this block (StubVersion in stub/Stub.cs, kept equal). One UIFramework runs per
     // Streamer.bot: a DLL loaded here that needs a newer one would keep this game's settings window from opening.
-    internal const string StubVersion = "0.4.0";
+    internal const string StubVersion = "1.0.0";
 
     /// <summary>UIFramework's UpdateNotices: from the UIFramework loaded already, else from the newest DLL installed that
     /// this game's settings action fits. One that is damaged or will not load leaves it to the next older one.</summary>
@@ -1985,10 +1985,6 @@ public sealed class UiSettings
         return t.ToString(Newtonsoft.Json.Formatting.None);
     }
 
-    /// <summary>The pairs of a list stored as one line of text (format: "pairs"), "a:b,c:d": every key with its value,
-    /// in the order they stand in. Entries stand between commas, semicolons or lines, and the first colon or equals
-    /// sign parts a key from its value; a key alone has the value "". Rows in the file (an array of objects) are read
-    /// by their first two properties.</summary>
     /// <summary>The rows of a list as the file or the window holds them: an array of objects, a property per column.
     /// An empty array where there is none.</summary>
     public Newtonsoft.Json.Linq.JArray Rows(string key)
@@ -1996,6 +1992,10 @@ public sealed class UiSettings
         return Token(key) as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray();
     }
 
+    /// <summary>The pairs of a list stored as one line of text (format: "pairs"), "a:b,c:d": every key with its value,
+    /// in the order they stand in. Entries stand between commas, semicolons or lines, and the first colon or equals
+    /// sign parts a key from its value; a key alone has the value "". Rows in the file (an array of objects) are read
+    /// by their first two properties.</summary>
     public System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>> Pairs(string key)
     {
         var pairs = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>();

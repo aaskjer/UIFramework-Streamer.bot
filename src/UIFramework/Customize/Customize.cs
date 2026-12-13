@@ -856,7 +856,7 @@ namespace UIFramework
         /// <summary>A section with its fields in the customise mode: what a dragged section is dropped on. An accent
         /// edge shows where it would go: left or right of this one on the same line, above or below it on a line of
         /// its own. The drop itself is taken by the page (see AcceptDrops).</summary>
-        public static FrameworkElement WrapSection(PageContext ctx, SectionRun run, Panel content, string pageId)
+        public static FrameworkElement WrapSection(PageContext ctx, SectionRun run, Panel content)
         {
             string head = run.Fields[0].Key;
             var block = new Border
@@ -1003,7 +1003,7 @@ namespace UIFramework
                     ctx.Layout.Language = existing.Code;
                     return existing;
                 }
-                var made = OwnLanguage.Create(ctx.Spec.SettingsPath, name, ctx.Spec.Conventions?.Lang?.Code ?? "en", copy, ctx.Spec.FilesBeside);
+                var made = OwnLanguage.Create(ctx.Spec.SettingsPath, name, ctx.Spec.Conventions?.Lang?.Code ?? "en", copy);
                 if (made == null) return null;
                 if (Taken(ctx, name, null) || System.IO.File.Exists(made.Path))
                 {

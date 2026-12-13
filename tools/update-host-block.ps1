@@ -12,6 +12,11 @@
 #       the host reader (stub\HostReader.cs) of an action that only reads the settings: its block
 #       ("// --- UIFramework host reader" to "// --- end UIFramework host reader ---") holds nothing of the
 #       project's own and is replaced whole
+#   tools\update-host-block.ps1 -File "C:\...\My Project\Action.cs" -NoComments
+#       the block without the template's comments (tools\strip-comments.ps1), for a project whose scripts carry
+#       only the comments about the project itself. The two markers stay, and so does every comment in the
+#       project's Window and Table. A block that carries no comments stays that way without the switch, with
+#       -Check too: only the example game and this repository's template keep them
 #
 # A block from before the window declaration gets the template's "Window = null" line; set it after.
 # Before it writes, the file is copied to <file>.bak. It refuses, and writes nothing, when the old block holds code
@@ -22,6 +27,7 @@ param(
     [switch] $Check,
     [switch] $Force,
     [switch] $Reader,
+    [switch] $NoComments,
     [string] $Template,
     [string[]] $Into = @(),
     [string] $HostName
@@ -42,6 +48,17 @@ $openMark = '^\s*// --- UIFramework ' + $what
 $closeMark = '^\s*// --- end UIFramework ' + $what + ' ---'
 $utf8 = New-Object Text.UTF8Encoding $false
 $nl = "`n"
+# Lines of the template without their comments; the block's two markers are comments that stay.
+function Without-Comments([string[]] $lines) {
+    if ($lines.Length -eq 0) { return @() }
+    $bare = & (Join-Path $PSScriptRoot 'strip-comments.ps1') -Text ($lines -join $nl) -Keep ('^// --- UIFramework ' + $what), ('^// --- end UIFramework ' + $what + ' ---')
+    return @($bare.Split($nl))
+}
+# Whether a block's lines hold a comment besides the two markers: a project's block that holds none stays without.
+function Has-Comments([string[]] $lines) {
+    foreach ($l in $lines) { if ($l -match '^\s*//' -and $l -notmatch $openMark -and $l -notmatch $closeMark) { return $true } }
+    return $false
+}
 
 # The copies of the file's block, once the file itself is as it should be.
 function Copy-Out {
@@ -85,10 +102,16 @@ $blockLines = $fileLines[$first..$last] | ForEach-Object { if ($_.StartsWith($in
 if ($Reader) {
     # A reader has no window and no table: the whole block is the template's.
     $have = @{ Head = @($blockLines); Region = @(); Tail = @() }
+    if ($NoComments -or -not (Has-Comments $blockLines)) { $templateLines = Without-Comments $templateLines }
     $newBlock = @($templateLines)
 } else {
     $have = Split-Block $blockLines
     $want = Split-Block $templateLines
+    # The comments in the Window and the Table are the project's own: they stay, and do not count for this.
+    if ($NoComments -or -not (Has-Comments (@($have.Head) + @($have.Tail)))) {
+        $want.Head = Without-Comments $want.Head
+        $want.Tail = Without-Comments $want.Tail
+    }
 
     # The template's head and tail around the file's own window and table; a file without a window gets the
     # template's window lines in front of its table.
@@ -113,7 +136,12 @@ if ($Check) {
 # What the swap would drop: code in the old block's head and tail (outside the Window and the Table) that the
 # template has nowhere. Comments and blank lines do not count; an older template's code does, so read the list.
 $templateSet = New-Object 'System.Collections.Generic.HashSet[string]'
-foreach ($l in $templateLines) { [void]$templateSet.Add($l.Trim()) }
+# With its comments and without: a block without them carries a template line cut before the comment behind its code.
+function Add-Template([string[]] $lines) {
+    foreach ($l in $lines) { [void]$templateSet.Add(([string]$l).Trim()) }
+    try { foreach ($l in (Without-Comments $lines)) { [void]$templateSet.Add(([string]$l).Trim()) } } catch { }
+}
+Add-Template $templateLines
 # Every earlier version of the template counts as the template too: a block one or more releases behind carries
 # their lines, which are not the game's own. Read from this repository's history when git is at hand, every branch
 # included: a game can carry the block of a branch not merged yet, and a plain "git log" also leaves out a merged
@@ -122,7 +150,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 try {
     $revisions = @(git -C $repoRoot log --all --full-history --format=%H -- "stub/$templateName" 2>$null)
     foreach ($rev in $revisions) {
-        foreach ($l in @(git -C $repoRoot show "${rev}:stub/$templateName" 2>$null)) { [void]$templateSet.Add(([string]$l).Trim()) }
+        Add-Template @(git -C $repoRoot show "${rev}:stub/$templateName" 2>$null)
     }
 } catch { }
 $dropped = @(@($have.Head) + @($have.Tail) | Where-Object {

@@ -88,7 +88,7 @@ namespace UIFramework.Tests
             Assert.Equal("CAR, FAR", (string)settings["words"][0]["Rhymes"]);
 
             // Reset puts the defaults back, and the change count follows.
-            FieldBinding.ResetToDefaults(page, defaults);
+            FieldBinding.Apply(page, defaults, false);
             Assert.Equal("CAT", (string)editor.Value[0]["Word"]);
             FieldBinding.Save(settings, page);
             Assert.Equal("BAT,HAT", (string)settings["words"][0]["Rhymes"]);

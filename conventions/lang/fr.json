@@ -5,12 +5,6 @@
     "messages": "Messages", "leaderboard": "Classement", "overlay": "Overlay", "log": "Journal", "sblog": "Journal de Streamer.bot", "help": "Aide", "about": "À propos",
     "stats": "Statistiques", "channelPoints": "Points de chaîne"
   },
-  "framework": {
-    "darkMode": { "label": "Mode sombre" },
-    "rainbow":  { "label": "Couleur arc-en-ciel", "help": "La couleur d'accentuation parcourt les couleurs de l'arc-en-ciel." },
-    "language": { "label": "Langue" },
-    "accent":   { "label": "Couleur d'accentuation", "help": "Vide : le bleu par défaut." }
-  },
   "keys": {
     "useBot":            { "label": "Envoyer avec le compte bot", "help": "Désactivé : le compte diffuseur envoie les messages." },
     "sendAction":        { "label": "Envoyer en action /me" },
@@ -419,7 +413,6 @@
     "import.why.time": "pas une heure de la journée",
     "field.masked.show": "Afficher ce qui est saisi ici",
     "field.masked.hide": "Le masquer à nouveau",
-    "field.global.locked": "Cette valeur est conservée dans les variables globales de Streamer.bot, que l'action de paramètres de cette extension ne peut pas lire. Mettez l'extension à jour pour la régler ici.",
     "action.off": "L'action '{0}' est désactivée dans Streamer.bot.",
     "action.missing": "L'action '{0}' n'existe pas dans ce Streamer.bot.",
     "import.why.global": "conservé dans les variables globales de Streamer.bot, dans aucun fichier",
