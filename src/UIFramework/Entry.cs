@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 namespace UIFramework
 {
     /// <summary>
-    /// What a host calls. The stub loads the DLL, finds this type by name and calls <see cref="Show"/>; the preview
+    /// What a host calls. The stub loads the DLL, finds this type by name and calls <see cref="Show(string, string, string, object, Action)"/>; the preview
     /// calls it directly.
     /// </summary>
     public static class Entry
@@ -30,7 +30,7 @@ namespace UIFramework
         /// The stub's entry point: the schema JSON the host answered describe with, the settings file and the host
         /// object (see <see cref="ReflectionHost"/>). Blocks until the window closes. <paramref name="specJson"/> was
         /// a window the settings action carried itself; every stub finds this method by its five parameters, so it
-        /// stays, but it is no longer read: the window is the one the schema declares.
+        /// stays, but it is not read: the window is the one the schema declares.
         /// </summary>
         public static bool Show(string specJson, string schemaJson, string settingsPath, object host, Action pump = null)
         {
@@ -51,8 +51,6 @@ namespace UIFramework
             var spec = SpecFor(schema, settingsPath);
             spec.HostBuildsPages = false;   // a settings action hands over a schema, never a page of its own
             spec.FilesBeside = ProjectFolder.Beside(stubVersion);
-            if (!string.IsNullOrWhiteSpace(specJson) && SpecJson.Root(specJson).Count > 0)
-                spec.ReadProblems.Add("The settings action passed a window of its own (a spec). That is no longer read: the window is the one the project declares in UiSchema.Window.");
             // A window that declares no log prefix writes with the settings action's, so a game's lines read the same
             // from the first ("the window cannot open") to the last.
             if (schema.Window?["logPrefix"] == null && !string.IsNullOrWhiteSpace(bridge.HostLogPrefix()))
@@ -87,8 +85,7 @@ namespace UIFramework
             Version has = Web.ParseVersion(stubVersion), needs = Web.ParseVersion(minHostStub);
             if (has == null || needs == null)
                 return null;
-            Version Full(Version v) => new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
-            if (Full(has) >= Full(needs))
+            if (has >= needs)
                 return null;
             return "UIFramework " + FrameworkVersion + " needs a newer settings action (stub " + minHostStub + ", this game's is " + stubVersion +
                 "). Update the game, or remove this version's folder under <Streamer.bot>\\UIFramework\\lib and restart Streamer.bot, so that an older UIFramework.dll is used.";
@@ -200,7 +197,6 @@ namespace UIFramework
                 Hooks = hooks ?? new NoHooks()
             };
             ctx.Fields = new Fields(parts, settings, spec.Defaults, url => Web.OpenUrl(url, log, spec.LogPrefix));
-            ctx.RefreshPage = parts.Refresh;
             return ctx;
         }
     }

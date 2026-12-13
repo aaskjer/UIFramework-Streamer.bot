@@ -205,7 +205,7 @@ namespace UIFramework.Tests
         {
             var spec = Settings(@"{ ""key"": ""platforms"", ""default"": ""epic,gog"", ""kind"": ""multi"", " + Options + " }");
             var page = new Page(spec, @"{ ""platforms"": ""steam,itch.io"" }");
-            FieldBinding.ResetToDefaults(page.Root, spec.Defaults);
+            FieldBinding.Apply(page.Root, spec.Defaults, false);
             Assert.Equal(new[] { "epic", "gog" }, page.Ticked("platforms"));
             Assert.Empty(page.Kept("platforms"));
             Assert.Equal("epic,gog", (string)page.Saved()["platforms"]);
@@ -655,7 +655,7 @@ namespace UIFramework.Tests
             Assert.Equal(1, FieldBinding.CountChanged(page.Root, baseline));
             Assert.Equal(new[] { "at" }, FieldBinding.ChangedKeys(page.Root, baseline));
 
-            FieldBinding.ResetToDefaults(page.Root, page.Spec.Defaults);
+            FieldBinding.Apply(page.Root, page.Spec.Defaults, false);
             Assert.Equal("09:00", box.Text);
 
             // An import goes through the field: taken as typed, or refused with the reason.

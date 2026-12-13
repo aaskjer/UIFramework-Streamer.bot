@@ -375,7 +375,7 @@ namespace UIFramework.Tests
             Assert.False(LiveValues.Set(parts, "region", "Atlantis"));
 
             // A reset finds the default, an entry of its own where no option has it.
-            FieldBinding.ResetToDefaults(page, spec.Defaults);
+            FieldBinding.Apply(page, spec.Defaults, false);
             Assert.Equal("", Held(region));
             Assert.Equal("", FieldBinding.ControlValue(region));
 

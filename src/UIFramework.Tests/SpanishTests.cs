@@ -45,7 +45,6 @@ namespace UIFramework.Tests
 
         [Theory]
         [InlineData("pages")]
-        [InlineData("framework")]
         [InlineData("keys")]
         [InlineData("placeholders")]
         [InlineData("ui")]

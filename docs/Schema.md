@@ -45,7 +45,7 @@ conventions cannot know.
 | `kind`         | no       | one of the kinds below; derived from `default` when missing                                 |
 | `page`         | no       | the page's id; the conventions or the window set it otherwise, the rest lands on `game`     |
 | `label`        | no       | shown above the field; known keys take it from the conventions                              |
-| `help`         | no       | one sentence, the field's tooltip; a line under the field once the user turns on *Help under fields* (customise bar, or the bulb of a locked window) |
+| `help`         | no       | one sentence, the field's tooltip (a tooltip has a fixed width and wraps); a line under the field once the user turns on *Help under fields* (customise bar, or the bulb of a locked window) |
 | `min`, `max`   | no       | for `int`, `long`, `double`, `duration`, `percent`: a number outside is saved as the nearest limit, and the field then shows that value; a `min` below 0 lets a whole-number field take a minus |
 | `step`         | no       | the step of a `slider` over a range                                                          |
 | `unit`         | no       | in brackets behind the label (`s`, `%`, `px`); a slider shows it after its value, and a `percent` always says `%` |
@@ -938,5 +938,3 @@ a save drops them, and a value the field could not hold (text for a number, an o
 slider does not have, anything but a list for a list) is not taken. Neither is a `readOnly` setting, which the
 project writes and the user only reads. The dialog names what is not taken and why. Then the project's `validate`
 is asked, as before a save, and the user may decline what it warns of.
-
-Tooltips have a fixed width and wrap instead of running across the screen.

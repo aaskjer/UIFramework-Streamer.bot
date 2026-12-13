@@ -750,8 +750,6 @@ namespace UIFramework
             }
         }
 
-        /// <summary>What a host's author got wrong, in words: an unknown kind, a requirement on a key that is not
-        /// there, a page or pill naming a setting that does not exist.</summary>
         /// <summary>The cooldowns the window declares read settings: a key that is none would set nothing, and only the
         /// settings action's log line on every save would say so.</summary>
         private static void CheckCooldowns(WindowSpec spec, Schema schema, List<Setting> settings)
@@ -768,6 +766,8 @@ namespace UIFramework
                 }
         }
 
+        /// <summary>What a host's author got wrong, in words: an unknown kind, a requirement on a key that is not
+        /// there, a page or pill naming a setting that does not exist.</summary>
         private static void Check(WindowSpec spec, List<Setting> settings, ISet<string> declaredSections)
         {
             var keys = new HashSet<string>(settings.Select(s => s.Key), StringComparer.Ordinal);
@@ -1126,9 +1126,6 @@ namespace UIFramework
             return new Version(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
         }
 
-        /// <summary>A list the project fills as well: <c>rowKey</c>, <c>fixedRows</c> and <c>filter</c> belong to a list,
-        /// a key column is one of its columns, no two default rows share a key, and a filter condition has an operator,
-        /// a left side that is a column or a setting, and only settings as <c>{key}</c>.</summary>
         /// <summary>A list's <c>format</c>: only a list has one, the only one is <c>pairs</c>, and that one is a list
         /// of two columns of plain values (a key and its value) that keeps no file's rows apart by a key.</summary>
         private static void CheckFormat(WindowSpec spec, Setting s)
@@ -1157,6 +1154,9 @@ namespace UIFramework
             }
         }
 
+        /// <summary>A list the project fills as well: <c>rowKey</c>, <c>fixedRows</c> and <c>filter</c> belong to a list,
+        /// a key column is one of its columns, no two default rows share a key, and a filter condition has an operator,
+        /// a left side that is a column or a setting, and only settings as <c>{key}</c>.</summary>
         private static void CheckProjectList(WindowSpec spec, Dictionary<string, Setting> byKey, Setting s)
         {
             var keys = ListMerge.KeyColumns(s.RowKey);

@@ -17,7 +17,6 @@ namespace UIFramework
     {
         public readonly Dictionary<string, PageConvention> Pages = new Dictionary<string, PageConvention>(StringComparer.Ordinal);
         public readonly Dictionary<string, Setting> Keys = new Dictionary<string, Setting>(StringComparer.Ordinal);
-        public readonly List<string> KnownPlaceholders = new List<string>();
         public Lang Lang { get; private set; } = new Lang();
         /// <summary>The links every About page ends with (keys.json's <c>about.links</c>): a text (a ui text key or
         /// plain text) and an address, where <c>{issues}</c> stands for the game's issue tracker, else <see cref="FrameworkIssues"/>.</summary>
@@ -152,8 +151,6 @@ namespace UIFramework
             if (root["keys"] is JObject keys)
                 foreach (var property in keys.Properties().Where(p => !p.Name.StartsWith("$")))
                     conventions.Keys[property.Name] = ParseKey(property.Name, (JObject)property.Value);
-            if (root["placeholders"]?["known"] is JArray known)
-                conventions.KnownPlaceholders.AddRange(known.Select(k => k.ToString()));
             if (root["about"] is JObject about)
             {
                 foreach (var link in (about["links"] as JArray ?? new JArray()).OfType<JObject>())
@@ -282,7 +279,6 @@ namespace UIFramework
         /// <summary>The key texts in English, the language the games declare in: a declared label equal to one is the
         /// conventions' own wording, and another language translates it.</summary>
         public readonly Dictionary<string, (string Label, string Help)> EnglishKeys = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
-        public readonly Dictionary<string, (string Label, string Help)> Framework = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
         public readonly Dictionary<string, string> Placeholders = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>The window's own texts by key (<see cref="Text"/>).</summary>
         public readonly Dictionary<string, string> Ui = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -324,7 +320,6 @@ namespace UIFramework
             Read(root["keys"] as JObject, Keys);
             if (own)
                 Read(root["keys"] as JObject, OwnKeys);
-            Read(root["framework"] as JObject, Framework);
             if (root["placeholders"] is JObject placeholders)
                 foreach (var p in placeholders.Properties())
                     Placeholders[p.Name] = p.Value.ToString();

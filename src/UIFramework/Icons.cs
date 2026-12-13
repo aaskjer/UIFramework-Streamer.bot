@@ -16,7 +16,7 @@ namespace UIFramework
 
         public const string Sun = "", Moon = "", Reset = "", Refresh = "";
         public const string Remove = "", Open = "", ChevronDown = "", ChevronRight = "";
-        public const string Edit = "", Pin = "", Folder = "", Check = "";
+        public const string Edit = "", Folder = "", Check = "";
         /// <summary>The two sheets of a copy button (an answer's value with <c>copy</c>).</summary>
         public const string Copy = "";
         public const string Undo = "";

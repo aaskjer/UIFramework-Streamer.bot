@@ -62,12 +62,12 @@ namespace UIFramework.Tests
             layout.Save();
             var again = LayoutFile.Load(SettingsPath);
             Assert.Equal("v0.3.1", again.FrameworkAvailable);
-            Assert.Equal(new Version(0, 3, 1), LayoutFile.ParseVersion(again.FrameworkAvailable));
-            Assert.True(LayoutFile.ParseVersion(again.FrameworkAvailable) > LayoutFile.ParseVersion("0.3.0"));
+            Assert.Equal(new Version(0, 3, 1, 0), Web.ParseVersion(again.FrameworkAvailable));
+            Assert.True(Web.ParseVersion(again.FrameworkAvailable) > Web.ParseVersion("0.3.0"));
             again.FrameworkAvailable = " ";
             again.Save();
             Assert.Null(LayoutFile.Load(SettingsPath).FrameworkAvailable);
-            Assert.Null(LayoutFile.ParseVersion("later"));
+            Assert.Null(Web.ParseVersion("later"));
         }
 
         [Fact]

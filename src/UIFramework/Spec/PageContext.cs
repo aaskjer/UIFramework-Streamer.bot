@@ -12,6 +12,14 @@ namespace UIFramework
     public sealed class PageContext
     {
         public WindowSpec Spec { get; internal set; }
+
+        /// <summary>A declared text in the window's language: as the conventions or the project's own translations
+        /// (Tx) have it, else as declared.</summary>
+        public string Worded(string declared)
+        {
+            var lang = Spec?.Conventions?.Lang;
+            return lang != null && lang.Translates ? lang.Text(declared) : declared;
+        }
         public JObject Settings { get; internal set; }
         public JObject Defaults { get; internal set; }
         public WindowParts Parts { get; internal set; }
@@ -21,9 +29,6 @@ namespace UIFramework
 
         /// <summary>Writes a line into the footer. Colour from the theme, an optional tooltip for the why.</summary>
         public Action<string, Color, string> SetStatus { get; internal set; } = (text, colour, why) => { };
-
-        /// <summary>Redraws the refreshers registered for a page, by page id.</summary>
-        public Action<string> RefreshPage { get; internal set; } = id => { };
 
         /// <summary>Runs once every page is built, for wiring that reaches across pages (a field that follows a
         /// switch elsewhere).</summary>

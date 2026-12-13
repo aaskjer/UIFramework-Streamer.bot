@@ -33,8 +33,7 @@ namespace UIFramework
             var page = Ui.PageStack();
             // The game's credits and its own links are declared texts like the sections': translated where the
             // conventions or the game's Tx know them.
-            var lang = spec.Conventions?.Lang;
-            string T(string declared) => lang != null && lang.Translates ? lang.Text(declared) : declared;
+            string T(string declared) => ctx.Worded(declared);
 
             // No logo declared: no empty square beside the name.
             var logo = new Decoration { Width = 72, Height = 72, Margin = new Thickness(0, 0, 14, 0) };
@@ -227,8 +226,7 @@ namespace UIFramework
         /// C# Method sub-action.</summary>
         private static void AddDeclared(StackPanel page, PageContext ctx, bool first)
         {
-            var lang = ctx.Spec.Conventions?.Lang;
-            string T(string declared) => lang != null && lang.Translates ? lang.Text(declared) : declared;
+            string T(string declared) => ctx.Worded(declared);
             if (ctx.Spec.Triggers.Count > 0)
             {
                 page.Children.Add(Ui.Section(Text.T("help.triggers"), first));
@@ -286,8 +284,7 @@ namespace UIFramework
         {
             // In another language the conventions and the game's own translations (Tx) translate what they know,
             // heading by heading and line by line; what nothing knows stays as declared.
-            var lang = ctx.Spec.Conventions?.Lang;
-            string T(string declared) => lang != null && lang.Translates ? lang.Text(declared) : declared;
+            string T(string declared) => ctx.Worded(declared);
             if (!string.IsNullOrEmpty(section.Heading))
                 page.Children.Add(Ui.Section(T(section.Heading), first));
             foreach (var line in section.Lines)

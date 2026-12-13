@@ -118,9 +118,9 @@ public class CPHInline
 
         // No answer is not "done", "no problems" or "no rows": the window gets a marker and says so (a Try button and a
         // table in the colour of a failure, a save by asking before it saves unchecked).
-        public string Test(string name, string settingsJson) => _owner.AskGame("test", name, settingsJson, KnowsNoAnswer("test") ? NoAnswer : null);
-        public string Validate(string settingsJson) => _owner.AskGame("validate", null, settingsJson, KnowsNoAnswer("validate") ? NoAnswer : null);
-        public string ReadTable(string key) => _owner.AskGame("table", key, null, KnowsNoAnswer("table") ? NoAnswer : null);
+        public string Test(string name, string settingsJson) => _owner.AskGame("test", name, settingsJson, NoAnswer);
+        public string Validate(string settingsJson) => _owner.AskGame("validate", null, settingsJson, NoAnswer);
+        public string ReadTable(string key) => _owner.AskGame("table", key, null, NoAnswer);
         public string EmoteSources() => _owner.AskGame("emotes", null, null);
 
         // Streamer.bot's user groups, for the window's group fields to suggest: a JSON array of their names, read on
@@ -442,13 +442,11 @@ public class CPHInline
     private string AskGameLocked(string request, string name, string values)
     {
         // A variable of its own for every request: a request that hung and answers late writes into its own, not into
-        // the one the next request reads. A host block from before the game was told the name answers into the old one.
-        string legacy = request == "describe" ? SchemaVar(GameActionName) : AnswerVar(GameActionName);
-        string var = legacy + "." + Guid.NewGuid().ToString("N");
+        // the one the next request reads.
+        string var = (request == "describe" ? SchemaVar(GameActionName) : AnswerVar(GameActionName)) + "." + Guid.NewGuid().ToString("N");
         // Before anything is set: what is set below is unset in the finally, which this check is not inside.
         FindGame();
         // Streamer.bot reads a global set to "" back as null: only a variable still holding Pending was never answered into.
-        CPH.SetGlobalVar(legacy, Pending, false);
         CPH.SetGlobalVar(var, Pending, false);
         CPH.SetArgument("uiframework.request", request);
         CPH.SetArgument("uiframework.name", name ?? "");
@@ -469,7 +467,6 @@ public class CPHInline
                 throw new InvalidOperationException("The action '" + was + "' did not run. Is it enabled?");
             }
             string answer = CPH.GetGlobalVar<string>(var, false);
-            if (answer == Pending) answer = CPH.GetGlobalVar<string>(legacy, false);
             return answer == Pending ? null : answer ?? "";
         }
         finally
@@ -477,7 +474,6 @@ public class CPHInline
             // Gone once read, also when the run failed: an answer can carry a secret (the emote sources hold the Twitch
             // token), and a global stays readable by every action and visible in Streamer.bot's variables until it is unset.
             CPH.UnsetGlobalVar(var, false);
-            CPH.UnsetGlobalVar(legacy, false);
             Interlocked.CompareExchange(ref _beatKey, null, beat);
             // Only where the game left one: SetData adds the key, also for null, and nothing takes it out again.
             try { if (AppDomain.CurrentDomain.GetData(beat) != null) AppDomain.CurrentDomain.SetData(beat, null); } catch (Exception) { }
@@ -557,14 +553,6 @@ public class CPHInline
     private const string NoAnswer = "\u0001uiframework:no-answer";
     private const string Pending = "\u0001uiframework:pending";
 
-    // A DLL that does not know the marker would show it as text; it gets null for "no answer", as it always did. The
-    // check before a save knows it since 0.9.13, a Try button and a table since 1.9.0.
-    private static bool KnowsNoAnswer(string request)
-    {
-        var version = Full(ParseVersion(_show?.DeclaringType?.Assembly is Assembly a ? VersionOf(a) : null));
-        return version == null || version >= (request == "validate" ? new Version(0, 9, 13) : new Version(1, 9, 0));
-    }
-
     /// <summary>The same from any thread (the window's): waits for Streamer.bot's thread to run it; a failure is
     /// logged and answered with <paramref name="failed"/> (null by default), so a Try button says "no answer"
     /// instead of the window dying.</summary>
@@ -606,10 +594,10 @@ public class CPHInline
     private const string FrameworkName = "UIFramework for streamer.bot";
     // This stub's own version: a release whose latest.json names a higher minHostStub needs a newer settings action
     // and is not offered to this one, and an installed DLL that asks for a newer one is passed over (0.2.1 and on).
-    private const string StubVersion = "0.4.0";
+    private const string StubVersion = "0.5.0";
     // The major line this stub is made for: it reads lib/<line>/latest.json and so is never offered a release of
     // another line. A new major version of the framework changes this one word.
-    private const string FrameworkLine = "v2";
+    private const string FrameworkLine = "v3";
     // The API answers with the file as it is on main right now; the raw CDN keeps a copy for up to five minutes and
     // ignores a cache-busting query, so it is the fallback only (rate limit on the API, or the API unreachable).
     private const string LatestApiUrl = "https://api.github.com/repos/aaskjer/UIFramework-Streamer.bot/contents/lib/" + FrameworkLine + "/latest.json?ref=main";

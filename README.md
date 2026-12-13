@@ -151,8 +151,8 @@ waits that long for emote pictures, and `-pick 1` picks the first row of every g
 photographs every stop of the tour, `-problems` the panel behind the red **i** and `-search <text>` the search bar.
 
 A tag `vX.Y.Z` with its section in [CHANGELOG.md](CHANGELOG.md) publishes the DLL and updates the `latest.json` of
-its major line, which the stubs of that line read: `lib/v1/` for 1.x.y, `lib/v2/` from 2.0.0 on. Only a round
-version (`2.0.0`) is published as a stable release, every other one as a pre-release.
+its major line, which the stubs of that line read: `lib/v1/` for 1.x.y, `lib/v2/` for 2.x.y, `lib/v3/` from 3.0.0
+on. Only a round version (`3.0.0`) is published as a stable release, every other one as a pre-release.
 
 ```
 src/UIFramework           the DLL (.NET Framework 4.8, WPF)
@@ -167,12 +167,15 @@ examples/DemoGame/        the smallest game with a window: DemoGame.cs, DemoGame
 examples/Tabs/            a window with tabs and preview buttons, as its host block writes it (schema.json)
 hosts/<name>/             for each of the eight games: schema.json, what it answers, with the window (read by the
                           tests and the screenshots), and HostBlock.cs, the game's table and window in the current host
-                          block (a game takes it over with its next release); hosts/gamecheck has the schema.json alone
+                          block, without the block's comments (a game takes it over with its next release);
+                          hosts/gamecheck has the schema.json alone
 conventions/              keys.json, lang/<code>.json and emotes/, embedded into the DLL
 assets/logo/              the logo, the wordmark and the mark in several sizes (its README says which file is for
                           what); the two logo PNGs are embedded into the DLL for the About page
 tools/                    update-host-block.ps1     refresh the block in a project's action, keeping its table
-                                                    (-Reader: the host reader of an action that only reads)
+                                                    (-Reader: the host reader of an action that only reads;
+                                                    -NoComments: without the template's comments)
+                          strip-comments.ps1        C# without its comments: the settings action for a project
                           copy-host-block.ps1       a game's block into its other action and into hosts/<name>/
                           check-stub.ps1            compile the stub and the demo the Streamer.bot way; needs a
                                                     Streamer.bot install (-StreamerBotPath) and the RoslynHost a

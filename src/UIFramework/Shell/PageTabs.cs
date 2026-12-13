@@ -45,9 +45,6 @@ namespace UIFramework
         /// <summary>The preview button of the tab shown, or null when it has none.</summary>
         public Button ShownPreview => Selected < _previews.Count ? _previews[Selected] : null;
 
-        /// <summary>Raised after another tab is shown, with its index.</summary>
-        public event Action<int> SelectionChanged;
-
         private readonly List<PageTab> _tabs;
         private readonly List<ScrollViewer> _panels;
         private readonly List<TabStop> _stops = new List<TabStop>();
@@ -164,20 +161,14 @@ namespace UIFramework
             return false;
         }
 
-        /// <summary>The tab of the given id on this page, counted from 0, or -1.</summary>
-        public int IndexOf(string tabId) => _tabs.FindIndex(t => t.Id == tabId);
-
         /// <summary>Shows a tab. With <paramref name="focus"/> the keyboard goes to its stop in the strip.</summary>
         public void Select(int index, bool focus)
         {
             if (index < 0 || index >= _panels.Count) return;
-            bool other = index != Selected;
             Show(index);
             if (focus && index < Stops.Count)
                 Stops[index].Focus();
             if (index < Stops.Count) Stops[index].BringIntoView();
-            if (other)
-                SelectionChanged?.Invoke(index);
         }
 
         /// <summary>Shows the next tab (<paramref name="by"/> 1) or the one before (-1), round the end; the keyboard

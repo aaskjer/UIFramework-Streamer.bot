@@ -63,7 +63,6 @@ namespace UIFramework
         /// "WIN"), else the result itself, in capitals.</summary>
         public static string OutcomeOf(LogSpec spec, string raw)
         {
-            if (spec.Outcome != null) return spec.Outcome(raw);
             foreach (var declared in spec.Outcomes)
                 if (Matches(declared.Key, raw))
                     return (declared.Value ?? "").Trim().ToUpperInvariant();
@@ -75,19 +74,10 @@ namespace UIFramework
         public static PillStyle StyleOf(LogSpec spec, string raw)
         {
             string outcome = OutcomeOf(spec, raw);
-            if (spec.ResultStyle != null) return spec.ResultStyle(outcome);
             foreach (var declared in spec.Styles)
                 if ((Matches(declared.Key, raw) || Matches(declared.Key, outcome)) && TryStyle(declared.Value, out var style))
                     return style;
             return DefaultStyle(outcome);
-        }
-
-        /// <summary>A text the game declared (a column header, the empty text) in the window's language: the game's own
-        /// translation (Tx), else as declared.</summary>
-        private static string Declared(PageContext ctx, string declared)
-        {
-            var lang = ctx.Spec.Conventions?.Lang;
-            return declared != null && lang != null && lang.Translates ? lang.Text(declared) : declared;
         }
 
         public static UIElement Build(PageContext ctx)
@@ -179,7 +169,7 @@ namespace UIFramework
             grid.Columns.Add(ResultColumn(r => StyleOf(spec, r)));
             var columns = spec.Columns.Count > 0 ? spec.Columns : new List<LogColumn> { new LogColumn(Text.T("log.user"), "User"), new LogColumn(Text.T("log.platform"), "Platform") };
             foreach (var column in columns)
-                grid.Columns.Add(TextColumn(Declared(ctx, column.Header), new Binding { Converter = new FieldReader(column.Field) }, cellText));
+                grid.Columns.Add(TextColumn(ctx.Worded(column.Header), new Binding { Converter = new FieldReader(column.Field) }, cellText));
             if (fit)
             {
                 grid.Columns[grid.Columns.Count - 1].Width = new DataGridLength(1, DataGridLengthUnitType.Star);
@@ -218,8 +208,7 @@ namespace UIFramework
             root.Children.Add(toolbar);
             if (!string.IsNullOrEmpty(spec.WriteLogKey))
             {
-                var lang = ctx.Spec.Conventions?.Lang;
-                string T(string declared) => lang != null && lang.Translates ? lang.Text(declared) : declared;
+                string T(string declared) => ctx.Worded(declared);
                 // Its help follows the user's choice like a declared field's: a tooltip, or a line under the switch.
                 string writeHelp = T(spec.WriteLogHelp);
                 bool helpLine = SchemaPage.HelpLines(ctx) && !string.IsNullOrWhiteSpace(writeHelp);
@@ -259,7 +248,7 @@ namespace UIFramework
                     return true;
                 };
                 view.Refresh();
-                empty.Text = entries.Count == 0 ? (spec.EmptyText != null ? Declared(ctx, spec.EmptyText) : Text.T("log.nothingYet")) : Text.T("log.noMatch");
+                empty.Text = entries.Count == 0 ? (spec.EmptyText != null ? ctx.Worded(spec.EmptyText) : Text.T("log.nothingYet")) : Text.T("log.noMatch");
                 empty.Visibility = view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
             }
 
@@ -332,30 +321,40 @@ namespace UIFramework
         }
 
         /// <summary>Reads the log again whenever a file in its folder changes, so a round played in chat shows
-        /// up without the reload button. Writes come in bursts, so a short timer gathers them; a folder that is
-        /// not there yet (no log written so far) is looked for every few seconds. Everything stops with the page or the window.</summary>
+        /// up without the reload button.</summary>
         private static void Follow(FrameworkElement page, LogSpec spec, PageContext ctx, Action reload)
         {
-            string folder = spec.FullFolder;
-            if (folder == null)
-                return;
+            if (spec.FullFolder != null)
+                FollowFolder(page, spec.FullFolder, string.IsNullOrWhiteSpace(spec.Files) ? "*" : spec.Files, 600, true, ctx, "The log", reload);
+        }
+
+        /// <summary>Calls <paramref name="changed"/> shortly after a file of the folder was written, created or renamed.
+        /// Writes come in bursts, so a short timer gathers them: it counts from the last write
+        /// (<paramref name="fromLastWrite"/>) or from the first. A folder that is not there yet (no log written so
+        /// far) is looked for every few seconds. Everything stops with the page or the window.</summary>
+        internal static void FollowFolder(FrameworkElement page, string folder, string files, int settleMs, bool fromLastWrite, PageContext ctx, string what, Action changed)
+        {
             System.IO.FileSystemWatcher watcher = null;
-            var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+            var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(settleMs) };
             settle.Tick += (sender, e) =>
             {
                 settle.Stop();
-                try { reload(); }
-                catch (Exception ex) { ctx.Log.Warn(ctx.Spec.LogPrefix + " Log could not be read again: " + ex.Message); }
+                try { changed(); }
+                catch (Exception ex) { ctx.Log?.Warn(ctx.Spec.LogPrefix + " " + what + " could not be read again: " + ex.Message); }
             };
             var dispatcher = page.Dispatcher;
-            void Changed(object sender, System.IO.FileSystemEventArgs e) => dispatcher.BeginInvoke(new Action(() => { settle.Stop(); settle.Start(); }));
+            void Changed(object sender, System.IO.FileSystemEventArgs e) => dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (fromLastWrite) settle.Stop();
+                if (!settle.IsEnabled) settle.Start();
+            }));
             bool Start()
             {
                 if (!System.IO.Directory.Exists(folder))
                     return false;
                 try
                 {
-                    watcher = new System.IO.FileSystemWatcher(folder, string.IsNullOrWhiteSpace(spec.Files) ? "*" : spec.Files)
+                    watcher = new System.IO.FileSystemWatcher(folder, files)
                     {
                         NotifyFilter = System.IO.NotifyFilters.LastWrite | System.IO.NotifyFilters.FileName | System.IO.NotifyFilters.Size
                     };
@@ -363,33 +362,41 @@ namespace UIFramework
                     watcher.Created += Changed;
                     watcher.Renamed += (sender, e) => Changed(sender, e);
                     watcher.EnableRaisingEvents = true;
-                    return true;
                 }
                 catch (Exception ex)
                 {
-                    ctx.Log.Warn(ctx.Spec.LogPrefix + " The log folder is not followed: " + ex.Message);
+                    ctx.Log?.Warn(ctx.Spec.LogPrefix + " " + what + " folder is not followed: " + ex.Message);
                     watcher = null;
-                    return true;
                 }
+                return true;
             }
             var look = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             look.Tick += (sender, e) => { if (Start()) { look.Stop(); settle.Start(); } };
-            if (!Start())
-                look.Start();
             // The page going (a rebuild) and the window closing both end it. Unloaded alone missed the close: WPF queues
             // it, and the window's thread shuts its dispatcher down before the queue is run, so every window closed left
             // its watcher on the folder, holding the whole window.
             EventHandler closing = null;
+            bool stopped = true;
+            void Begin()
+            {
+                stopped = false;
+                if (!Start()) look.Start();
+                dispatcher.ShutdownStarted += closing;
+            }
             void Stop()
             {
+                stopped = true;
                 look.Stop();
                 settle.Stop();
                 if (watcher != null) { watcher.EnableRaisingEvents = false; watcher.Dispose(); watcher = null; }
                 dispatcher.ShutdownStarted -= closing;
             }
             closing = (sender, e) => Stop();
-            dispatcher.ShutdownStarted += closing;
+            Begin();
             page.Unloaded += (sender, e) => Stop();
+            // Windows unloads a window's elements and loads them again when its theme changes: the page is still
+            // there, so it is followed again, and read once for what was written meanwhile.
+            page.Loaded += (sender, e) => { if (stopped) { Begin(); settle.Start(); } };
         }
 
         /// <summary>The entries with the newest first. The host hands them over in the order they were written (the

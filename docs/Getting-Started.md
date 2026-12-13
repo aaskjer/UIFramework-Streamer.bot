@@ -114,7 +114,7 @@ The demo becomes your own project in `DemoGame.cs` (save it under your project's
    | Name | Where | What it is for |
    |------|-------|----------------|
    | `GameActionName` | the settings action (`Stub.cs`), its one line to fill in | the action the settings action runs to ask your project; it must be that action's exact name in Streamer.bot. Also the prefix of the settings' log lines, `[<name>/Settings]` |
-   | `GameActionId` | the settings action (`Stub.cs`), the line below it; optional | your action's id in Streamer.bot (a GUID; every run gets it as the argument `actionId`, and an export carries it). With it the settings action finds your action by the id and runs it by the id, so the settings still open after a streamer renamed the action; an import keeps the id. Left empty, or where no action has that id (an action made by hand), the action is found by `GameActionName`, and the log says so once (stub 0.3.3) Several ids, with commas between them, where more than one action answers the window: the first that is there and switched on is asked |
+   | `GameActionId` | the settings action (`Stub.cs`), the line below it; optional | your action's id in Streamer.bot (a GUID; every run gets it as the argument `actionId`, and an export carries it). With it the settings action finds your action by the id and runs it by the id, so the settings still open after a streamer renamed the action; an import keeps the id. Left empty, or where no action has that id (an action made by hand), the action is found by `GameActionName`, and the log says so once (stub 0.3.3). Several ids, with commas between them, where more than one action answers the window: the first that is there and switched on is asked |
    | `ActionName` | your action, passed to `UiHost.Handle` and `UiUpdateNotice.Startup` | the prefix of your action's own log lines, `[<name>]`. `null` in `UiHost.Handle` takes the name Streamer.bot gives the run |
    | the host id (`"demo"`) | `UiHost.Handle`, `UiUpdateNotice.Startup` | a short name for the framework's files and the update notice; it never shows |
    | `SettingsFile` | your action | where the settings live, relative to the Streamer.bot folder; the layout file sits beside it |
@@ -366,3 +366,10 @@ It refuses, and writes nothing, when the old block holds lines of yours outside 
 the swap would drop, or when the Table's end cannot be told for sure. `-Force` writes anyway; `-Check` only tells
 whether the block is current. The settings action never changes per project; replace it with the new
 `stub/Stub.cs` when a release says so.
+
+The comments in the block and in the settings action explain the framework, not your project. To leave them out
+of your scripts, add `-NoComments` once: the block comes without them, your Window and Table keep theirs, and
+every later run leaves the block that way. For the settings action,
+`tools\strip-comments.ps1 -File stub\Stub.cs -Out "C:\...\YourSettings.cs"` writes the copy without comments;
+`GameActionName` and `GameActionId` go into it as before. The comments stay readable in `stub/` and in the
+example game.

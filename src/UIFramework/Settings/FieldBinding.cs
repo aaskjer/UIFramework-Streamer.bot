@@ -324,8 +324,6 @@ namespace UIFramework
             }
         }
 
-        public static void ResetToDefaults(UIElement page, JObject defaults) => Apply(page, defaults, false);
-
         /// <summary>Puts the values into the controls as if typed: every control takes its key's value, or, with
         /// <paramref name="onlyPresent"/>, only the controls whose key the object names (an import). Returns the keys
         /// a control took.</summary>

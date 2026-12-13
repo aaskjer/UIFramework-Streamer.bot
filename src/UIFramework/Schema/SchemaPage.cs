@@ -10,12 +10,6 @@ using Newtonsoft.Json.Linq;
 
 namespace UIFramework
 {
-    /// <summary>
-    /// Renders a page from its settings: section headings where the section changes, numbers three to a row,
-    /// switches two to a row, settings naming the same <c>row</c> side by side, everything else on its own line.
-    /// Sections the user's layout puts on one line stand side by side, each in a column of its own.
-    /// Each kind maps to one of the <see cref="Fields"/>.
-    /// </summary>
     /// <summary>A section of a page as it is drawn: its heading and the fields under it.</summary>
     public sealed class SectionRun
     {
@@ -31,6 +25,12 @@ namespace UIFramework
         public readonly List<Setting> Fields = new List<Setting>();
     }
 
+    /// <summary>
+    /// Renders a page from its settings: section headings where the section changes, numbers three to a row,
+    /// switches two to a row, settings naming the same <c>row</c> side by side, everything else on its own line.
+    /// Sections the user's layout puts on one line stand side by side, each in a column of its own.
+    /// Each kind maps to one of the <see cref="Fields"/>.
+    /// </summary>
     public static class SchemaPage
     {
         // A time of day is as short as a number and lines up with them.
@@ -46,7 +46,7 @@ namespace UIFramework
                 Customize.AcceptDrops(ctx, scroll, page, pageId ?? (settings.Count > 0 ? settings[0].Page : null));
             }
             else
-                Fill(ctx, page, settings, true);
+                Fill(ctx, page, settings);
             return scroll;
         }
 
@@ -82,7 +82,7 @@ namespace UIFramework
                     Customize.AcceptDrops(ctx, scroll, page, pageId);
                 }
                 else
-                    Fill(ctx, page, group, true);
+                    Fill(ctx, page, group);
                 panels.Add(scroll);
             }
             return new PageTabs(ctx, pageId, tabs, preview, panels);
@@ -94,7 +94,7 @@ namespace UIFramework
         {
             // The page as the window shows it, rows and all, every field in a draggable frame; hidden ones dimmed.
             string pageId = settings.Count > 0 ? settings[0].Page : ofPage ?? "";
-            Fill(ctx, page, settings, true, (s, element) => Customize.Wrap(ctx, s, element, pageId), pageId);
+            Fill(ctx, page, settings, (s, element) => Customize.Wrap(ctx, s, element, pageId), pageId);
             if (settings.Count == 0)
                 page.Children.Add(Ui.Note(Text.T("cust.emptyPage")));
         }
@@ -112,7 +112,7 @@ namespace UIFramework
             if (ctx.Customizing)
                 FillCustomizing(ctx, top, settings);
             else
-                Fill(ctx, top, settings, true);
+                Fill(ctx, top, settings);
             var dock = new DockPanel();
             DockPanel.SetDock(top, Dock.Top);
             dock.Children.Add(top);
@@ -165,7 +165,7 @@ namespace UIFramework
         /// <summary>How many switches share a line: two, one in a section that stands beside another.</summary>
         public static int SwitchesPerLine(int columns) => columns <= 1 ? 2 : 1;
 
-        private static void Fill(PageContext ctx, StackPanel page, List<Setting> settings, bool firstHeading,
+        private static void Fill(PageContext ctx, StackPanel page, List<Setting> settings,
             Func<Setting, FrameworkElement, FrameworkElement> wrap = null, string pageId = null)
         {
             // Where the fields of the section in hand go: the page, or the section's own panel when it stands beside
@@ -255,7 +255,7 @@ namespace UIFramework
                 {
                     EndLine();
                     sectionLine = run.Line;
-                    top = firstHeading && page.Children.Count == 0;
+                    top = page.Children.Count == 0;
                 }
                 bool framed = wrap != null && run.Title != null;
                 bool own = run.Columns > 1 || framed;
@@ -307,7 +307,7 @@ namespace UIFramework
                 Flush();
                 WatchSection();
                 if (!own) continue;
-                FrameworkElement cell = framed ? Customize.WrapSection(ctx, run, into, pageId) : into;
+                FrameworkElement cell = framed ? Customize.WrapSection(ctx, run, into) : into;
                 if (run.Columns > 1) beside.Add(cell);
                 else page.Children.Add(cell);
             }
@@ -522,7 +522,7 @@ namespace UIFramework
 
             // The help line goes with the field: greyed and hidden with it.
             if (helpLine)
-                element = WithHelpLine(ctx, element, help);
+                element = HelpUnder(ctx, element, help);
 
             // Greyed out while `requires` does not hold; hidden while `showWhen` or the section's condition does not.
             // All of the hiding conditions must hold to show the field. A `requires` with "hide:" in front is no
@@ -581,9 +581,6 @@ namespace UIFramework
             var entry = CountryOptions(ctx, s, stored).FirstOrDefault(o => string.Equals(o.Value, (stored ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
             return entry.Label ?? stored ?? "";
         }
-
-        /// <summary>A field with its help as a small line underneath, links in it clickable.</summary>
-        private static FrameworkElement WithHelpLine(PageContext ctx, FrameworkElement field, string help) => HelpUnder(ctx, field, help);
 
         /// <summary>Whether the user has the help as lines under the fields (the customise bar's switch) instead of in
         /// the tooltips. The pages the framework draws itself ask this for their own fields.</summary>
@@ -883,7 +880,7 @@ namespace UIFramework
                 {
                     var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(1, OptionsFromDelayMs)) };
                     timer.Tick += (sender, e) => { timer.Stop(); Ask(); };
-                    OnChange(ctx.Parts, from, () => { timer.Stop(); timer.Start(); });
+                    Requirement.Listen(ctx.Parts, from, () => { timer.Stop(); timer.Start(); });
                 }
                 Ask();
             });
@@ -943,7 +940,7 @@ namespace UIFramework
                 {
                     var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(1, OptionsFromDelayMs)) };
                     timer.Tick += (sender, e) => { timer.Stop(); Ask(); };
-                    OnChange(ctx.Parts, from, () =>
+                    Requirement.Listen(ctx.Parts, from, () =>
                     {
                         if (reverting) return;
                         var now = Requirement.Live(ctx.Fields, ctx.Parts, from);
@@ -964,25 +961,6 @@ namespace UIFramework
                 }
                 Ask();
             });
-        }
-
-        /// <summary>Calls <paramref name="changed"/> whenever the field of this key changes; never for a key no field
-        /// of the window holds.</summary>
-        private static void OnChange(WindowParts parts, string key, Action changed)
-        {
-            if (parts.Switches.TryGetValue(key, out var toggle))
-            {
-                toggle.Checked += (sender, e) => changed();
-                toggle.Unchecked += (sender, e) => changed();
-            }
-            else if (parts.Combos.TryGetValue(key, out var combo))
-                combo.SelectionChanged += (sender, e) => changed();
-            else if (parts.Boxes.TryGetValue(key, out var box))
-                box.TextChanged += (sender, e) => changed();
-            else if (parts.Sliders.TryGetValue(key, out var slider))
-                slider.ValueChanged += (sender, e) => changed();
-            else if (parts.Lists.TryGetValue(key, out var list))
-                list.Changed += changed;
         }
 
         /// <summary>The options in the project's answer for a dropdown with <c>optionsFrom</c>: a JSON array of
@@ -1313,7 +1291,7 @@ namespace UIFramework
                     }
                     catch (Exception ex) { failed = ex.Message; }
                     if (failed != null)
-                        ctx.Log.Warn(ctx.Spec.LogPrefix + " Table '" + s.Key + "' could not be read: " + failed);
+                        ctx.Log?.Warn(ctx.Spec.LogPrefix + " Table '" + s.Key + "' could not be read: " + failed);
                     grid.ItemsSource = rows;
                     empty.Text = failed != null ? Text.T("table.noAnswer") : Text.T("table.empty");
                     empty.Foreground = failed != null ? new SolidColorBrush(Theme.DangerText) : Theme.MutedFg;
@@ -1335,8 +1313,8 @@ namespace UIFramework
             DockPanel.SetDock(reload, Dock.Right);
             head.Children.Add(reload);
             head.Children.Add(Ui.SmallLabel(label, 0));
+            // Asked when its page is shown, as a field with auto is: not for a page nobody looks at.
             ctx.Parts.OnShow(s.Page ?? "", Load);
-            Load();
             return Stack(head, host);
         }
     }

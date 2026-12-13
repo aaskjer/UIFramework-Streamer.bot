@@ -14,5 +14,16 @@ namespace UIFramework
             using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
                 return JToken.Load(reader);
         }
+
+        /// <summary>A file's text. A file another program holds for a moment (Streamer.bot or a project's action
+        /// writing it) is tried again; one that is not there is not.</summary>
+        public static string ReadFile(string path)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try { return File.ReadAllText(path); }
+                catch (IOException ex) when (attempt < 5 && !(ex is FileNotFoundException)) { System.Threading.Thread.Sleep(40); }
+            }
+        }
     }
 }

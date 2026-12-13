@@ -59,7 +59,7 @@ namespace UIFramework
             try
             {
                 if (File.Exists(file.Path))
-                    file.Root = JObject.Parse(ReadWithRetry(file.Path));
+                    file.Root = JObject.Parse(JsonText.ReadFile(file.Path));
             }
             catch (FileNotFoundException)
             {
@@ -95,16 +95,6 @@ namespace UIFramework
                 throw new IOException(FileName + " could not be read when the window opened; it is not written over.");
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
             SettingsStore.WriteAllTextAtomic(Path, Root.ToString(Formatting.Indented));
-        }
-
-        /// <summary>The file's text, read again a few times while another writer holds it.</summary>
-        private static string ReadWithRetry(string path)
-        {
-            for (int attempt = 1; ; attempt++)
-            {
-                try { return File.ReadAllText(path); }
-                catch (IOException ex) when (attempt < 5 && !(ex is FileNotFoundException)) { System.Threading.Thread.Sleep(40); }
-            }
         }
 
         private JObject ThemeObject => Root["theme"] as JObject ?? (JObject)(Root["theme"] = new JObject());
@@ -184,14 +174,6 @@ namespace UIFramework
 
         private string Text(string key) => Root[key]?.Type == JTokenType.String ? (string)Root[key] : null;
         private void SetText(string key, string value) { if (string.IsNullOrWhiteSpace(value)) Root.Remove(key); else Root[key] = value.Trim(); }
-
-        /// <summary>"0.3.0" or "v0.3.0" as a Version; null when it is neither.</summary>
-        public static Version ParseVersion(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text)) return null;
-            Version v;
-            return Version.TryParse(text.Trim().TrimStart('v', 'V'), out v) ? v : null;
-        }
 
         /// <summary>Takes the theme from a host's settings file when the layout has none yet (the first open after
         /// the host moved to the framework). Returns true when the host settings changed and should be saved.</summary>
@@ -277,7 +259,7 @@ namespace UIFramework
         {
             var e = Entry("groups", id, false);
             if (e == null) return null;
-            return new LayoutGroup { Title = Str(e, "title"), Folded = Bool(e, "folded") == true };
+            return new LayoutGroup { Title = Str(e, "title") };
         }
 
         /// <summary>Whether the user folded a group in the rail. Kept whatever the window locks, like the theme.</summary>
@@ -415,7 +397,6 @@ namespace UIFramework
     public sealed class LayoutGroup
     {
         public string Title;
-        public bool Folded;
     }
 
     public sealed class LayoutField

@@ -3,8 +3,67 @@
 The release workflow puts the section for the tagged version into the GitHub release, so every version needs
 its section here before the tag is pushed. Everything before 1.0.0 was published as a pre-release. Since 2026-11-08
 only a round version (2.0.0, 3.0.0) is a stable release; every other one is published as a pre-release, and
-`lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.0.0 and what
-follows it go to `lib/v2/latest.json`.
+`lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
+to `lib/v2/latest.json`, 3.0.0 and what follows it to `lib/v3/latest.json`.
+
+## [3.0.0] - 2026-12-13
+
+The v3 line. What the settings action kept for older partners and what nothing used any more is gone, and a handful
+of small faults are fixed. It brings the settings action 0.5.0, which reads `lib/v3/latest.json`. Nothing a published
+project uses went: `MinHostStub` stays 0.1.0, so a project on an older settings action runs on 3.0.0 once another
+project has installed it, and is offered the v2 line's releases until it ships the new one. To move a project to
+v3, take the new settings action (`stub/Stub.cs`) and refresh its host block (`tools/update-host-block.ps1`).
+
+### Removed
+
+- **Settings action: the answer under the old name.** A request's answer is read from the variable the request
+  names (`uiframework.var`), which every host block since 1.0.0 answers into. The second variable, under the
+  action's name alone, was for a host block from before that; it is no longer set or read.
+- **Settings action: the check for a UIFramework before 1.9.0.** "The project did not answer" now reaches the window
+  as that for a Try button, a table and the check before a save, whatever DLL runs. One before 1.9.0 (0.9.13 for the
+  check) shows the marker as text.
+- **The update notice for the host block of 1.3.0** (`UpdateNotices.Due`). Every host block from 1.4.0 on, nine
+  minutes younger, asks through `DueJson`.
+- **A window passed by the settings action is not looked at.** No settings action has passed one since 0.9.3. The
+  line behind the red **i** about it is gone, and with it the case where a first argument that was no JSON object
+  kept the window from opening.
+- **What nothing read.** The `framework` section of the language files and of `conventions/keys.json` (theme,
+  language and accent take their texts from `ui`), and in the DLL `LogSpec.ResultStyle` and `Outcome`,
+  `PageContext.RefreshPage`, `Conventions.KnownPlaceholders`, `Lang.Framework`, `Ui.Banner`, `Icons.Pin`,
+  `PageTabs.IndexOf` and `SelectionChanged`, `LayoutGroup.Folded`, `LayoutFile.ParseVersion` (the pill reads a
+  version as everything else does) and `FieldBinding.ResetToDefaults`.
+
+### Changed
+
+- **A table asks for its rows when its page is shown**, as a field with `auto` does, and no longer when the window
+  opens (see *Fixed*). A project's `table` handler is not run for a page nobody looks at.
+- **Tools: a project's scripts without the framework's comments.** The comments in `stub/` explain the framework,
+  not the project that carries the code. `tools/update-host-block.ps1 -NoComments` writes the host block without
+  them (the two markers stay, and so does every comment in the project's Window and Table; a block without
+  comments is refreshed and checked that way from then on), and `tools/strip-comments.ps1` writes the settings
+  action without them. The copies in `hosts/` carry the block that way; `stub/` and the example keep the comments.
+
+### Fixed
+
+- **A table asked the project too often.** Every table of a window asked for its rows at every open, whatever page
+  it was on, and the one on the page shown first asked twice.
+- **A null under an old key.** An old key (`aliases`) that held `null` in the settings file went over the default
+  as null, so the field showed 0, an empty box or a switch that was off, where the project reads the default. It
+  counts as no value now, like a null under the key itself.
+- **Country names in a language Windows has none for.** A `country` field in such a language listed the countries
+  in the language of Windows instead of in English.
+- **Add row in a table without row numbers** (`rowNumbers: false`) started in the second column. In a short list it
+  put the caret into a first cell that is read-only.
+- **A minus in a number cell of a short list.** The row editor took digits only, where the table form of the same
+  list takes a minus. Both do now.
+- **Streamer.bot's log with a large day.** The page put a day's lines in one by one before it cut them down to the
+  5,000 it keeps, which held the window on a page without `match`. It takes only the lines that stay.
+- **The log pages after a change of the Windows theme.** Windows unloads a window's contents and loads them again
+  then, and both log pages stopped following their folder for good. They go on, and read once for what was written
+  meanwhile.
+- **The row cap under Streamer.bot's log** was written with the thousands mark of Windows, not of the window's
+  language.
+- **"The project's handler failed"** behind the red **i**, where it said "game".
 
 ## [2.13.2] - 2026-12-12
 

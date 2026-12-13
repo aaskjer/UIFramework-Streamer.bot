@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -185,7 +184,7 @@ namespace UIFramework
         private static List<Place> Places(string folder)
         {
             string live = Path.Combine(folder ?? "", "data", "actions.json");
-            var places = new List<Place> { new Place { Name = @"data\actions.json", Read = () => File.Exists(live) ? ReadWithRetry(live) : null } };
+            var places = new List<Place> { new Place { Name = @"data\actions.json", Read = () => File.Exists(live) ? JsonText.ReadFile(live) : null } };
             string backups = Path.Combine(folder ?? "", "backup");
             if (Directory.Exists(backups))
                 foreach (var zip in Directory.GetFiles(backups, "backup-*.zip").Select(path => (Path: path, Date: BackupDate(path)))
@@ -209,16 +208,6 @@ namespace UIFramework
                 return stamp;
             try { return File.GetLastWriteTime(path); }
             catch (Exception) { return DateTime.MinValue; }
-        }
-
-        // Streamer.bot writes the file whenever an action changes: a locked file is tried again for a moment.
-        private static string ReadWithRetry(string path)
-        {
-            for (int attempt = 1; ; attempt++)
-            {
-                try { return File.ReadAllText(path); }
-                catch (IOException) when (attempt < 5) { Thread.Sleep(40); }
-            }
         }
 
         private static string FromZip(string path)

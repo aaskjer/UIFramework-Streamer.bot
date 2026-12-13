@@ -110,6 +110,20 @@ namespace UIFramework.Tests
         }
 
         [Fact]
+        public void ANullUnderAnOldKeyStandsForTheDefaultToo()
+        {
+            var defaults = JObject.Parse(@"{ ""welcome"": ""Hello"", ""twitch"": ""Kappa"" }");
+            var store = new SettingsStore(System.IO.Path.GetTempFileName(), defaults)
+                .WithAliases(new Dictionary<string, string> { ["WelcomeMessage"] = "welcome", ["Emotes.twitch"] = "twitch" });
+            var merged = store.Merged(JObject.Parse(@"{ ""WelcomeMessage"": null, ""Emotes"": { ""twitch"": null } }"));
+
+            Assert.Equal("Hello", (string)merged["welcome"]);
+            Assert.Equal("Kappa", (string)merged["twitch"]);
+            Assert.Null(merged["WelcomeMessage"]);
+            Assert.Null(merged["Emotes"]);
+        }
+
+        [Fact]
         public void AFieldOverANullShowsTheDefault() => Sta(() =>
         {
             var (f, parts, page) = Page(@"{ ""bet"": 50, ""useBot"": true }", @"{ ""bet"": null, ""useBot"": null }");

@@ -374,7 +374,6 @@ namespace UIFramework
                 Hooks = _hooks
             };
             ctx.Fields = new Fields(parts, settings, defaults, url => Web.OpenUrl(url, _log, _spec.LogPrefix));
-            ctx.RefreshPage = parts.Refresh;
             ctx.LiveSettings = () => settings;
             var changeListeners = new List<Action>();
             ctx.OnAnyChange = listener => changeListeners.Add(listener);
@@ -588,10 +587,11 @@ namespace UIFramework
                 updatePill.ToolTip = Text.T("pill.update.tip");
                 pills.Children.Insert(0, updatePill);
             }
-            // A framework release the user answered "No" to in the loader's dialog: a pill until it is taken.
+            // A framework release the user answered "not now" to in the loader's dialog, or that could not be
+            // downloaded: a pill until it is taken.
             {
-                var running = LayoutFile.ParseVersion(Entry.FrameworkVersion);
-                var available = LayoutFile.ParseVersion(layout.FrameworkAvailable);
+                var running = Web.ParseVersion(Entry.FrameworkVersion);
+                var available = Web.ParseVersion(layout.FrameworkAvailable);
                 if (running != null && available != null && available > running)
                 {
                     var colours = Ui.PillColours(PillStyle.Accent);
@@ -602,7 +602,7 @@ namespace UIFramework
                 }
                 else if (available != null)
                 {
-                    layout.FrameworkAvailable = null;   // a stale note from an older loader
+                    layout.FrameworkAvailable = null;   // that version runs by now: the settings action clears the note only when its release check runs
                     try { layout.Save(); } catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Layout file not written: " + ex.Message); }
                 }
             }
@@ -1811,7 +1811,6 @@ namespace UIFramework
             }
         }
 
-        /// <summary>Whether <paramref name="element"/> sits somewhere inside <paramref name="page"/>, laid out or not.</summary>
         /// <summary>The search bar of the window as it is built now, for the tests and the screenshots.</summary>
         internal SearchBar Search => _search;
         private SearchBar _search;
@@ -1843,6 +1842,7 @@ namespace UIFramework
             return element.DesiredSize.Width;
         }
 
+        /// <summary>Whether <paramref name="element"/> sits somewhere inside <paramref name="page"/>, laid out or not.</summary>
         private static bool Inside(DependencyObject element, DependencyObject page)
         {
             for (var node = element; node != null; node = LogicalTreeHelper.GetParent(node) ?? (node is Visual || node is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : null))
@@ -1876,8 +1876,8 @@ namespace UIFramework
             // Asked off the window's thread: a game that takes its time leaves the window alive, without input.
             try { fromHost = Patient.Wait(() => _hooks.Validate(draft), Busy); }
             catch (OperationCanceledException) { return false; }   // the window is gone; nothing is saved behind it
-            catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message); _problems.Add("The game's handler failed: " + ex.Message); }
-            // A stub from 0.2.0 on tells "the game did not answer" from "no problems"; an older one says null for both.
+            catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message); _problems.Add("The project's handler failed: " + ex.Message); }
+            // The settings action tells "the game did not answer" from "no problems".
             if (Patient.IsNoAnswer(fromHost))
             {
                 string why = Patient.Why(fromHost);
@@ -1909,7 +1909,7 @@ namespace UIFramework
         private void SafeHook(Action hook)
         {
             try { hook(); }
-            catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message); _problems.Add("The game's handler failed: " + ex.Message); }
+            catch (Exception ex) { _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message); _problems.Add("The project's handler failed: " + ex.Message); }
         }
 
         private sealed class NullLog : IHostLog
@@ -1920,7 +1920,6 @@ namespace UIFramework
         }
     }
 
-    /// <summary>The rainbow mode: headings, rail borders and the header line cycle through the hues.</summary>
     /// <summary>What <see cref="Shell.Capture"/> asks for: the folder, which pages (null: all) and under which file
     /// names, how long each page gets for pictures to arrive, which grid row to pick, the tallest a shot may be.</summary>
     public sealed class WindowCapture
@@ -1939,8 +1938,6 @@ namespace UIFramework
         /// window after going to the first result (search-found.png).</summary>
         public string Search;
         public readonly List<string> Written = new List<string>();
-
-        public static void Save(FrameworkElement element, string file) => Save(element, file, element.ActualWidth, element.ActualHeight);
 
         public static void Save(FrameworkElement element, string file, double width, double height)
         {
@@ -1983,6 +1980,7 @@ namespace UIFramework
         }
     }
 
+    /// <summary>The rainbow mode: headings, rail borders and the header line cycle through the hues.</summary>
     public static class Rainbow
     {
         public static DispatcherTimer Start(object root, Border headerBorder, List<Border> railItems)

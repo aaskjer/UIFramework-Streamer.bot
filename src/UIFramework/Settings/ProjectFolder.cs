@@ -21,9 +21,7 @@ namespace UIFramework
         public static bool Beside(string stubVersion)
         {
             Version has = Web.ParseVersion(stubVersion), first = Web.ParseVersion(FirstStub);
-            if (has == null) return false;
-            Version Full(Version v) => new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
-            return Full(has) < Full(first);
+            return has != null && has < first;
         }
 
         /// <summary>The folder of a project's files: <c>UIFramework</c> next to its settings file, or with

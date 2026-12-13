@@ -160,7 +160,7 @@ namespace UIFramework.Tests
             FieldBinding.Snapshot(page, baseline);
             Assert.Equal(0, FieldBinding.CountChanged(page, baseline));
 
-            FieldBinding.ResetToDefaults(page, defaults);
+            FieldBinding.Apply(page, defaults, false);
             Assert.Equal("3", parts.Boxes["n"].Text);
             Assert.False(parts.Switches["on"].IsChecked);
             Assert.Equal(2, FieldBinding.CountChanged(page, baseline));
@@ -264,7 +264,7 @@ namespace UIFramework.Tests
             Assert.Equal(1, parts.Sliders["fairness"].Index == 2 ? 1 : 0);
 
             // Reset to defaults reaches the slider too.
-            FieldBinding.ResetToDefaults(page, JObject.Parse(@"{ ""fairness"": ""strict"", ""level"": 4, ""bet"": 10 }"));
+            FieldBinding.Apply(page, JObject.Parse(@"{ ""fairness"": ""strict"", ""level"": 4, ""bet"": 10 }"), false);
             Assert.Equal(0, parts.Sliders["fairness"].Index);
             Assert.Equal(4.0, parts.Sliders["level"].Value);
         });

@@ -5,12 +5,6 @@
     "messages": "Mensagens", "leaderboard": "Ranking", "overlay": "Overlay", "log": "Log", "sblog": "Log do Streamer.bot", "help": "Ajuda", "about": "Sobre",
     "stats": "Estatísticas", "channelPoints": "Pontos do canal"
   },
-  "framework": {
-    "darkMode": { "label": "Modo escuro" },
-    "rainbow":  { "label": "Destaque arco-íris", "help": "Faz a cor de destaque percorrer o arco-íris." },
-    "language": { "label": "Idioma" },
-    "accent":   { "label": "Cor de destaque", "help": "Vazio: o azul padrão." }
-  },
   "keys": {
     "useBot":            { "label": "Enviar pela conta do bot", "help": "Desligado: as mensagens saem pela conta do streamer." },
     "sendAction":        { "label": "Enviar como ação /me" },

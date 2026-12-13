@@ -5,12 +5,6 @@
     "messages": "Messages", "leaderboard": "Leaderboard", "overlay": "Overlay", "log": "Log", "sblog": "Streamer.bot log", "help": "Help", "about": "About",
     "stats": "Stats", "channelPoints": "Channel points"
   },
-  "framework": {
-    "darkMode": { "label": "Dark mode" },
-    "rainbow":  { "label": "Rainbow accent", "help": "Lets the accent colour cycle through the rainbow." },
-    "language": { "label": "Language" },
-    "accent":   { "label": "Accent colour", "help": "Empty uses the default blue." }
-  },
   "keys": {
     "useBot":            { "label": "Send as bot account", "help": "Off: the broadcaster account sends the messages." },
     "sendAction":        { "label": "Send as /me action" },

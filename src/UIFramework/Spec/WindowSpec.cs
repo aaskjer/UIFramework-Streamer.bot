@@ -8,8 +8,8 @@ namespace UIFramework
 {
     /// <summary>
     /// How a host's window is put together: what it is called, where its settings live, which pages it shows.
-    /// Phase 1: pages are built by code (the host's or the framework's standard pages). Phase 2 adds pages built
-    /// from the host's schema; this class stays the single description the shell reads.
+    /// <see cref="Resolve"/> fills it from the host's schema; a host in code (the preview) builds one itself. It is
+    /// the single description the shell reads.
     /// </summary>
     public sealed class WindowSpec
     {
@@ -27,7 +27,7 @@ namespace UIFramework
         /// <summary>Prefix for every log line the framework writes for this host: "[Blackjack Game/Settings]".</summary>
         public string LogPrefix = "[UIFramework]";
 
-        /// <summary>Full path of the host's settings file. The layout file lives next to it.</summary>
+        /// <summary>Full path of the host's settings file. The window's own files lie in the folder UIFramework next to it.</summary>
         public string SettingsPath;
 
         /// <summary>Every setting with its default. The window reads a missing key from here, Reset writes these.</summary>
@@ -110,9 +110,6 @@ namespace UIFramework
         /// <summary>The game action's methods for an Execute C# Method sub-action (window.methods), listed there too.</summary>
         public readonly List<Declared> Methods = new List<Declared>();
 
-        /// <summary>What <see cref="Resolve"/> found wrong with the schema or the spec (an unknown kind, a
-        /// requirement on a key that is not there): listed under the red "i" in the header, so the
-        /// host's author sees it without reading Streamer.bot's log.</summary>
         /// <summary>Whether the host builds the pages the spec marks as custom (<see cref="IHostHooks.BuildPage"/>): a
         /// host in code does, a game behind the generic settings action cannot, and is told so.</summary>
         public bool HostBuildsPages = true;
@@ -120,6 +117,9 @@ namespace UIFramework
         /// (<see cref="IHostHooks.HasGlobals"/>): the shell says so before it resolves. Without it a setting kept in a
         /// global (<c>global</c>) is shown locked.</summary>
         public bool HostHasGlobals;
+        /// <summary>What <see cref="Resolve"/> found wrong with the schema or the spec (an unknown kind, a
+        /// requirement on a key that is not there): listed under the red "i" in the header, so the
+        /// host's author sees it without reading Streamer.bot's log.</summary>
         public readonly List<string> Problems = new List<string>();
         /// <summary>What reading the window's declaration found (a tour stop that is none, a help line of no kind):
         /// kept apart, since <see cref="Problems"/> is gathered anew with every resolve, and added to it there.</summary>
@@ -420,10 +420,6 @@ namespace UIFramework
         /// <summary>What a game declares its results are filtered by (log.outcome), in order: a result or a pattern and
         /// the filter value, "DUEL WIN" to "WIN".</summary>
         public readonly List<KeyValuePair<string, string>> Outcomes = new List<KeyValuePair<string, string>>();
-        /// <summary>For a host in code: colours an outcome, ahead of <see cref="Styles"/>.</summary>
-        public Func<string, PillStyle> ResultStyle;
-        /// <summary>For a host in code: a raw result's filter value, ahead of <see cref="Outcomes"/>.</summary>
-        public Func<string, string> Outcome;
     }
 
     public sealed class LogColumn
@@ -549,7 +545,6 @@ namespace UIFramework
         }
     }
 
-    /// <summary>A pill in the header, redrawn from the live controls on every change.</summary>
     /// <summary>Another heading for a section while a condition holds: the section by its declared name, on one page
     /// or (without a page) wherever a section of that name is.</summary>
     public sealed class SectionTitle
@@ -582,6 +577,7 @@ namespace UIFramework
         public static readonly string[] Tones = { "ok", "warn", "accent", "muted" };
     }
 
+    /// <summary>A pill in the header, redrawn from the live controls on every change.</summary>
     public sealed class HeaderPill
     {
         /// <summary>For a pill of several states: the states in order, the first that holds is shown. Null for a pill

@@ -581,16 +581,6 @@ namespace UIFramework.Tests
         }
 
         [Fact]
-        public void AHostBlockFromBeforeTheVariableWasNamedIsStillHeard()
-        {
-            var stub = new StubUnderTest();
-            string old = (string)Call(null, "AnswerVar", Constant("GameActionName"));
-            stub.CPH.Game = cph => { cph.SetGlobalVar(old, "from the old name", false); return true; };
-            Assert.Equal("from the old name", Call(stub, "AskGameNow", "test", "x", "{}"));
-            Assert.Empty(stub.CPH.Globals);
-        }
-
-        [Fact]
         public void AnAnswerIsUnsetAlsoWhenTheGameActionFails()
         {
             var stub = new StubUnderTest();
@@ -657,33 +647,6 @@ namespace UIFramework.Tests
             Assert.Empty(stub.CPH.Globals);
         }
 
-        [Fact]
-        public void ADllInAFolderNamed1Point9GetsTheNoAnswerMarker()
-        {
-            // The version a loaded DLL came from is its folder's name, and "1.9" is 1.9.0, which knows the marker.
-            var show = Field("_show");
-            object before = show.GetValue(null);
-            try
-            {
-                show.SetValue(null, ShowFrom("1.9"));
-                Assert.True((bool)Call(null, "KnowsNoAnswer", "test"));
-                Assert.True((bool)Call(null, "KnowsNoAnswer", "table"));
-                show.SetValue(null, ShowFrom("1.8.4"));
-                Assert.False((bool)Call(null, "KnowsNoAnswer", "test"));                  // 1.8.4 would show the marker as text
-                Assert.True((bool)Call(null, "KnowsNoAnswer", "validate"));               // its check before a save knows it
-            }
-            finally { show.SetValue(null, before); }
-        }
-
-        // A method of an assembly loaded from a folder named after a version, as the DLL's Show is. The folder is not
-        // the test's: a loaded DLL cannot be deleted.
-        private static MethodInfo ShowFrom(string version)
-        {
-            string name = "Probe" + Guid.NewGuid().ToString("N");
-            string dll = Compile(Path.Combine(Path.GetTempPath(), "UIFramework.Tests", name, version, name + ".dll"), "public static class Probe { public static void Show() { } }");
-            return Assembly.LoadFrom(dll).GetType("Probe").GetMethod("Show");
-        }
-
         /// <summary>Compiles C# into <paramref name="dll"/>, whose name the assembly takes, without loading it.</summary>
         internal static string Compile(string dll, string source)
         {
@@ -700,13 +663,9 @@ namespace UIFramework.Tests
         private static void OnBotThread(StubUnderTest stub) => Field("_botThread").SetValue(stub, Thread.CurrentThread.ManagedThreadId);
 
         [Fact]
-        public void NoAnswerIsSaidAsNoAnswerToADllThatKnowsTheMarker()
+        public void TheStubAndTheDllMeanTheSameNoAnswerMarker()
         {
-            // No DLL bound in this test: the version is unknown, which counts as a current one.
-            Assert.True((bool)Call(null, "KnowsNoAnswer", "test"));
-            Assert.True((bool)Call(null, "KnowsNoAnswer", "table"));
-            Assert.True((bool)Call(null, "KnowsNoAnswer", "validate"));
-            Assert.Equal(Patient.NoAnswer, Constant("NoAnswer"));   // the stub and the DLL mean the same marker
+            Assert.Equal(Patient.NoAnswer, Constant("NoAnswer"));
         }
 
         [Fact]

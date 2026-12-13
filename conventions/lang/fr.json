@@ -5,12 +5,6 @@
     "messages": "Messages", "leaderboard": "Classement", "overlay": "Overlay", "log": "Journal", "sblog": "Journal de Streamer.bot", "help": "Aide", "about": "À propos",
     "stats": "Statistiques", "channelPoints": "Points de chaîne"
   },
-  "framework": {
-    "darkMode": { "label": "Mode sombre" },
-    "rainbow":  { "label": "Couleur arc-en-ciel", "help": "La couleur d'accentuation parcourt les couleurs de l'arc-en-ciel." },
-    "language": { "label": "Langue" },
-    "accent":   { "label": "Couleur d'accentuation", "help": "Vide : le bleu par défaut." }
-  },
   "keys": {
     "useBot":            { "label": "Envoyer avec le compte bot", "help": "Désactivé : le compte diffuseur envoie les messages." },
     "sendAction":        { "label": "Envoyer en action /me" },

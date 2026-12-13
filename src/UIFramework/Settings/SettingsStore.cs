@@ -127,7 +127,7 @@ namespace UIFramework
         {
             if (!File.Exists(path))
                 return Merged(new JObject());
-            string json = ReadWithRetry(path);
+            string json = JsonText.ReadFile(path);
             JObject parsed;
             try
             {
@@ -174,7 +174,7 @@ namespace UIFramework
                 if (AliasesShared.TryGetValue(pair.Key, out var also))
                     targets.AddRange(also);
                 foreach (var target in targets)
-                    if (fromFile[target] == null && !moved.Contains(target))
+                    if (fromFile[target] == null && !moved.Contains(target) && inner.Type != JTokenType.Null)
                     {
                         merged[target] = Convert(inner, factor, Defaults[target]);
                         moved.Add(target);
@@ -188,6 +188,9 @@ namespace UIFramework
                 // An old key that is a setting of its own again is that setting's value, not one to move.
                 if (Aliases.TryGetValue(property.Name, out string canonical) && Defaults.Property(property.Name) == null)
                 {
+                    // A null under an old key is no value either: nothing is moved, and the old key goes.
+                    if (property.Value.Type == JTokenType.Null)
+                        continue;
                     double factor = AliasFactors.TryGetValue(property.Name, out double f2) ? f2 : 1.0;
                     // The old key may feed further settings too (one switch that became two).
                     if (AliasesShared.TryGetValue(property.Name, out var more))
@@ -260,14 +263,6 @@ namespace UIFramework
             catch (Exception) { }
         }
 
-        private static string ReadWithRetry(string path)
-        {
-            for (int attempt = 1; ; attempt++)
-            {
-                try { return File.ReadAllText(path); }
-                catch (IOException) when (attempt < 5) { Thread.Sleep(40); }
-            }
-        }
 
         public static void WriteAllTextAtomic(string path, string text)
         {

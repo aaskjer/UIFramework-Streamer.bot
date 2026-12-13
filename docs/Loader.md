@@ -7,7 +7,7 @@ last; the log names every DLL it tried and why it failed. A DLL saved from a bro
 downloaded from the internet, loads like any other.
 
 **First open without a DLL:** a dialog asks
-- **Yes**: read `lib/v2/latest.json` from this repository (`lib/v1/` for a stub before 0.3.2) (version, URL, SHA-256), download the DLL from the
+- **Yes**: read `lib/v3/latest.json` from this repository (`lib/v2/` for stub 0.3.2 to 0.4.0, `lib/v1/` for one before) (version, URL, SHA-256), download the DLL from the
   release, check the hash, put it under `lib\<version>\UIFramework.dll`, open the window.
 - **No**: the folder `UIFramework\lib` is created and opened in Explorer, with a note to put the file into a
   version folder underneath (the releases link is in the dialog).
@@ -55,7 +55,7 @@ off or a version skipped in one project's layout file stays so for that project;
 UIFramework out only when every project of the run says so. A `loader.json` that cannot be read counts as empty and
 is not written over (stub 0.3.2; the log says so): *No* then keeps the skip in the project's layout file.
 
-**Where `latest.json` comes from:** first through the GitHub API (`contents/lib/v2/latest.json`, uncached, 60
+**Where `latest.json` comes from:** first through the GitHub API (`contents/lib/v3/latest.json`, uncached, 60
 calls per hour and IP). When the API refuses (its rate limit) or answers with something that is no `latest.json`
 (a network's sign-in page), the stub falls back to raw.githubusercontent.com, whose CDN serves the file up to five
 minutes old. When the network is unreachable or the API timed out, the CDN is not tried: it would only keep the
@@ -65,13 +65,14 @@ whether it asked, skipped or is turned off.
 **Safety:** HTTPS (TLS 1.2 is added only where the process pinned older protocols; Windows' own choice stays
 otherwise), SHA-256 from `latest.json`, and a global mutex so that several hosts do not download at once (one still
 waiting after a minute gives up with a message instead of downloading beside it). The major line is in the path of
-`latest.json`: the release workflow writes 1.x.y to `lib/v1/latest.json` and 2.0.0 and what follows it to
-`lib/v2/latest.json`. A stub reads the file of its own line (stub 0.3.2 reads `lib/v2/`, every stub before it
-`lib/v1/`), so a v1 stub is never offered a 2.x. The DLL's own update check reads the file of its own major line too.
+`latest.json`: the release workflow writes 1.x.y to `lib/v1/latest.json`, 2.x.y to `lib/v2/latest.json` and 3.0.0
+and what follows it to `lib/v3/latest.json`. A stub reads the file of its own line (stub 0.5.0 reads `lib/v3/`,
+0.3.2 to 0.4.0 `lib/v2/`, every stub before `lib/v1/`), so a stub is never offered a release of another line. The
+DLL's own update check reads the file of its own major line too.
 The DLLs themselves are not kept apart by line: every version goes under `lib\<version>\`, and a stub takes the
 highest one there that it fits. 2.0.0 breaks nothing and names stub 0.1.0, so a v1 settings action uses it once
-another project has installed it; a later 2.x that would break a project names a newer settings action
-(`MinHostStub`, below), and a v1 stub then passes it over.
+another project has installed it, and 3.0.0 does the same for a v1 and a v2 one; a release that would break a
+project names a newer settings action (`MinHostStub`, below), and an older stub then passes it over.
 
 The hash is kept beside the DLL (`UIFramework.dll.sha256`, written before the DLL is moved in) and checked on every
 load. A file damaged since is set aside as `UIFramework.dll.broken`, an older one opens the window, and the next
@@ -85,7 +86,7 @@ equal to the stub's): only one UIFramework runs in a Streamer.bot, and once the 
 project's own window could not open until a restart (an older host block took the newest DLL). This catches damage,
 not someone who can write to the Streamer.bot folder: a DLL put in by hand has no hash file and is loaded as it is.
 
-A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 0.4.0 now) is not
+A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 0.5.0 now) is not
 offered to that stub; the project has to ship the newer settings action first. The same holds for a DLL that is
 there already, installed by another project. A DLL names the stub it needs in its product version
 (`1.8.4+stub.0.1.0`, from `MinHostStub` in `UIFramework.csproj`); a stub from 0.2.1 on reads that without loading
@@ -171,13 +172,13 @@ runs through `System.Net.WebClient` from `System.dll`; both come with the refere
 
 **Release:** a tag `vX.Y.Z` (the `<Version>` in `UIFramework.csproj` must match) makes
 `.github/workflows/release.yml` build the tag's own commit (which must be on `main`), test, create the release with
-`UIFramework.dll` and write `lib/v<major>/latest.json` on `main` (`lib/v1/` for 1.x.y, `lib/v2/` from 2.0.0 on; the
-first release of a line makes its folder). `minHostStub` is `MinHostStub` from the tag's `UIFramework.csproj`
+`UIFramework.dll` and write `lib/v<major>/latest.json` on `main` (`lib/v1/` for 1.x.y, `lib/v2/` for 2.x.y, `lib/v3/` from 3.0.0 on;
+the first release of a line makes its folder). `minHostStub` is `MinHostStub` from the tag's `UIFramework.csproj`
 (raise it there when a release needs a newer stub; the DLL then carries it too). An older tag released late never
 takes `latest.json` back.
 
 **A new major line:** a major version starts a line of its own, and with it a stub that reads its `latest.json`.
-Only the stub is special about it: `FrameworkLine` in `stub/Stub.cs` names the line (`"v2"` since 2.0.0), the one
+Only the stub is special about it: `FrameworkLine` in `stub/Stub.cs` names the line (`"v3"` since 3.0.0), the one
 word both `latest.json` addresses are built from, and `<Version>` in `UIFramework.csproj` names the major version.
 A test (`TheStubsLineIsTheFrameworksMajorVersion`) fails as long as the two disagree, so neither is forgotten. The
 workflow writes `lib/v<major>/latest.json` by itself, and the DLL reads the file of its own line by itself. A project
@@ -195,3 +196,7 @@ stored as pairs of text, a list the project keeps itself, Streamer.bot's log as 
 settings action itself, to 0.3.4 (it asks the first of several actions), and asks no project to follow:
 `MinHostStub` stays 0.1.0. 2.12.0 (tabs inside a page, a preview button) adds to the host block only; its preview
 travels as a `test` request, so the settings action stays at 0.4.0. 2.13.0 (a note that folds) is the DLL alone, and so are 2.13.1 and 2.13.2.
+3.0.0 is the line for stub 0.5.0 and removes nothing a published project uses, so `MinHostStub` stays 0.1.0 and a
+project on an older stub runs on it once another project has installed it. What went is what the settings action
+kept for an older partner (a host block from before 1.0.0, a UIFramework before 1.9.0) and, in the DLL, the entry
+for the host block of 1.3.0 and what nothing used any more (the CHANGELOG lists it).
