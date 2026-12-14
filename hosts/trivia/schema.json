@@ -1,6 +1,6 @@
 {
   "host": "trivia",
-  "version": "v9.3.3",
+  "version": "v9.3.4",
   "settingsFile": "Chat Games/Trivia Game/configs.json",
   "settings": [
     {
