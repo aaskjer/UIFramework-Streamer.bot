@@ -4,7 +4,32 @@ The release workflow puts the section for the tagged version into the GitHub rel
 its section here before the tag is pushed. Everything before 1.0.0 was published as a pre-release. Since 2026-11-08
 only a round version (2.0.0, 3.0.0) is a stable release; every other one is published as a pre-release, and
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
-to `lib/v2/latest.json`, 3.0.0 and what follows it to `lib/v3/latest.json`.
+to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
+
+## [3.0.1] - 2026-12-14
+
+A project on an older settings action opens its settings again beside a project on the new one, and a later major
+version gets no `latest.json` of its own. The settings action stays 1.0.0 (a comment in it changed), and the host
+block needs no refresh.
+
+### Fixed
+
+- **Older settings actions beside a project on v3.** 3.0.0 asked for the settings action 1.0.0. Only one UIFramework
+  runs in a Streamer.bot, so wherever one project had loaded 3.0.0, the settings of every project on an older
+  settings action stayed shut until its developer updated it. 3.0.1 serves every published settings action again:
+  `MinHostStub` is back at 0.1.0, and a project on an older one uses 3.x once another project has installed it,
+  until its developer ships the new one. Back in the DLL for that: the layout file, the declared layout and the
+  user's own languages next to the settings file for a settings action before 0.4.0, the lock on a field with
+  `global` for one without globals (before 0.3.3) with its text `field.global.locked`, and the pass for one that
+  names no version. `UpdateNotices.Due` is back too, which the host block of 1.3.0 asks for its update notice. The
+  two readers of older files that 3.0.0 dropped stay out.
+
+### Changed
+
+- **One `latest.json` from 3.0.0 on.** A later major version gets no line of its own: the release workflow writes a
+  4.x to `lib/v3/latest.json` too, where the settings action 1.0.0 and the DLL's own update check read. Which
+  settings action may take a release is said by its `minHostStub` alone. `lib/v1/` and `lib/v2/` stay as the
+  settings actions before 1.0.0 read them, so those are offered no 3.x themselves.
 
 ## [3.0.0] - 2026-12-13
 

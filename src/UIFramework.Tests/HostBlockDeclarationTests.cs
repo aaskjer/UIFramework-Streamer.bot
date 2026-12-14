@@ -89,16 +89,18 @@ namespace UIFramework.Tests
         }
 
         [Fact]
-        public void AHostWithoutTheMethodsHasNoGlobalsAndNamesNoOptions()
+        public void AHostWithoutTheNewMethodsHasNoGlobalsAndNamesNoOptions()
         {
-            // A host made by hand that has neither: the window finds none rather than failing.
+            // A settings action from before stub 0.3.3: the window finds neither, and says so rather than failing.
             var old = new ReflectionHost(new OldHost());
+            Assert.False(old.HasGlobals);
             Assert.Null(old.GetGlobal("x"));
             Assert.False(old.SetGlobal("x", "y"));
             Assert.Null(old.Options("region", new JObject()));
 
             var current = new CurrentHost();
             var host = new ReflectionHost(current);
+            Assert.True(host.HasGlobals);
             Assert.True(host.SetGlobal("token", "abc"));
             Assert.Equal("abc", host.GetGlobal("token"));
             Assert.Equal(@"[""a""]", host.Options("region", new JObject { ["countryCode"] = "DE" }));

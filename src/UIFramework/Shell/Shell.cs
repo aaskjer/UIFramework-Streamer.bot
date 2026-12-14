@@ -69,8 +69,9 @@ namespace UIFramework
             _spec = spec ?? throw new ArgumentNullException(nameof(spec));
             _log = log ?? new NullLog();
             // A window that keeps a setting in a global of Streamer.bot talks to its host through a guard that lets no
-            // such value out.
+            // such value out; whether the host has globals at all is known before the window resolves.
             _hooks = Globals.Guard(hooks ?? new NoHooks(), spec);
+            spec.HostHasGlobals = _hooks.HasGlobals;
             if (string.IsNullOrWhiteSpace(spec.SettingsPath))
                 throw new ArgumentException("WindowSpec.SettingsPath is required.");
             _store = new SettingsStore(spec.SettingsPath, spec.Defaults).WithAliases(spec.Aliases, spec.AliasFactors, spec.AliasesShared);
@@ -252,7 +253,7 @@ namespace UIFramework
             // Every open resolves afresh, so a layout change made in the customise mode shows up after the rebuild.
             if (_spec.Schema != null)
                 Entry.Prepare(_spec, _spec.Schema);
-            var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath);
+            var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);
             _spec.Layout = layout;
             WriteDeclaredLayout(layout);
             if (layout.Problem != null)
@@ -336,7 +337,7 @@ namespace UIFramework
                 keepOffset = pageId == shown.Id ? shown.Offset : (double?)null;
                 if (_spec.Schema != null)
                     Entry.Prepare(_spec, _spec.Schema);
-                layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath);
+                layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);
                 _spec.Layout = layout;
                 WriteDeclaredLayout(layout);
                 layout.ApplyTheme();

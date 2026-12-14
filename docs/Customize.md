@@ -129,7 +129,9 @@ language; what is renamed again loses its old name there.
 
 `uiframework.layout.json` lies in the folder `UIFramework` next to the extension's settings file, with the
 languages of the user's own and the declared layout. What an earlier version left next to the settings file itself
-is moved there when the window opens; a file the folder has already is not replaced ([Loader.md](Loader.md)).
+is moved there when the window opens; a file the folder has already is not replaced. With a settings action before
+0.4.0, which reads the layout file next to the settings file, all of them stay there
+([Loader.md](Loader.md)).
 
 ```json
 {

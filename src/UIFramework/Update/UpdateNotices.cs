@@ -37,12 +37,15 @@ namespace UIFramework
         /// <summary>How long after the first game of a Streamer.bot run the notice waits, so every game that starts with
         /// Streamer.bot has told which version it runs.</summary>
         public static TimeSpan Delay = TimeSpan.FromSeconds(20);
-        /// <summary>The latest.json of this DLL's own major line: a 2.x reads lib/v2 and never hears of a 3.x, which
-        /// the release workflow writes to lib/v3.</summary>
+        /// <summary>The latest.json this DLL reads for its own update check, the one the settings actions read.</summary>
         public static readonly string FrameworkLatestUrl = LatestUrlOf(typeof(UpdateNotices).Assembly.GetName().Version.Major);
 
+        /// <summary>The last major version with a latest.json of its own (lib/v1, lib/v2, lib/v3). Every later one is
+        /// named in lib/v3 too: from 3.0.0 on a release's minHostStub alone says which settings action may take it.</summary>
+        public const int LastLine = 3;
+
         public static string LatestUrlOf(int major) =>
-            "https://raw.githubusercontent.com/" + FrameworkRepo + "/main/lib/v" + major + "/latest.json";
+            "https://raw.githubusercontent.com/" + FrameworkRepo + "/main/lib/v" + Math.Min(major, LastLine) + "/latest.json";
 
         private const string FrameworkRepo = "aaskjer/UIFramework-Streamer.bot";
 
@@ -211,6 +214,21 @@ namespace UIFramework
             {
                 return null;
             }
+        }
+
+        /// <summary>As <see cref="DueJson"/> with the framework's texts, for the host block of UIFramework 1.3.0: null,
+        /// empty, or the chat line followed by the log lines.</summary>
+        public static string[] Due(string host, string title, string version, string releases, string settingsFile)
+        {
+            string answer = DueJson(host, title, version, releases, settingsFile, null);
+            if (answer == null) return null;
+            if (answer.Length == 0) return new string[0];
+            var json = JObject.Parse(answer);
+            var lines = new List<string>();
+            lines.AddRange(((JArray)json["chat"]).Select(l => (string)l).Take(1));
+            if (lines.Count == 0) lines.Add("");
+            lines.AddRange(((JArray)json["log"]).Select(l => (string)l));
+            return lines.ToArray();
         }
 
         private static JObject Parse(string options)

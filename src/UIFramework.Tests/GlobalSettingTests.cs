@@ -244,6 +244,58 @@ namespace UIFramework.Tests
             }
         }
 
+        // ---- A host without globals -----------------------------------------------------------------------------
+
+        [Fact]
+        public void WithoutGlobalsTheFieldIsLockedAndNothingOfItIsWritten()
+        {
+            using (var w = new Opened(Schema, OldFile, host => host.Globals["Demo_botToken"] = InGlobal, hasGlobals: false))
+            {
+                Assert.Empty(w.Read);
+                string text = w.On(() => w.PageText());
+                Assert.Contains("Bot token", text);
+                Assert.Contains(w.On(() => Text.T("field.locked")), text);
+                Assert.Contains(w.On(() => Text.T("field.global.locked")), text);
+                Assert.DoesNotContain(InFile, text);                                      // what the file holds is not its value
+                Assert.DoesNotContain(new string('•', 8), text);                          // nor dots, as for a secret that is there
+                Assert.False(w.On(() => w.Context.Parts.Boxes.ContainsKey("token")));     // nothing to type into
+                Assert.Empty(w.On(() => w.All<PasswordBox>().ToList()));
+
+                w.On(() => w.Box("bet").Text = "30");
+                w.On(() => w.Click(Text.T("btn.save")));
+                Assert.Equal(30, (int)w.Saved()["bet"]);
+                Assert.Null(w.Saved().Property("token"));
+                Assert.Null(w.Saved().Property("webhook"));
+                Assert.Empty(w.Written);
+                // The window does not know whether there is a value: it says nothing about it.
+                Assert.Null(Assert.Single(w.Validated).Property("token"));
+                Assert.Null(Assert.Single(w.SavedTold).Property("token"));
+                Assert.DoesNotContain(w.Requests, json => json.Contains(InFile));
+            }
+        }
+
+        [Fact]
+        public void ThePreviewAndAnOlderSettingsActionHaveNoGlobals()
+        {
+            Assert.False(new NoHooks().HasGlobals);
+            Assert.False(new ReflectionHost(new OlderHost()).HasGlobals);
+            Assert.True(new ReflectionHost(new NewerHost()).HasGlobals);
+            // Resolved without a host that has them, every such setting is locked with the reason in the window's language.
+            var spec = Prepared(Schema, hostHasGlobals: false, language: "de");
+            Assert.Empty(spec.Problems);
+            var token = spec.ResolvedSettings.First(s => s.Key == "token");
+            Assert.True(token.Locked && token.ReadOnly && token.GlobalOff);
+            Assert.StartsWith("Dieser Wert liegt in den globalen Variablen", token.LockReason);
+            Assert.False(Prepared(Schema, hostHasGlobals: true).ResolvedSettings.First(s => s.Key == "token").ReadOnly);
+        }
+
+        public sealed class OlderHost { public void OnSaved(string settingsJson) { } }
+        public sealed class NewerHost
+        {
+            public string GetGlobal(string name) => null;
+            public void SetGlobal(string name, string value) { }
+        }
+
         // ---- Declarations that cannot work ----------------------------------------------------------------------
 
         [Fact]
@@ -258,7 +310,7 @@ namespace UIFramework.Tests
                 { ""key"": ""mods"", ""kind"": ""namelist"", ""default"": [], ""global"": ""Demo_mods"" },
                 { ""key"": ""unnamed"", ""default"": """", ""global"": "" "" },
                 { ""key"": ""twice"", ""default"": """", ""global"": ""Demo_fine"" },
-                { ""key"": ""filed"", ""default"": """", ""global"": ""Demo_filed"", ""file"": ""secret.json"" } ] }");
+                { ""key"": ""filed"", ""default"": """", ""global"": ""Demo_filed"", ""file"": ""secret.json"" } ] }", hostHasGlobals: true);
 
             Assert.Equal(new[]
             {
@@ -326,12 +378,14 @@ namespace UIFramework.Tests
             Assert.Null(fresh.Property("token"));
         }
 
-        private static WindowSpec Prepared(string schemaJson)
+        private static WindowSpec Prepared(string schemaJson, bool hostHasGlobals, string language = null)
         {
             try
             {
                 var schema = UIFramework.Schema.Parse(schemaJson);
                 var spec = Entry.SpecFor(schema, null);
+                spec.HostHasGlobals = hostHasGlobals;
+                if (language != null) spec.Language = language;
                 Entry.Prepare(spec, schema);
                 return spec;
             }
@@ -354,14 +408,16 @@ namespace UIFramework.Tests
             public readonly List<string> Requests = new List<string>(), Log = new List<string>();
             public bool Refuses;
 
+            private readonly bool _hasGlobals;
             private readonly Thread _runner;
             private readonly ManualResetEventSlim _built = new ManualResetEventSlim();
             private volatile PageContext _context;
             private FrameworkElement _probe;
             private uint _thread;
 
-            public Opened(string schemaJson, Action<string> files = null, Action<Opened> before = null)
+            public Opened(string schemaJson, Action<string> files = null, Action<Opened> before = null, bool hasGlobals = true)
             {
+                _hasGlobals = hasGlobals;
                 Folder = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "global-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Folder);
                 SettingsPath = Path.Combine(Folder, "settings.json");
@@ -381,6 +437,7 @@ namespace UIFramework.Tests
             public Window Window => (Window)Up(_probe, n => n is Window);
 
             // ---- the host ----
+            public override bool HasGlobals => _hasGlobals;
             public override string GetGlobal(string name)
             {
                 lock (Read) Read.Add(name);

@@ -595,8 +595,9 @@ public class CPHInline
     // This stub's own version: a release whose latest.json names a higher minHostStub needs a newer settings action
     // and is not offered to this one, and an installed DLL that asks for a newer one is passed over (0.2.1 and on).
     private const string StubVersion = "1.0.0";
-    // The major line this stub is made for: it reads lib/<line>/latest.json and so is never offered a release of
-    // another line. A new major version of the framework changes this one word.
+    // Where this stub reads latest.json: lib/v3, which names every release from 3.0.0 on, a later major version too.
+    // What it may take of them is said by the release's minHostStub alone (above). Up to 2.x each major line had a
+    // file of its own (lib/v1, lib/v2), which the settings actions of those lines go on reading.
     private const string FrameworkLine = "v3";
     // The API answers with the file as it is on main right now; the raw CDN keeps a copy for up to five minutes and
     // ignores a cache-busting query, so it is the fallback only (rate limit on the API, or the API unreachable).

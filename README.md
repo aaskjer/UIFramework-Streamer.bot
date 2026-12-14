@@ -150,9 +150,10 @@ with tabs under its own name (`broadcaster-online.png`); `-settle 3000`
 waits that long for emote pictures, and `-pick 1` picks the first row of every grid. With `-windowshots`, `-tour`
 photographs every stop of the tour, `-problems` the panel behind the red **i** and `-search <text>` the search bar.
 
-A tag `vX.Y.Z` with its section in [CHANGELOG.md](CHANGELOG.md) publishes the DLL and updates the `latest.json` of
-its major line, which the stubs of that line read: `lib/v1/` for 1.x.y, `lib/v2/` for 2.x.y, `lib/v3/` from 3.0.0
-on. Only a round version (`3.0.0`) is published as a stable release, every other one as a pre-release.
+A tag `vX.Y.Z` with its section in [CHANGELOG.md](CHANGELOG.md) publishes the DLL and updates the `latest.json`
+the settings actions read: `lib/v1/` for 1.x.y, `lib/v2/` for 2.x.y, `lib/v3/` for everything from 3.0.0 on, where
+a release's `minHostStub` says which settings action may take it. Only a round version (`3.0.0`) is published as a
+stable release, every other one as a pre-release.
 
 ```
 src/UIFramework           the DLL (.NET Framework 4.8, WPF)
@@ -184,8 +185,8 @@ tools/                    update-host-block.ps1     refresh the block in a proje
                           conventions-doc.ps1       the tables in docs/Conventions.md
                           update-twitch-emotes.ps1  Twitch's global emotes for conventions/emotes
                           docs-shots.ps1            the screenshots in docs/images, rendered again
-lib/v<major>/latest.json  what the loader reads: version, download url, sha256 and minHostStub, the oldest
-                          settings action the release works with (one folder per major line)
+lib/v3/latest.json        what the loader reads: version, download url, sha256 and minHostStub, the oldest
+                          settings action the release works with (lib/v1, lib/v2: the lines before 3.0.0)
 docs/                     Getting-Started, Schema, Conventions, Loader, Customize; images/ the screenshots
 .github/workflows/        ci.yml (build, tests and docs/Conventions.md checked on every push and pull request),
                           release.yml (a tag vX.Y.Z publishes the release and writes latest.json)

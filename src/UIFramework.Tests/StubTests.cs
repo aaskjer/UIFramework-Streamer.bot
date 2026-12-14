@@ -56,14 +56,14 @@ namespace UIFramework.Tests
         // ---- versions ----
 
         [Fact]
-        public void TheStubsLineIsTheFrameworksMajorVersion()
+        public void TheStubReadsTheLatestJsonTheDllReads()
         {
-            // The stub reads lib/<line>/latest.json. A new major version of the framework has to change that one word
-            // in stub/Stub.cs, or its games would go on reading the old line: this fails until it is done.
-            int major = typeof(Entry).Assembly.GetName().Version.Major;
-            Assert.Equal("v" + major, Constant("FrameworkLine"));
-            Assert.Contains("/lib/v" + major + "/latest.json", Constant("LatestApiUrl"));
-            Assert.Contains("/lib/v" + major + "/latest.json", Constant("LatestUrl"));
+            // One file from 3.0.0 on, lib/v3, for every later major version too: a release's minHostStub says which
+            // settings action may take it. The stub and the DLL's own update check read the same one.
+            Assert.Equal("v" + UpdateNotices.LastLine, Constant("FrameworkLine"));
+            Assert.Contains("/lib/v3/latest.json", Constant("LatestApiUrl"));
+            Assert.Equal(UpdateNotices.FrameworkLatestUrl, Constant("LatestUrl"));
+            Assert.True(typeof(Entry).Assembly.GetName().Version.Major >= UpdateNotices.LastLine);
         }
 
         [Fact]

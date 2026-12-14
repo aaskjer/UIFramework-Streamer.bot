@@ -17,7 +17,7 @@ namespace UIFramework
     /// and about once a second while it is open, so a condition on an action (<c>action:name</c> in <c>requires</c>,
     /// <c>showWhen</c> and a pill's <c>when</c>) and a switch bound to one (<c>followsAction</c>, <c>setsAction</c>)
     /// follow what the user does in Streamer.bot without the window being opened again. While the host cannot tell
-    /// (a preview) every action counts as enabled.
+    /// (a settings action before stub 0.3.5, a preview) every action counts as enabled.
     /// </summary>
     public sealed class ActionWatch
     {
