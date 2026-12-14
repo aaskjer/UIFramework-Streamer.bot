@@ -177,6 +177,16 @@ namespace UIFramework.Tests
             Assert.StartsWith("🔔 Updates are out: Hangman Game v13.2.0", Chat(Hangman())[0]);
         }
 
+        [Fact]
+        public void The_1_3_0_host_block_still_gets_its_lines()
+        {
+            Assert.Empty(UpdateNotices.Due("hangman", "Hangman Game", "v13.1.1", "aaskjer/Hangman-Game", Settings("hangman")));
+            _now = _now.AddSeconds(30);
+            var lines = UpdateNotices.Due("hangman", "Hangman Game", "v13.1.1", "aaskjer/Hangman-Game", Settings("hangman"));
+            Assert.StartsWith("🔔 Updates are out: Hangman Game v13.2.0", lines[0]);
+            Assert.Contains(lines, l => l.Contains("releases/tag/v13.2.0"));
+        }
+
         private static FakeCph Started(FakeCph cph, string settings)
         {
             typeof(UiUpdateNotice).GetField("_started", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, false);

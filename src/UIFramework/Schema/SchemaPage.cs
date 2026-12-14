@@ -804,7 +804,7 @@ namespace UIFramework
         }
 
         /// <summary>The names in the settings action's answer to Groups, a JSON array of strings: sorted, without empty
-        /// and repeated ones. None for no answer (a preview) or one that is no
+        /// and repeated ones. None for no answer (a settings action before stub 0.3.2, a preview) or one that is no
         /// such array.</summary>
         public static List<string> GroupNames(string json)
         {

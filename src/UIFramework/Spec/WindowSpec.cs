@@ -113,6 +113,10 @@ namespace UIFramework
         /// <summary>Whether the host builds the pages the spec marks as custom (<see cref="IHostHooks.BuildPage"/>): a
         /// host in code does, a game behind the generic settings action cannot, and is told so.</summary>
         public bool HostBuildsPages = true;
+        /// <summary>Whether the host reads and writes Streamer.bot's persisted globals for the window
+        /// (<see cref="IHostHooks.HasGlobals"/>): the shell says so before it resolves. Without it a setting kept in a
+        /// global (<c>global</c>) is shown locked.</summary>
+        public bool HostHasGlobals;
         /// <summary>What <see cref="Resolve"/> found wrong with the schema or the spec (an unknown kind, a
         /// requirement on a key that is not there): listed under the red "i" in the header, so the
         /// host's author sees it without reading Streamer.bot's log.</summary>
@@ -139,6 +143,10 @@ namespace UIFramework
         public Schema Schema;
         public Conventions Conventions;
         public LayoutFile Layout;
+
+        /// <summary>The settings action is one from before 0.4.0, which reads the layout file next to the settings
+        /// file: the window keeps its files there instead of in the folder UIFramework (<see cref="ProjectFolder"/>).</summary>
+        public bool FilesBeside;
 
         /// <summary>The window as the project declares it, without the user's layout, in the layout file's shape
         /// (<see cref="LayoutDefault"/>): what the shell writes beside the layout file. Null before the first

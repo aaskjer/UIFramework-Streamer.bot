@@ -123,22 +123,27 @@ namespace UIFramework.Tests
         });
 
         [Fact]
-        public void The_update_check_reads_the_latest_json_of_its_own_major_line()
+        public void The_update_check_reads_the_latest_json_the_settings_actions_read()
         {
             Assert.EndsWith("/main/lib/v1/latest.json", UpdateNotices.LatestUrlOf(1));
             Assert.EndsWith("/main/lib/v2/latest.json", UpdateNotices.LatestUrlOf(2));
+            Assert.EndsWith("/main/lib/v3/latest.json", UpdateNotices.LatestUrlOf(3));
+            // No line of its own after 3: a 4.x is named in the same file, and minHostStub says who may take it.
+            Assert.EndsWith("/main/lib/v3/latest.json", UpdateNotices.LatestUrlOf(4));
+            Assert.EndsWith("/main/lib/v3/latest.json", UpdateNotices.LatestUrlOf(12));
             int major = typeof(UpdateNotices).Assembly.GetName().Version.Major;
             Assert.Equal(UpdateNotices.LatestUrlOf(major), UpdateNotices.FrameworkLatestUrl);
         }
 
         [Fact]
-        public void The_release_workflow_writes_latest_json_under_the_tags_major_line()
+        public void The_release_workflow_writes_latest_json_where_the_settings_actions_read_it()
         {
             string root = System.AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
             while (root != null && !File.Exists(Path.Combine(root, "UIFramework.slnx"))) root = Path.GetDirectoryName(root);
             Assert.NotNull(root);
             string workflow = File.ReadAllText(Path.Combine(root, ".github", "workflows", "release.yml"));
-            Assert.Contains("lib/v$($version.Split('.')[0])/latest.json", workflow);
+            // The tag's major version up to the last line, as the DLL reads it (UpdateNotices.LatestUrlOf).
+            Assert.Contains("lib/v$([Math]::Min([int]$version.Split('.')[0], " + UpdateNotices.LastLine + "))/latest.json", workflow);
             // No step writes a fixed lib/v1 any more: a 2.0.0 would have landed in the v1 hosts.
             Assert.DoesNotContain("'lib/v1/latest.json'", workflow);
             Assert.DoesNotContain("git add lib/v1", workflow);

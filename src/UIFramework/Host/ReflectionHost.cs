@@ -19,11 +19,11 @@ namespace UIFramework
     ///   string ReadTable(string key)                 // JSON array of row objects
     ///   string EmoteSources()                        // JSON: twitchUserId, clientId, token (for emote pictures)
     ///   string Validate(string settingsJson)         // problems before a save, one per line; null = fine
-    ///   string Groups()                              // JSON array of Streamer.bot's group names
-    ///   string Options(string key, string settingsJson) // a dropdown's options from the project
-    ///   string GetGlobal(string name)                // a persisted global of Streamer.bot
+    ///   string Groups()                              // JSON array of Streamer.bot's group names (stub 0.3.2 and on)
+    ///   string Options(string key, string settingsJson) // a dropdown's options from the project (stub 0.3.3 and on)
+    ///   string GetGlobal(string name)                // a persisted global of Streamer.bot (stub 0.3.3 and on)
     ///   void   SetGlobal(string name, string value)  // writes it; "" clears it
-    ///   string ActionStates(string ids)              // the watched actions: there, enabled?
+    ///   string ActionStates(string ids)              // the watched actions: there, enabled? (stub 0.3.5 and on)
     ///   void   SetAction(string id, bool enabled)    // enables or disables one
     ///   IEnumerable&lt;string&gt; ReadLogLines()          // or string[] / List&lt;string&gt;; null = no Log page
     ///   string WindowLogPrefix()                     // the prefix of the window's log lines, where it declares none
@@ -113,20 +113,23 @@ namespace UIFramework
             try { return _emoteSources.Invoke(_host, null) as string; } catch (Exception) { return null; }
         }
 
-        // A host without Groups: the group fields suggest nothing.
+        // A settings action before stub 0.3.2 has no Groups: the group fields then suggest nothing, as before.
         public string Groups()
         {
             if (_groups == null) return null;
             try { return _groups.Invoke(_host, null) as string; } catch (Exception) { return null; }
         }
 
-        // A host without Options: a dropdown that asks for its options has none.
+        // A settings action before stub 0.3.3 has neither Options nor the globals: a dropdown that asks for its options
+        // then has none, and a setting kept in a global is shown locked.
         public string Options(string key, JObject settings)
         {
             if (_options == null) return null;
             try { return _options.Invoke(_host, new object[] { key, (settings ?? new JObject()).ToString(Newtonsoft.Json.Formatting.None) }) as string; }
             catch (Exception) { return null; }
         }
+
+        public bool HasGlobals => _getGlobal != null && _setGlobal != null;
 
         public string GetGlobal(string name)
         {
@@ -140,7 +143,7 @@ namespace UIFramework
             try { _setGlobal.Invoke(_host, new object[] { name, value ?? "" }); return true; } catch (Exception) { return false; }
         }
 
-        // A host that knows neither: every watched action counts as enabled.
+        // A settings action before stub 0.3.5 knows neither: every watched action then counts as enabled.
         public string ActionStates(string ids)
         {
             if (_actionStates == null) return null;

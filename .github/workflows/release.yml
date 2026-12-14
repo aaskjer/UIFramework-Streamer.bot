@@ -1,7 +1,8 @@
 # On a tag vX.Y.Z: build the DLL, run the tests and CI's other checks, publish the tag's release with UIFramework.dll and the version's
-# section of CHANGELOG.md as its notes (stable only for a round X.0.0; every other version is a pre-release), and write lib/v<major>/latest.json
-# (version, url, sha256) back to main, which is what the loader of every host of that major line reads: 1.x.y goes to
-# lib/v1, 2.x.y to lib/v2, 3.0.0 and what follows it to lib/v3, so a host is never offered another line's release.
+# section of CHANGELOG.md as its notes (stable only for a round X.0.0; every other version is a pre-release), and write latest.json
+# (version, url, sha256, minHostStub) back to main, which is what the loader in every host reads: 1.x.y goes to lib/v1 and
+# 2.x.y to lib/v2, the lines of the settings actions before 1.0.0, and everything from 3.0.0 on to lib/v3, a 4.x too.
+# From there on a release's minHostStub alone says which settings action may take it.
 name: Release
 
 on:
@@ -49,8 +50,9 @@ jobs:
           # since the loader and latest.json know plain versions only.
           if ($version -notmatch '^\d+\.\d+\.\d+$') { Write-Error "$tag is not vX.Y.Z; only plain versions are released." }
           "version=$version" >> $env:GITHUB_OUTPUT
-          # The major line names the folder of latest.json: lib/v1 for 1.x.y, lib/v2 for 2.x.y, lib/v3 from 3.0.0 on.
-          "latest=lib/v$($version.Split('.')[0])/latest.json" >> $env:GITHUB_OUTPUT
+          # Where latest.json lies: lib/v1 for 1.x.y, lib/v2 for 2.x.y, and lib/v3 for everything from 3.0.0 on, later
+          # major versions too. No line of its own after 3: minHostStub says which settings action may take a release.
+          "latest=lib/v$([Math]::Min([int]$version.Split('.')[0], 3))/latest.json" >> $env:GITHUB_OUTPUT
           $csproj = 'src/UIFramework/UIFramework.csproj'
           $xml = Get-Content $csproj -Raw
           if ($xml -notmatch "<Version>$([regex]::Escape($version))</Version>") {
@@ -145,8 +147,8 @@ jobs:
             git fetch origin main --quiet
             git checkout -B main origin/main --quiet
             # minHostStub is the tag's own (MinHostStub in UIFramework.csproj; raise it there when a release needs a
-            # newer stub), and an older tag released late never takes latest.json back below what is out already. The
-            # first release of a major line finds no file: its folder is made here.
+            # newer stub), and an older tag released late never takes latest.json back below what is out already. A
+            # folder that is not there yet is made here.
             $current = if (Test-Path $path) { Get-Content $path -Raw | ConvertFrom-Json } else { $null }
             if ($current -and $current.version -and [version]$current.version -gt [version]$version) {
               Write-Host "latest.json names $($current.version), newer than $version; left as it is."

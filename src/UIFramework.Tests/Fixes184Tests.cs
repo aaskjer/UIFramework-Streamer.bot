@@ -78,7 +78,7 @@ namespace UIFramework.Tests
         [InlineData("0.2.0", "0.2", false)]         // missing parts count as 0
         [InlineData("0.2.1", "0.2.0", false)]
         [InlineData("1.0.0", "0.9.9", false)]
-        [InlineData(null, "0.3.0", true)]           // no stub named: one from before 0.2.1
+        [InlineData(null, "0.3.0", false)]          // no stub named: the preview, a test
         [InlineData("0.2.0", null, false)]          // the DLL asks for none
         [InlineData("0.2.0", "soon", false)]
         public void A_settings_action_older_than_the_dll_asks_for_is_refused(string stub, string needs, bool refused)
@@ -109,8 +109,8 @@ namespace UIFramework.Tests
             string stubVersion = Regex.Match(stub, "private const string StubVersion = \"([^\"]+)\"").Groups[1].Value;
             Assert.NotEqual("", stubVersion);
             Assert.Null(Entry.StubRefusal(stubVersion, Entry.MinHostStub));
-            // The settings actions of the v2 line and before do not: they pass this DLL over.
-            Assert.NotNull(Entry.StubRefusal("0.4.0", Entry.MinHostStub));
+            // And the stubs the games carry today.
+            Assert.Null(Entry.StubRefusal("0.2.0", Entry.MinHostStub));
             // The stub leaves out an installed DLL that asks for more than it is, before loading it.
             Assert.Contains("InstalledFrameworks().Where(dll => StubNeededBy(dll) == null)", stub);
         }

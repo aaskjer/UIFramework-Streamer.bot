@@ -102,6 +102,42 @@ namespace UIFramework.Tests
         }
 
         [Fact]
+        public void WithASettingsActionBefore040TheFilesStayBesideTheSettingsFile()
+        {
+            Assert.True(ProjectFolder.Beside("0.3.5"));
+            Assert.True(ProjectFolder.Beside("0.1.0"));
+            Assert.False(ProjectFolder.Beside("0.4.0"));
+            Assert.False(ProjectFolder.Beside("0.4"));
+            Assert.False(ProjectFolder.Beside("0.10.2"));
+            Assert.False(ProjectFolder.Beside(null));   // the preview, a host that calls the DLL itself
+
+            string settings = Settings(), beside = Path.GetDirectoryName(settings), folder = Path.Combine(beside, "UIFramework");
+            File.WriteAllText(Path.Combine(beside, "uiframework.layout.json"), @"{ ""helpLines"": true }");
+            File.WriteAllText(Path.Combine(beside, "uiframework.lang.mine.json"), @"{ ""name"": ""Mine"" }");
+            var spec = Prepared(settings, s => s.FilesBeside = true);
+            Assert.Equal(Path.Combine(beside, "uiframework.layout.json"), spec.Layout.Path);
+            Assert.True(spec.Layout.HelpLines);
+            Assert.Equal(new[] { "Mine" }, spec.OwnLanguages.Select(o => o.Name).ToArray());
+            Assert.Equal(Path.Combine(beside, "uiframework.lang.other.json"), OwnLanguage.Create(settings, "Other", "en", null, beside: true).Path);
+            Assert.False(Directory.Exists(folder));
+        }
+
+        [Fact]
+        public void AProjectThatWentBackToAnOlderSettingsActionGetsItsFilesBack()
+        {
+            string settings = Settings(), beside = Path.GetDirectoryName(settings), folder = Path.Combine(beside, "UIFramework");
+            var layout = LayoutFile.Load(settings);
+            layout.HelpLines = true;
+            layout.Save();
+            OwnLanguage.Create(settings, "Mine", "en").Save();
+            LayoutDefault.Write(folder, new JObject { ["pages"] = new JObject() });
+
+            Assert.True(LayoutFile.Load(settings, beside: true).HelpLines);
+            Assert.True(File.Exists(Path.Combine(beside, "uiframework.lang.mine.json")));
+            Assert.False(Directory.Exists(folder));   // it held nothing else
+        }
+
+        [Fact]
         public void FindReadsALayoutFileWhereverItLiesAndMovesNothing()
         {
             string settings = Settings(), beside = Path.GetDirectoryName(settings), folder = Path.Combine(beside, "UIFramework");
