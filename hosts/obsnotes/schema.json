@@ -1,6 +1,6 @@
 {
   "host": "obsnotes",
-  "version": "v2.0.0",
+  "version": "v2.0.1",
   "settingsFile": "OBS Notes/OBSNotes-Settings.json",
   "settings": [
     {
