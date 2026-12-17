@@ -1,8 +1,8 @@
 # Contributing
 
 Using UIFramework in your own project, or changing it for yourself, needs no permission: it is MIT, see
-[LICENSE](LICENSE). This page is for what should come back into this repository. One person maintains it, so an
-answer can take a few days.
+[LICENSE](LICENSE). This page is for what should come back into this repository. One-Person-Project, answer
+might take a few days.
 
 ## Where things go
 
@@ -17,7 +17,7 @@ answer can take a few days.
   the log.
 - **A problem with a project built on UIFramework** (its own settings, its chat messages, what it does): that
   project's repository.
-- **A security problem:** [SECURITY.md](SECURITY.md), not an issue.
+- **A security problem:** [SECURITY.md](SECURITY.md)
 - **A larger change** (a new kind of setting, anything in the schema, the stub or the host block): open an issue
   before you write it. The stub and the host block are pasted into other people's projects and stay there, so a
   change has to keep the ones already out there working.
