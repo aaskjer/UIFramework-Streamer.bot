@@ -337,19 +337,7 @@ namespace UIFramework
                 _grid.SelectionChanged += (s, e) => _remove.IsEnabled = _grid.SelectedItems.Count > 0;
             }
             if (!_fixedRows && _defaults != null && _defaults.Count > 0)
-            {
-                var restore = Ui.TextButton(Text.T("list.restore"), false);
-                restore.ToolTip = Text.T("list.restore.tip");
-                AutomationProperties.SetName(restore, Text.T("list.restoreOf", label));
-                restore.Click += (s, e) =>
-                {
-                    if (MessageBox.Show(Text.T("list.restore.confirm", label), Text.T("list.restore"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-                        return;
-                    Set(_defaults);
-                    _notify();
-                };
-                buttons.Children.Add(restore);
-            }
+                buttons.Children.Add(ListFooter.RestoreButton(label, () => { Set(_defaults); _notify(); }));
             footer.Children.Add(buttons);
             panel.Children.Add(footer);
 
@@ -486,14 +474,9 @@ namespace UIFramework
         private void Count()
         {
             int shown = _view.Cast<object>().Count(), rows = _records.Count(r => !r.Out), filled = _records.Count(r => !r.Out && Counts(r));
-            _count.Text = shown != rows
-                ? Text.T("list.count.shown", shown, rows)
-                : rows == filled
-                    ? (filled == 1 ? Text.T("list.count.one") : Text.T("list.count.many", filled))
-                    : Text.T("list.count.filled", filled, rows);
-            _count.ToolTip = _fixedRows ? null : Text.T("list.count.tip");
+            ListFooter.ShowCount(_count, _fixedRows, shown, rows, filled);
             _empty.Text = _records.Count == 0
-                ? (_fixedRows ? Text.T("list.fixed.empty") : _defaults != null && _defaults.Count > 0 ? Text.T("list.emptyDefaults") : Text.T("list.empty"))
+                ? ListFooter.EmptyText(_fixedRows, _defaults)
                 : rows == 0 ? Text.T("list.filter.none")
                 : shown == 0 ? Text.T("log.noMatch") : "";
             _empty.Visibility = _empty.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

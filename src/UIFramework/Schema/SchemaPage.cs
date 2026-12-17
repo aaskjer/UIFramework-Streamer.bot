@@ -358,7 +358,8 @@ namespace UIFramework
             // The user may have the help as a line under each field instead of in its tooltip (the customise bar). A
             // note and a list show their help as text anyway.
             bool helpLine = ctx.Layout?.HelpLines == true && !string.IsNullOrWhiteSpace(help) && s.Kind != "note" && s.Kind != "list";
-            string tip = helpLine ? null : help;
+            // A field without help has no tooltip: an empty one opened as an empty box.
+            string tip = helpLine || string.IsNullOrWhiteSpace(help) ? null : help;
             FrameworkElement element;
             if (s.ReadOnly)
             {
@@ -1237,8 +1238,7 @@ namespace UIFramework
                 Background = new SolidColorBrush(Theme.ContentBg),
                 RowBackground = new SolidColorBrush(Theme.ContentBg),
                 Foreground = Theme.LabelFg,
-                BorderBrush = new SolidColorBrush(Theme.Line),
-                BorderThickness = new Thickness(1),
+                BorderThickness = new Thickness(0),
                 HorizontalGridLinesBrush = new SolidColorBrush(Theme.Line),
                 ColumnHeaderStyle = Ui.HeaderStyle(),
                 ToolTip = help
@@ -1264,11 +1264,21 @@ namespace UIFramework
                 TableWidth.KeepWithin(grid);
             }
 
+            // What a table without rows says ("Nothing here yet", "Loading") stands under the column headers, inside the
+            // table's frame. Laid over the grid it covered them: a grid without rows is no taller than its headers.
             var empty = Ui.Note(Text.T("table.empty"));
             empty.HorizontalAlignment = HorizontalAlignment.Center;
-            var host = new Grid();
-            host.Children.Add(grid);
-            host.Children.Add(empty);
+            empty.Margin = new Thickness(8, 8, 8, 10);
+            var gridAndNote = new StackPanel();
+            gridAndNote.Children.Add(grid);
+            gridAndNote.Children.Add(empty);
+            var host = new Border
+            {
+                BorderBrush = new SolidColorBrush(Theme.Line),
+                BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(Theme.ContentBg),
+                Child = gridAndNote
+            };
 
             // The rows come from the game, asked off the window's thread (Patient): a game that takes its time leaves
             // "Loading" in the table instead of holding the window, and one that does not answer is said to have not.

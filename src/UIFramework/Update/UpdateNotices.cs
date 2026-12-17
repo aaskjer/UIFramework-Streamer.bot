@@ -462,9 +462,7 @@ namespace UIFramework
         {
             try
             {
-                if (!File.Exists(StatePath)) return new JObject();
-                using (var reader = new JsonTextReader(new StringReader(File.ReadAllText(StatePath))) { DateParseHandling = DateParseHandling.None })
-                    return JObject.Load(reader);
+                return File.Exists(StatePath) ? JsonText.Object(File.ReadAllText(StatePath)) : new JObject();
             }
             catch (Exception) { return new JObject(); }
         }

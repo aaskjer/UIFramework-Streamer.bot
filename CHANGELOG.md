@@ -6,6 +6,26 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.0.2] - 2026-12-17
+
+Two faults in how the settings window looks. The settings action stays 1.0.0, and the host block needs no refresh.
+
+### Fixed
+
+- **Empty tooltips.** A field without help showed an empty box when the mouse rested on it: a switch, a text or
+  template field, a button, a table, any kind. Such a field has no tooltip now, and the window opens none whose text
+  is empty.
+- **A table without rows** said "Nothing here yet.", "Asking the extension…" or that the extension did not answer
+  over its column headers, which hid their names. It says it under them now, inside the table's frame. A table with
+  rows looks as before.
+
+### Changed
+
+- **Inside the DLL, nothing to notice.** The JSON reader that leaves a date as text is one (`JsonText`), what both
+  forms of a list say and offer under their rows is one (`ListFooter`), and `ListFilter` no longer has a copy of
+  `ListMerge.IsColumn`. A known key without options of its own gets a copy of the conventions' options instead of
+  their list itself, which the window translated in place.
+
 ## [3.0.1] - 2026-12-14
 
 A project on an older settings action opens its settings again beside a project on the new one, and a later major

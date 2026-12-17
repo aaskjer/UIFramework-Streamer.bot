@@ -73,9 +73,7 @@ namespace UIFramework
         /// <summary>The spec JSON as an object; empty text is an empty object.</summary>
         public static JObject Root(string json)
         {
-            if (string.IsNullOrWhiteSpace(json)) return new JObject();
-            using (var reader = new JsonTextReader(new System.IO.StringReader(json)) { DateParseHandling = DateParseHandling.None })
-                return JObject.Load(reader);
+            return string.IsNullOrWhiteSpace(json) ? new JObject() : JsonText.Object(json);
         }
 
         public static WindowSpec Parse(JObject root, string settingsPath = null)

@@ -171,7 +171,7 @@ namespace UIFramework
 
         private static string KindOf(IList<SettingColumn> columns, string key) => columns?.FirstOrDefault(column => column.Key == key)?.Kind;
 
-        private static bool IsColumn(IList<SettingColumn> columns, string key) => columns != null && columns.Any(column => column.Key == key);
+        internal static bool IsColumn(IList<SettingColumn> columns, string key) => columns != null && columns.Any(column => column.Key == key);
 
         /// <summary>Whether the window's cell differs from the one it loaded. A property the window does not carry (the
         /// row editor writes its columns only) is no change, and a property no column shows compares as it is.</summary>

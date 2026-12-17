@@ -660,8 +660,11 @@ namespace UIFramework
 
         private static void OnToolTipOpening(object sender, ToolTipEventArgs e)
         {
-            if (sender is FrameworkElement element && element.ToolTip is string text && Owns(element))
-                element.ToolTip = Tip(text);
+            if (!(sender is FrameworkElement element) || !(element.ToolTip is string text) || !Owns(element))
+                return;
+            // An empty text opens no tooltip: it would be an empty box.
+            if (string.IsNullOrWhiteSpace(text)) e.Handled = true;
+            else element.ToolTip = Tip(text);
         }
 
         private static bool Owns(DependencyObject node)

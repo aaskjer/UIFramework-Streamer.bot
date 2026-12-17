@@ -131,8 +131,7 @@ namespace UIFramework
             JObject parsed;
             try
             {
-                using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
-                    parsed = JObject.Load(reader);
+                parsed = JsonText.Object(json);
             }
             catch (Exception ex)
             {
