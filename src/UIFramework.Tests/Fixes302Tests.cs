@@ -11,8 +11,8 @@ using Xunit;
 
 namespace UIFramework.Tests
 {
-    /// <summary>3.0.2: a field without help opens no empty tooltip, and what a table without rows says stands under
-    /// its column headers instead of over them.</summary>
+    /// <summary>3.0.2: a field without help opens no empty tooltip, what a table without rows says stands under its
+    /// column headers instead of over them, and a known key's options are its own copy.</summary>
     public class Fixes302Tests
     {
         private static void Sta(Action body)
@@ -130,6 +130,21 @@ namespace UIFramework.Tests
             }
             finally { window.Close(); }
         });
+
+        // ---- The conventions' options ------------------------------------------------------------------------
+
+        [Fact]
+        public void A_known_key_gets_its_own_copy_of_the_conventions_options()
+        {
+            // The window translates a setting's option labels in place; the conventions are shared by every window.
+            var known = Conventions.Default.Keys["cpBetMode"];
+            var setting = Conventions.Default.Complete(new Setting { Key = "cpBetMode" });
+            Assert.Equal(known.Options.Select(o => o.Value), setting.Options.Select(o => o.Value));
+            Assert.NotSame(known.Options, setting.Options);
+            string label = known.Options[0].Label;
+            setting.Options[0].Label = "Eingabe";
+            Assert.Equal(label, known.Options[0].Label);
+        }
 
         // ---- A table without rows ----------------------------------------------------------------------------
 

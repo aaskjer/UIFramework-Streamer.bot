@@ -108,7 +108,7 @@ namespace UIFramework
             panel.Children.Add(header);
             panel.Children.Add(_rows);
 
-            _emptyText = _fixedRows ? Text.T("list.fixed.empty") : _defaults != null && _defaults.Count > 0 ? Text.T("list.emptyDefaults") : Text.T("list.empty");
+            _emptyText = ListFooter.EmptyText(_fixedRows, _defaults);
             _empty = Ui.Note(_emptyText);
             _empty.Margin = new Thickness(0, 4, 0, 0);
             panel.Children.Add(_empty);
@@ -138,18 +138,7 @@ namespace UIFramework
                 buttons.Children.Add(add);
             }
             if (!_fixedRows && _defaults != null && _defaults.Count > 0)
-            {
-                var restore = Ui.TextButton(Text.T("list.restore"), false);
-                restore.ToolTip = Text.T("list.restore.tip");
-                AutomationProperties.SetName(restore, Text.T("list.restoreOf", label));
-                restore.Click += (sender, e) =>
-                {
-                    if (MessageBox.Show(Text.T("list.restore.confirm", label), Text.T("list.restore"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-                        return;
-                    Set(_defaults);
-                };
-                buttons.Children.Add(restore);
-            }
+                buttons.Children.Add(ListFooter.RestoreButton(label, () => Set(_defaults)));
             footer.Children.Add(buttons);
             panel.Children.Add(footer);
 
@@ -482,12 +471,7 @@ namespace UIFramework
                 rows++;
                 if (Filled(row)) usable++;
             }
-            _count.Text = needle.Length > 0 && shown != rows
-                ? Text.T("list.count.shown", shown, rows)
-                : rows == usable
-                    ? (usable == 1 ? Text.T("list.count.one") : Text.T("list.count.many", usable))
-                    : Text.T("list.count.filled", usable, rows);
-            _count.ToolTip = _fixedRows ? null : Text.T("list.count.tip");
+            ListFooter.ShowCount(_count, _fixedRows, needle.Length > 0 ? shown : rows, rows, usable);
         }
 
         private void Notify()

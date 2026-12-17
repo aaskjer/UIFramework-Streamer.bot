@@ -68,7 +68,7 @@ namespace UIFramework
         /// <summary>The settings the filter reads: left sides that are no column, and every <c>{key}</c>.</summary>
         public IEnumerable<string> Settings(IList<SettingColumn> columns) =>
             Conditions.Where(c => c.Op != null)
-                .SelectMany(c => (IsColumn(columns, c.Left) ? Enumerable.Empty<string>() : new[] { c.Left }).Concat(Keys(c.Value)))
+                .SelectMany(c => (ListMerge.IsColumn(columns, c.Left) ? Enumerable.Empty<string>() : new[] { c.Left }).Concat(Keys(c.Value)))
                 .Where(key => key.Length > 0).Distinct(StringComparer.Ordinal);
 
         /// <summary>Whether a row shows. <paramref name="setting"/> gives a setting's value as the window has it, null
@@ -106,8 +106,6 @@ namespace UIFramework
                     return have.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0;
             }
         }
-
-        private static bool IsColumn(IList<SettingColumn> columns, string key) => columns != null && columns.Any(column => column.Key == key);
 
         /// <summary>A value as the conditions compare it: text without the blanks around it, true or false, an array
         /// as its elements separated by commas.</summary>

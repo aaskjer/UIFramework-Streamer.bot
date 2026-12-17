@@ -188,8 +188,9 @@ namespace UIFramework
                 setting.Step = setting.Step ?? known.Step;
                 setting.Unit = setting.Unit ?? known.Unit;
                 setting.Factor = setting.Factor ?? known.Factor;
-                setting.Options = setting.Options ?? known.Options;
-                setting.Placeholders = setting.Placeholders ?? known.Placeholders;
+                // Copies: the window translates a setting's option labels in place, and the conventions are shared.
+                setting.Options = setting.Options ?? known.Options?.Select(o => o.Copy()).ToList();
+                setting.Placeholders = setting.Placeholders ?? known.Placeholders?.ToList();
                 setting.UnlimitedAtZero = setting.UnlimitedAtZero || known.UnlimitedAtZero;
                 // A key that belongs on a line with others (OBS connection, scene, source) sits there unless the game says otherwise.
                 setting.Row = setting.Row ?? known.Row;

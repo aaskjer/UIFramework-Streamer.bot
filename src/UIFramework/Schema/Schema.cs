@@ -41,10 +41,7 @@ namespace UIFramework
         {
             if (string.IsNullOrWhiteSpace(json))
                 throw new ArgumentException("The schema is empty.");
-            JObject root;
-            using (var reader = new JsonTextReader(new System.IO.StringReader(json)) { DateParseHandling = DateParseHandling.None })
-                root = JObject.Load(reader);
-            return Parse(root);
+            return Parse(JsonText.Object(json));
         }
 
         public static Schema Parse(JObject root)
@@ -410,7 +407,7 @@ namespace UIFramework
         {
             var copy = (Setting)MemberwiseClone();
             copy.Default = Default?.DeepClone();
-            copy.Options = Options?.Select(o => new SettingOption { Value = o.Value, Label = o.Label, Declared = o.Declared }).ToList();
+            copy.Options = Options?.Select(o => o.Copy()).ToList();
             copy.Placeholders = Placeholders?.ToList();
             copy.Shows = Shows?.ToDictionary(p => p.Key, p => p.Value.ToList(), StringComparer.Ordinal);
             copy.Columns = Columns?.Select(c => new SettingColumn { Key = c.Key, Kind = c.Kind, Label = c.Label, Platform = c.Platform, ReadOnly = c.ReadOnly }).ToList();
@@ -441,6 +438,8 @@ namespace UIFramework
         }
 
         public JToken ToJson() => Value == Label ? (JToken)Value : new JObject { ["value"] = Value, ["label"] = Label };
+
+        internal SettingOption Copy() => new SettingOption { Value = Value, Label = Label, Declared = Declared };
     }
 
     public sealed class SettingColumn
