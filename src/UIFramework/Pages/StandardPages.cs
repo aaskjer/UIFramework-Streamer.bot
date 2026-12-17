@@ -486,7 +486,8 @@ namespace UIFramework
 
                 help.Inlines.Clear();
                 help.Inlines.Add(new Run(current.Group) { FontWeight = FontWeights.SemiBold });
-                help.Inlines.Add(new Run("  ·  " + current.Help));
+                help.Inlines.Add(new Run("  ·  "));
+                Ui.AddHelpText(help.Inlines, current.Help);
 
                 tokens.Children.Clear();
                 // A locked message says why where its chips would be: a chip would write into a text nobody may edit.

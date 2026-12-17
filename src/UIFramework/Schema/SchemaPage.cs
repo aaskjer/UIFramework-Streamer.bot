@@ -498,7 +498,7 @@ namespace UIFramework
                     if (filter != null)
                         ctx.AfterBuild.Add(() => filter.Wire(ctx.Fields, ctx.Parts, columns, editor));
                     editor.Margin = new Thickness(0, 8, 0, 0);
-                    element = string.IsNullOrEmpty(help) ? (FrameworkElement)editor : Stack(Ui.Note(help), editor);
+                    element = string.IsNullOrEmpty(help) ? (FrameworkElement)editor : Stack(Ui.HelpNote(help), editor);
                     break;
                 }
                 default:
