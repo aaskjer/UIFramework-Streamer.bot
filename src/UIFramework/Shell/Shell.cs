@@ -166,8 +166,7 @@ namespace UIFramework
         }
 
         /// <summary>A WPF window needs a thread of its own in single-threaded apartment state, which the thread
-        /// pool does not hand out. Switching the theme or resetting to defaults closes the window and asks for a
-        /// new one: the whole tree is rebuilt in the other palette instead of being recoloured in place.</summary>
+        /// pool does not hand out.</summary>
         private void RunLoop(Action pump)
         {
             var update = Task.Run(() => Web.LatestRelease(_spec.GitHubRepo, _spec.Version, _log, _spec.LogPrefix));
@@ -250,7 +249,8 @@ namespace UIFramework
             }
 
             var settings = loaded.Settings;
-            // Every open resolves afresh, so a layout change made in the customise mode shows up after the rebuild.
+            // Resolved once more, on this thread: the texts are kept per window thread (Text), so two windows in
+            // different languages keep theirs. It costs a few milliseconds of the few hundred the window takes to open.
             if (_spec.Schema != null)
                 Entry.Prepare(_spec, _spec.Schema);
             var layout = _spec.Layout ?? LayoutFile.Load(_spec.SettingsPath, _spec.FilesBeside);

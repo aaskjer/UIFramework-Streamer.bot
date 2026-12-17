@@ -1047,7 +1047,9 @@ namespace UIFramework
             bool ownSwatch = swatchOf != null;
             swatchOf = swatchOf ?? Colours.ParseHexBrush;
             var box = SettingBox(label, key, (string.IsNullOrEmpty(tooltip) ? "" : tooltip + "\n") + Text.T("field.colour.tip"));
-            box.Width = 92;
+            // Room for "#80FF0000" and no more: at 92, three colours in a row went onto two lines in a window of the
+            // default width once its page scrolled.
+            box.Width = 84;
             box.HorizontalAlignment = HorizontalAlignment.Left;
 
             var swatch = new Border

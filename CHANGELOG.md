@@ -6,6 +6,16 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.0.3] - 2026-12-18
+
+Three colours in a row fit on one line again. The settings action stays 1.0.0, and the host block needs no refresh.
+
+### Fixed
+
+- **Three colours in a row** went onto two lines in a window of the default width once its page scrolled: the
+  scroll bar left too little room, and the third colour stood alone under the other two. A colour's box is 8 pixels
+  narrower now (84). It still shows every `#RRGGBB` whole, and a colour with an alpha such as `#80FF0000` as well.
+
 ## [3.0.2] - 2026-12-17
 
 Two faults in how the settings window looks. The settings action stays 1.0.0, and the host block needs no refresh.
