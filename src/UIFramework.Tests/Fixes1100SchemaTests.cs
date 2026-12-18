@@ -37,6 +37,15 @@ namespace UIFramework.Tests
             while (watch.ElapsedMilliseconds < milliseconds);
         }
 
+        /// <summary>Pumps until <paramref name="holds"/> is true, at most <paramref name="milliseconds"/>. For a question
+        /// that goes to another thread: on a busy machine (CI) that thread can be slow to start.</summary>
+        private static void PumpUntil(Func<bool> holds, int milliseconds = 5000)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!holds() && watch.ElapsedMilliseconds < milliseconds)
+                Pump(10);
+        }
+
         private const string Head = @"{ ""host"": ""demo"", ""version"": ""v1"", ""settings"": [ ";
 
         private static WindowSpec Prepared(string schemaJson)
@@ -121,6 +130,8 @@ namespace UIFramework.Tests
             var (_, parts, _) = Built(spec, game);
             parts.Boxes["preset"].Text = "medium";
             parts.Boxes["preset"].Text = "hard";
+            // On a busy machine the question for "hard" can start late; its answer still has to be the one shown.
+            PumpUntil(() => parts.Boxes["bet"].Text == "2");
             Assert.Equal("2", parts.Boxes["bet"].Text);
             Pump(Patient.QuickMs + 900);
             Assert.Equal(2, game.Asked.Count);
