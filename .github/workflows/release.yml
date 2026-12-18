@@ -22,10 +22,13 @@ concurrency:
 jobs:
   release:
     runs-on: windows-latest
+    # The tag reaches the scripts as a variable, not pasted into their text: a tag name is text from outside.
+    env:
+      TAG: ${{ github.ref_name }}
     steps:
       # The tag's own commit is built, not main's tip: a commit that landed on main after the tag never ships under
       # the tag's version. latest.json is written to main afterwards, in a step of its own.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -34,9 +37,9 @@ jobs:
         run: |
           git fetch origin main --quiet
           git merge-base --is-ancestor HEAD origin/main
-          if ($LASTEXITCODE -ne 0) { Write-Error "${{ github.ref_name }} is not on main; tag a commit of main." }
+          if ($LASTEXITCODE -ne 0) { Write-Error "$env:TAG is not on main; tag a commit of main." }
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
@@ -44,7 +47,7 @@ jobs:
         id: v
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:TAG
           $version = $tag.TrimStart('v')
           # Three numbers and nothing else: a pre-release tag (v1.0.0-rc1) stops here, before anything is published,
           # since the loader and latest.json know plain versions only.
@@ -117,7 +120,7 @@ jobs:
           $dll = 'src/UIFramework/bin/Release/net48/UIFramework.dll'
           # A re-run keeps the DLL the release has already: a rebuild can differ by a byte, and hosts would meet a
           # hash in latest.json that their download does not match.
-          gh release download '${{ github.ref_name }}' --pattern UIFramework.dll --output published.dll --clobber 2>$null
+          gh release download $env:TAG --pattern UIFramework.dll --output published.dll --clobber 2>$null
           if ($LASTEXITCODE -eq 0 -and (Test-Path published.dll)) {
             Write-Host 'The release has its UIFramework.dll already; it is kept.'
             $dll = 'published.dll'
@@ -129,7 +132,7 @@ jobs:
           Add-Content notes.md "`nSHA-256 of UIFramework.dll: ``$sha``"
 
       - name: Publish the release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: UIFramework.dll
           name: UIFramework v${{ steps.v.outputs.version }}
@@ -156,7 +159,7 @@ jobs:
             }
             $latest = [ordered]@{
               version     = $version
-              url         = 'https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/UIFramework.dll'
+              url         = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/UIFramework.dll"
               sha256      = '${{ steps.h.outputs.sha }}'
               minHostStub = $(if ('${{ steps.v.outputs.stub }}') { '${{ steps.v.outputs.stub }}' } elseif ($current -and $current.minHostStub) { $current.minHostStub } else { '0.1.0' })
               note        = 'Read by the loader in every host''s settings action. Written by .github/workflows/release.yml on a tag vX.Y.Z.'
@@ -167,7 +170,7 @@ jobs:
             git add $path
             git diff --cached --quiet
             if ($LASTEXITCODE -eq 0) { Write-Host 'latest.json already says this.'; exit 0 }
-            git commit -m "latest.json: ${{ github.ref_name }}" --quiet
+            git commit -m "latest.json: $env:TAG" --quiet
             git push origin HEAD:main
             if ($LASTEXITCODE -eq 0) { exit 0 }
             Write-Host "main moved meanwhile; trying again ($try)."
