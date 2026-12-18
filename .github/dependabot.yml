@@ -1,0 +1,21 @@
+# Pull requests for newer actions and test packages, once a week.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Streamer.bot loads 13.0.3 itself, and the DLL uses the one already loaded: it stays at Streamer.bot's version.
+      - dependency-name: Newtonsoft.Json
+    groups:
+      tests:
+        patterns: ['*']

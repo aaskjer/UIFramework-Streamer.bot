@@ -24,6 +24,7 @@
   <a href="https://github.com/aaskjer/UIFramework-Streamer.bot/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/aaskjer/UIFramework-Streamer.bot/ci.yml?branch=main&label=build" alt="Build"></a>
   <img src="https://img.shields.io/github/license/aaskjer/UIFramework-Streamer.bot" alt="License">
   <img src="https://img.shields.io/badge/chat%20games-8-orange" alt="Eight chat games built on it">
+  <img src="https://img.shields.io/badge/extensions-4-teal" alt="Four other extensions built on it">
 </p>
 
 <p align="center">
@@ -105,6 +106,13 @@ first use, checked against its published SHA-256, and offers new releases when t
 | [Hangman Game](https://github.com/aaskjer/Hangman-Game) | Hangman for the whole chat, with word imports and an overlay |
 | [RhymeTime](https://github.com/aaskjer/RhymeTime) | Find the rhyme, alone or as a chat battle |
 | [High-Low Game](https://github.com/aaskjer/High-Low-Game) | Higher or lower, with a scoreboard |
+
+| Extension | |
+|---|---|
+| [GameCheck](https://github.com/aaskjer/GameCheck) | Free and discounted games, demos and DLCs for any platform, posted to Discord |
+| [Better Stream Announcements](https://github.com/aaskjer/Better-Stream-Announcements) | Your streams and your friends' announced on Discord, Stoat and GameVox |
+| [Suggestions To](https://github.com/aaskjer/SuTo) | Your chat's ideas written down on Discord, Stoat or GameVox |
+| [OBS Notes](https://github.com/aaskjer/OBSNotes) | Your chat leaves notes in OBS for you |
 
 ## 🚀 Use it in your own project
 
