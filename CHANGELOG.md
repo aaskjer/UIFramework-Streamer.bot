@@ -8,7 +8,16 @@ to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
 ## [3.0.3] - 2026-12-18
 
-Three colours in a row fit on one line again. The settings action stays 1.0.0, and the host block needs no refresh.
+Three colours in a row fit on one line again, and a placeholder in a help text stands apart from the words around
+it. The settings action stays 1.0.0, and the host block needs no refresh.
+
+### Changed
+
+- **Placeholders in help texts.** "The currency's name in chat ({pointsName})." was hard to read: the round brackets
+  and the placeholder's braces ran into each other. A placeholder a help text names, `{name}`, `{/name}` or `%name%`,
+  now shows in a code font and the accent colour: in the tooltip, in the line under the field, in a note, above a
+  list and beside a message on the Messages page. Nothing to change in a project and no new syntax; `{{` and `}}`
+  stay as they are. The saved and translated texts, the search and what a screen reader says are unchanged.
 
 ### Fixed
 

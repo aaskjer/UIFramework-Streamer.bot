@@ -45,7 +45,7 @@ conventions cannot know.
 | `kind`         | no       | one of the kinds below; derived from `default` when missing                                 |
 | `page`         | no       | the page's id; the conventions or the window set it otherwise, the rest lands on `game`     |
 | `label`        | no       | shown above the field; known keys take it from the conventions                              |
-| `help`         | no       | one sentence, the field's tooltip (a tooltip has a fixed width and wraps); a line under the field once the user turns on *Help under fields* (customise bar, or the bulb of a locked window) |
+| `help`         | no       | one sentence, the field's tooltip (a tooltip has a fixed width and wraps); a line under the field once the user turns on *Help under fields* (customise bar, or the bulb of a locked window). A placeholder it names (`{name}`, `{/name}`, `%name%`) shows in a code font and the accent colour, in a note's text too; the text itself stays as written |
 | `min`, `max`   | no       | for `int`, `long`, `double`, `duration`, `percent`: a number outside is saved as the nearest limit, and the field then shows that value; a `min` below 0 lets a whole-number field take a minus |
 | `step`         | no       | the step of a `slider` over a range                                                          |
 | `unit`         | no       | in brackets behind the label (`s`, `%`, `px`); a slider shows it after its value, and a `percent` always says `%` |

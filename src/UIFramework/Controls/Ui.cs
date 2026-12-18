@@ -232,7 +232,7 @@ namespace UIFramework
             return block;
         }
 
-        /// <summary>A note whose http(s) addresses are links.</summary>
+        /// <summary>A note whose http(s) addresses are links and whose placeholders stand apart (<see cref="AddHelpText"/>).</summary>
         public static TextBlock NoteWithLinks(string text, Action<string> open)
         {
             var note = Note("");
@@ -241,7 +241,7 @@ namespace UIFramework
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text ?? "",
                 @"\[(?<words>[^\[\]\r\n]+)\]\((?<to>https?://[^\s)]+)\)|https?://[^\s)\]>""']+"))
             {
-                if (m.Index > at) note.Inlines.Add(new Run(text.Substring(at, m.Index - at)));
+                if (m.Index > at) AddHelpText(note.Inlines, text.Substring(at, m.Index - at));
                 bool worded = m.Groups["to"].Success;
                 string url = worded ? m.Groups["to"].Value : m.Value.TrimEnd('.', ',', ';', ':');
                 var link = new Hyperlink { Foreground = new SolidColorBrush(Theme.AccentText), Cursor = Cursors.Hand, ToolTip = url };
@@ -250,7 +250,7 @@ namespace UIFramework
                 note.Inlines.Add(link);
                 at = m.Index + (worded ? m.Length : url.Length);
             }
-            if (at < (text ?? "").Length) note.Inlines.Add(new Run(text.Substring(at)));
+            if (at < (text ?? "").Length) AddHelpText(note.Inlines, text.Substring(at));
             return note;
         }
 
@@ -679,15 +679,57 @@ namespace UIFramework
             return false;
         }
 
-        /// <summary>A tooltip of a fixed width that wraps its text.</summary>
-        public static ToolTip Tip(string text) => new ToolTip
+        /// <summary>A tooltip of a fixed width that wraps its text; the placeholders in it stand apart
+        /// (<see cref="AddHelpText"/>).</summary>
+        public static ToolTip Tip(string text)
         {
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = ToolTipWidth, FontSize = 12, Foreground = Theme.LabelFg },
-            MaxWidth = ToolTipWidth + 20,
-            Background = new SolidColorBrush(Theme.PopupBg),
-            BorderBrush = new SolidColorBrush(Theme.LineStrong),
-            Padding = new Thickness(9, 6, 9, 7)
-        };
+            return new ToolTip
+            {
+                Content = WithHelpText(new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = ToolTipWidth, FontSize = 12, Foreground = Theme.LabelFg }, text),
+                MaxWidth = ToolTipWidth + 20,
+                Background = new SolidColorBrush(Theme.PopupBg),
+                BorderBrush = new SolidColorBrush(Theme.LineStrong),
+                Padding = new Thickness(9, 6, 9, 7)
+            };
+        }
+
+        // ---- Placeholders in help texts ----------------------------------------------------------------
+        // "The currency's name in chat ({pointsName})." read as one tangle of brackets. A placeholder a help text
+        // names is shown in the code font and the accent colour instead, with no syntax for the project to learn:
+        // {name}, {/name} (the end of a part a message can wrap) and %name% (the percent style). {{ and }} are no
+        // placeholders. Only the look changes: the text stays as written, and a screen reader hears it as before.
+        // A block made of runs has an empty Text, so a text without a placeholder is set as its Text, as it was.
+
+        /// <summary>The Tag of a placeholder's run in a help text.</summary>
+        public const string PlaceholderTag = "uiframework.placeholder";
+
+        private static readonly System.Text.RegularExpressions.Regex PlaceholderInText = new System.Text.RegularExpressions.Regex(
+            @"(?<!\{)\{/?[A-Za-z0-9_]+\}(?!\})|%[A-Za-z][A-Za-z0-9_]*%", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>Adds a help text to a block's inlines, each placeholder in it as a run of its own in the code font
+        /// and the accent colour.</summary>
+        public static void AddHelpText(System.Windows.Documents.InlineCollection inlines, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            int at = 0;
+            foreach (System.Text.RegularExpressions.Match m in PlaceholderInText.Matches(text))
+            {
+                if (m.Index > at) inlines.Add(new Run(text.Substring(at, m.Index - at)));
+                inlines.Add(new Run(m.Value) { FontFamily = new FontFamily("Consolas"), Foreground = new SolidColorBrush(Theme.AccentText), Tag = PlaceholderTag });
+                at = m.Index + m.Length;
+            }
+            if (at < text.Length) inlines.Add(new Run(text.Substring(at)));
+        }
+
+        /// <summary>A note whose placeholders stand apart, as in a tooltip: a help text shown on the page.</summary>
+        public static TextBlock HelpNote(string text) => WithHelpText(Note(""), text);
+
+        private static TextBlock WithHelpText(TextBlock block, string text)
+        {
+            if (PlaceholderInText.IsMatch(text ?? "")) AddHelpText(block.Inlines, text);
+            else block.Text = text;
+            return block;
+        }
 
         public static ControlTemplate ComboTemplate()
         {
