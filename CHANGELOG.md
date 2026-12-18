@@ -8,12 +8,17 @@ to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
 ## [3.2.0] - 2026-12-18
 
-The customise mode puts a field into another section or a new one, and a section can keep its fields while it moves
-as a whole. Two sections of one name on two tabs no longer share their entry in the layout file. The settings action
-stays 1.0.1. The host block's `Section` takes `keepFields`; a project refreshes it only to declare that.
+The customise mode takes back its last change, puts a field into another section or a new one, stands sections one
+under the other beside a taller one, and a section can keep its fields while it moves as a whole. Two sections of one
+name on two tabs no longer share their entry in the layout file. The settings action stays 1.0.1. The host block's
+`Section` takes `keepFields`; a project refreshes it only to declare that.
 
 ### Added
 
+- **Undo in the customise mode.** Ctrl+Z, or the new arrow in the mode's bar, takes back the last change: the
+  layout file and a language of the user's own go back to how they were before it, and the window shows the page the
+  change was made on. It goes back up to 50 changes, one at a time, a *Reset layout* too; *Done* ends them. In a text
+  box Ctrl+Z still takes back the typing. *Reset layout* has the arrow of the footer's *Reset all* now.
 - **Move to section.** A field's menu in the customise mode lists the other sections of its page (on a page with
   tabs, of its tab) and puts the field at the end of the one picked. *New section…* asks for a name and starts a
   section with the field, right under the one it was in. The name of a section the extension declares, as shown or
@@ -25,6 +30,10 @@ stays 1.0.1. The host block's `Section` takes `keepFields`; a project refreshes 
   shows the bond. A project declares it with `.Section("SteamGrid DB", keepFields: true)` (in the schema
   `window.sections: [ { "name", "keepFields": true } ]`); the user turns it off or on per section, kept in the layout
   file as `keepFields`.
+- **Sections one under the other beside a taller one.** On a line of sections side by side, a section dropped on
+  the top or bottom half of another goes above or under it in its column, instead of onto a line of its own above or
+  below the whole line. Beside a tall section, two short ones can stand one under the other. The layout file keeps it
+  as `under` with the section; *Move up*, *Move down* and *On a line of its own* still take a section out of the line.
 
 ### Fixed
 
@@ -39,8 +48,8 @@ stays 1.0.1. The host block's `Section` takes `keepFields`; a project refreshes 
 
 ### Docs
 
-- `docs/Customize.md`: *Move to section*, *New section…*, sections that keep their fields, the sections of a page
-  with tabs and `keepFields` in the layout file. `docs/Schema.md`: `keepFields` on a section.
+- `docs/Customize.md`: undo, *Move to section*, *New section…*, sections one under the other in a column, sections
+  that keep their fields, the sections of a page with tabs, and `under` and `keepFields` in the layout file. `docs/Schema.md`: `keepFields` on a section.
 
 ## [3.1.0] - 2026-12-18
 

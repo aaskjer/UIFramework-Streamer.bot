@@ -378,8 +378,9 @@ public static class Customize
         };
         scroll.Drop += (s, e) =>
         {
-            // A whole section: over another one, beside it (its left or right quarter) or above or below its line;
-            // over the fields without a heading or a gap, between the sections there, on a line of its own.
+            // A whole section: over another one, beside it (its left or right quarter), or above or under it: in its
+            // column where it stands beside others, else above or below its line; over the fields without a heading
+            // or a gap, between the sections there, on a line of its own.
             string section = Dragged(ctx, e.Data, SectionFormat);
             if (section != null)
             {
@@ -390,7 +391,10 @@ public static class Customize
                 if (onto != null)
                 {
                     DropZone zone = Zone(onto, e.GetPosition(onto));
-                    moved = PlaceSection(ctx, pageId, section, ((SectionMark)onto.Tag).Head, zone == DropZone.Left || zone == DropZone.Above, zone == DropZone.Left || zone == DropZone.Right);
+                    string other = ((SectionMark)onto.Tag).Head;
+                    moved = zone == DropZone.Left || zone == DropZone.Right
+                        ? PlaceSection(ctx, pageId, section, other, zone == DropZone.Left, true)
+                        : StackSection(ctx, pageId, section, other, zone == DropZone.Above);
                 }
                 else
                 {
@@ -774,35 +778,80 @@ public static class Customize
         return lines;
     }
 
+    /// <summary>The page's sections as text, to tell whether a move changed them: lines, the columns of each ("|"),
+    /// the sections under another one ("/").</summary>
     private static string Shape(IEnumerable<List<SectionRun>> lines) =>
-        string.Join("\n", lines.Select(l => string.Join("|", l.Select(r => string.Join(",", r.Fields.Select(f => f.Key))))));
+        string.Join("\n", lines.Select(l => string.Concat(l.Select((r, i) =>
+            (i == 0 ? "" : r.Under ? "/" : "|") + string.Join(",", r.Fields.Select(f => f.Key))))));
+
+    /// <summary>The lines as the page draws them: the first section of a line is under none, and a line of one
+    /// column is sections one under the other, each a line of its own.</summary>
+    private static List<List<SectionRun>> Normal(IEnumerable<List<SectionRun>> lines)
+    {
+        var normal = new List<List<SectionRun>>();
+        foreach (List<SectionRun> line in lines.Where(l => l.Count > 0))
+        {
+            line[0].Under = false;
+            if (line.Count(r => !r.Under) > 1)
+            {
+                normal.Add(line);
+                continue;
+            }
+            foreach (SectionRun run in line)
+            {
+                run.Under = false;
+                normal.Add([run]);
+            }
+        }
+        return normal;
+    }
+
+    /// <summary>The lines without a section. A section that stood under it heads its column then; the section
+    /// itself is under none until it is put somewhere.</summary>
+    private static List<List<SectionRun>> Without(List<SectionRun> runs, SectionRun moved)
+    {
+        int at = runs.IndexOf(moved);
+        if (!moved.Under && at + 1 < runs.Count && runs[at + 1].Line == moved.Line)
+            runs[at + 1].Under = false;
+        moved.Under = false;
+        return SectionLines(runs.Where(r => r != moved));
+    }
 
     /// <summary>Writes the page's sections as these lines have them: an order for every field, and for every
-    /// section the line it shares (a row named after the line's first field) or none. Nothing is written, and
-    /// false returned, when that is how the page is already.</summary>
-    private static bool WriteSections(PageContext ctx, string pageId, List<SectionRun> was, List<List<SectionRun>> lines)
+    /// section the line it shares (a row named after the line's first field) or none, and whether it stands under
+    /// the one before it there. Nothing is written, and false returned, when that is how the page was already
+    /// (<paramref name="was"/>, its <see cref="Shape"/> before the move).</summary>
+    private static bool WriteSections(PageContext ctx, string pageId, string was, List<List<SectionRun>> lines)
     {
-        lines = lines.Where(l => l.Count > 0).ToList();
-        if (Shape(lines) == Shape(SectionLines(was)))
+        lines = Normal(lines);
+        if (Shape(lines) == was)
             return false;
         int order = 0;
         foreach (List<SectionRun> line in lines)
         {
-            string row = line.Count > 1 ? $"row-{line[0].Fields[0].Key}" : null;
+            WriteLine(ctx, pageId, line);
             foreach (SectionRun run in line)
-            {
-                if (run.Id != null)
-                    ctx.Layout.SetSection(pageId, run.Tab, run.Id, "row", row);
                 foreach (Setting field in run.Fields)
                     ctx.Layout.SetField(field.Key, "order", order++ * 10);
-            }
         }
         return true;
     }
 
-    /// <summary>Puts a section (by its first field) before or after another. Beside it: on that section's line.
-    /// Above or below it: on a line of its own, above or below the whole line the other is on. The fields before
-    /// the page's first heading stay on top. False when nothing moved.</summary>
+    /// <summary>Writes the row of a line's sections and which of them stand under another one.</summary>
+    private static void WriteLine(PageContext ctx, string pageId, List<SectionRun> line)
+    {
+        string row = line.Count > 1 ? $"row-{line[0].Fields[0].Key}" : null;
+        foreach (SectionRun run in line.Where(r => r.Id != null))
+        {
+            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "row", row);
+            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "under", run.Under ? true : null);
+        }
+    }
+
+    /// <summary>Puts a section (by its first field) before or after another. Beside it: on that section's line, in a
+    /// column of its own left or right of that one's. Above or below it: on a line of its own, above or below the
+    /// whole line the other is on. The fields before the page's first heading stay on top. False when nothing
+    /// moved.</summary>
     public static bool PlaceSection(PageContext ctx, string pageId, string head, string target, bool before, bool beside)
     {
         if (pageId == "messages")
@@ -812,15 +861,59 @@ public static class Customize
         // Each tab has its own sections: one stays on its tab.
         if (moved == null || onto == null || moved == onto || moved.Title == null || moved.Tab != onto.Tab)
             return false;
-        List<List<SectionRun>> lines = SectionLines(runs.Where(r => r != moved));
+        string was = Shape(SectionLines(runs));
+        List<List<SectionRun>> lines = Without(runs, moved);
         int at = lines.FindIndex(l => l.Contains(onto));
         if (onto.Title == null)
             lines.Insert(at + 1, [moved]);
         else if (beside)
-            lines[at].Insert(lines[at].IndexOf(onto) + (before ? 0 : 1), moved);
+        {
+            // Beside the whole column the other one is in.
+            List<SectionRun> line = lines[at];
+            int i = line.IndexOf(onto);
+            if (before)
+                while (i > 0 && line[i].Under)
+                    i--;
+            else
+                for (i++; i < line.Count && line[i].Under; i++)
+                {
+                }
+            line.Insert(i, moved);
+        }
         else
             lines.Insert(before ? at : at + 1, [moved]);
-        return WriteSections(ctx, pageId, runs, lines);
+        return WriteSections(ctx, pageId, was, lines);
+    }
+
+    /// <summary>Puts a section (by its first field) above or under another in that one's column, where that one
+    /// stands beside others on its line; elsewhere above or below the other's line, as <see cref="PlaceSection"/>
+    /// does. False when nothing moved.</summary>
+    public static bool StackSection(PageContext ctx, string pageId, string head, string target, bool before)
+    {
+        if (pageId == "messages")
+            return false;
+        List<SectionRun> runs = RunsOn(ctx, pageId);
+        SectionRun moved = RunOf(runs, head), onto = RunOf(runs, target);
+        if (moved == null || onto == null || moved == onto || moved.Title == null || moved.Tab != onto.Tab)
+            return false;
+        if (onto.Title == null || onto.Columns < 2)
+            return PlaceSection(ctx, pageId, head, target, before, false);
+        string was = Shape(SectionLines(runs));
+        List<List<SectionRun>> lines = Without(runs, moved);
+        List<SectionRun> line = lines.First(l => l.Contains(onto));
+        int at = line.IndexOf(onto);
+        if (before)
+        {
+            moved.Under = onto.Under;
+            onto.Under = true;
+            line.Insert(at, moved);
+        }
+        else
+        {
+            moved.Under = true;
+            line.Insert(at + 1, moved);
+        }
+        return WriteSections(ctx, pageId, was, lines);
     }
 
     /// <summary>The lines after a section moved one line up or down: out of the line it shares, to just above or
@@ -833,7 +926,7 @@ public static class Customize
         int at = lines.FindIndex(l => l.Contains(moved));
         if (lines[at].Count > 1)
         {
-            lines[at].Remove(moved);
+            lines = Without(runs, moved);
             lines.Insert(by < 0 ? at : at + 1, [moved]);
             return lines;
         }
@@ -850,12 +943,14 @@ public static class Customize
     public static bool StepSection(PageContext ctx, string pageId, string head, int by)
     {
         List<SectionRun> runs = RunsOn(ctx, pageId);
+        string was = Shape(SectionLines(runs));
         List<List<SectionRun>> lines = Stepped(runs, RunOf(runs, head), by);
-        return lines != null && WriteSections(ctx, pageId, runs, lines);
+        return lines != null && WriteSections(ctx, pageId, was, lines);
     }
 
-    /// <summary>The lines after a section went to the end of the line above its own, or (<paramref name="alone"/>)
-    /// out of the line it shares to one of its own below. Null when that cannot be.</summary>
+    /// <summary>The lines after a section went to the end of the line above its own, in a column of its own there,
+    /// or (<paramref name="alone"/>) out of the line it shares to one of its own below. Null when that cannot
+    /// be.</summary>
     private static List<List<SectionRun>> Sided(List<SectionRun> runs, SectionRun moved, bool alone)
     {
         if (moved == null || moved.Title == null)
@@ -866,13 +961,13 @@ public static class Customize
         {
             if (lines[at].Count < 2)
                 return null;
-            lines[at].Remove(moved);
+            lines = Without(runs, moved);
             lines.Insert(at + 1, [moved]);
             return lines;
         }
         if (at == 0 || lines[at - 1][0].Title == null || lines[at - 1][0].Tab != moved.Tab)
             return null;
-        lines[at].Remove(moved);
+        lines = Without(runs, moved);
         lines[at - 1].Add(moved);
         return lines;
     }
@@ -881,8 +976,9 @@ public static class Customize
     public static bool SideSection(PageContext ctx, string pageId, string head, bool alone)
     {
         List<SectionRun> runs = RunsOn(ctx, pageId);
+        string was = Shape(SectionLines(runs));
         List<List<SectionRun>> lines = Sided(runs, RunOf(runs, head), alone);
-        return lines != null && WriteSections(ctx, pageId, runs, lines);
+        return lines != null && WriteSections(ctx, pageId, was, lines);
     }
 
     /// <summary>Moves a section with all its fields to the end of another page. The fields keep the rows they
@@ -893,9 +989,10 @@ public static class Customize
         SectionRun moved = RunOf(runs, head);
         if (moved == null || moved.Title == null || targetPage == pageId || targetPage == "messages")
             return false;
-        var left = runs.Where(r => r.Line == moved.Line && r != moved).ToList();
-        if (left.Count == 1 && left[0].Id != null)
-            ctx.Layout.SetSection(pageId, left[0].Tab, left[0].Id, "row", null);
+        // The line it leaves: a section under it heads its column, and what is left of one column is lines of their own.
+        int line = moved.Line;
+        foreach (List<SectionRun> left in Normal(Without(runs, moved).Where(l => l.Any(r => r.Line == line)).ToList()))
+            WriteLine(ctx, pageId, left);
         // A heading the layout file keeps goes along (a window that names its language), and so does the bond to its
         // fields, to the tab the section lands on there.
         string title = ctx.Layout.SectionOf(pageId, moved.Tab, moved.Id)?.Title;
@@ -1083,8 +1180,8 @@ public static class Customize
     }
 
     /// <summary>A section with its fields in the customise mode: what a dragged section is dropped on. An accent
-    /// edge shows where it would go: left or right of this one on the same line, above or below it on a line of
-    /// its own. The drop itself is taken by the page (see AcceptDrops).</summary>
+    /// edge shows where it would go: left or right of this one on the same line, above or under it (in its column
+    /// where it stands beside others, else on a line of its own). The drop itself is taken by the page (see AcceptDrops).</summary>
     public static FrameworkElement WrapSection(PageContext ctx, SectionRun run, Panel content)
     {
         string head = run.Fields[0].Key;
@@ -1156,8 +1253,8 @@ public static class Customize
         {
             if (child is Border b && b.Tag is SectionMark)
                 yield return b;
-            else if (child is Grid columns)
-                foreach (Border nested in Blocks(columns))
+            else if (child is Grid || (child is DockPanel column && Equals(column.Tag, SchemaPage.ColumnTag)))
+                foreach (Border nested in Blocks((Panel)child))
                     yield return nested;
         }
     }
@@ -1700,7 +1797,7 @@ public static class Customize
         new(Colours.TryParseSolid(text, out Color colour) ? colour : string.IsNullOrWhiteSpace(text) ? Theme.DefaultAccent : Theme.Accent);
 
     /// <summary>The customise mode's bar under the header: the accent, the language, the help-lines switch, the
-    /// count of changes, and buttons to reset the layout, export and import the settings (where given), open the
+    /// count of changes, and buttons to take back the last change, reset the layout, export and import the settings (where given), open the
     /// layout file and finish (<paramref name="done"/>).</summary>
     public static FrameworkElement Bar(PageContext ctx, Action done, Action exportSettings = null, Action importSettings = null)
     {
@@ -1812,7 +1909,17 @@ public static class Customize
         };
 
         // Icon buttons like the footer's: the texts are their tooltips, so the bar stays one row wide.
-        Button reset = Ui.IconButton(Icons.Undo, Icons.Font, Text.T("cust.resetLayout"));
+        Button undo = Ui.IconButton(Icons.Undo, Icons.Font, Text.T("cust.undo"));
+        if (History(ctx).Count == 0)
+        {
+            undo.IsEnabled = false;
+            undo.Opacity = 0.45;
+            ToolTipService.SetShowOnDisabled(undo, true);
+            undo.ToolTip = $"{Text.T("cust.undo")}\n{Text.T("cust.undo.none")}";
+        }
+        undo.Click += (s, e) => Undo(ctx);
+        // The arrow of the footer's Reset all: the undo button has the one that turns back.
+        Button reset = Ui.IconButton(Icons.Reset, Icons.Font, Text.T("cust.resetLayout"));
         // Nothing to take back: the button says so by being greyed, instead of doing nothing when clicked.
         if (ctx.Layout.ChangeCount == 0)
         {
@@ -1848,11 +1955,12 @@ public static class Customize
         if (language != null)
             choices.Children.Add(Beside(Text.T("cust.language"), language, 12));
         var controls = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        foreach (Button button in new[] { reset, export, import, open })
+        foreach (Button button in new[] { undo, reset, export, import, open })
         {
             button.Margin = new Thickness(1, 0, 1, 0);
             button.Foreground = Theme.LabelFg;
         }
+        controls.Children.Add(undo);
         controls.Children.Add(reset);
         if (exportSettings != null)
             controls.Children.Add(export);
@@ -1943,16 +2051,19 @@ public static class Customize
         }
     }
 
-    /// <summary>Writes the layout file, before it the user's own language when a name went into it, and builds the
-    /// window again on the given page (null: the one in front).</summary>
+    /// <summary>Writes the layout file, before it the user's own language when a name went into it, keeps how they
+    /// were for the undo, and builds the window again on the given page (null: the one in front).</summary>
     private static void Commit(PageContext ctx, string pageId, OwnLanguage own = null)
     {
+        CustomizeHistory history = History(ctx);
+        string before = ctx.Layout.Saved;
         try
         {
             own?.Save();
         }
         catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
         {
+            history.Settle();
             Say(Text.T("cust.lang.failed", ex.Message));
             return;
         }
@@ -1962,10 +2073,47 @@ public static class Customize
         }
         catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
         {
+            history.Settle();
             MessageBox.Show(Text.T("cust.layoutFailed.text", ex.Message), Text.T("cust.layoutFailed.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        history.Add(before, ctx.Layout.Saved, ctx.PageInFront?.Invoke() ?? pageId);
         ctx.Reopen?.Invoke(pageId);
+    }
+
+    /// <summary>The customise mode's undo, begun the first time the mode asks for it: with the files of the user's
+    /// own languages where the window keeps them.</summary>
+    private static CustomizeHistory History(PageContext ctx) =>
+        ctx.Spec.History ??= CustomizeHistory.Begin(KeepsLanguages(ctx.Spec) ? ctx.Layout.Folder : null);
+
+    /// <summary>How many changes of the customise mode <see cref="Undo"/> can take back.</summary>
+    public static int UndoCount(PageContext ctx) => ctx.Spec?.History?.Count ?? 0;
+
+    /// <summary>Takes back the customise mode's last change (Ctrl+Z, the undo button of its bar): the layout file
+    /// and the files of the user's own languages as they were before it, a whole reset of the layout too. The
+    /// window is built again on the page that was in front when the change was made. False where there is nothing
+    /// to take back, or the files could not be written (the user is told why).</summary>
+    public static bool Undo(PageContext ctx)
+    {
+        CustomizeHistory history = ctx.Spec?.History;
+        CustomizeHistory.Step step = history?.Last;
+        if (step == null)
+            return false;
+        try
+        {
+            history.PutBack(step);
+            ctx.Layout.Restore(step.Layout);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+        {
+            history.Settle();
+            MessageBox.Show(Text.T("cust.layoutFailed.text", ex.Message), Text.T("cust.layoutFailed.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        history.DropLast();
+        history.Settle();
+        ctx.Reopen?.Invoke(step.Page);
+        return true;
     }
 
     private static MenuItem Item(string header, Action click)

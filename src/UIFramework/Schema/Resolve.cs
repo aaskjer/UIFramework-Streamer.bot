@@ -553,7 +553,7 @@ public static class Resolve
         }
 
         // 6. The user's layout for the sections, by the page and the tab each field ended up on: the line a section
-        // shares with others, whether its fields stay in it, and a heading of the user's where the names go into no
+        // shares with others and its column there, whether its fields stay in it, and a heading of the user's where the names go into no
         // language of their own. In the customise mode, where every field has its tab and the file is written, what
         // the file says about a section of a page with tabs by the page alone goes to the section of that name on each
         // tab, so that two sections of one name on two tabs are kept apart from then on.
@@ -565,6 +565,7 @@ public static class Resolve
         {
             LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
             setting.SectionRow = its?.Row;
+            setting.SectionUnder = its?.Under == true;
             setting.SectionKeepsFields = setting.SectionId != null && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page)));
             if (its?.Title != null)
                 setting.Section = its.Title;

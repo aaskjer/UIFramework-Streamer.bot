@@ -61,6 +61,9 @@ public sealed class WindowSpec
     /// page without tabs. Set by <see cref="Resolve"/>.</summary>
     internal Func<string, string, string> TabOf;
 
+    /// <summary>The customise mode's undo: the changes it can take back. Null outside the mode.</summary>
+    internal CustomizeHistory History;
+
     /// <summary>Fixed sample values for the chat preview, by placeholder. Live ones (points name, amounts)
     /// are added by <see cref="Resolve"/>.</summary>
     public readonly Dictionary<string, string> Samples = new(StringComparer.Ordinal);

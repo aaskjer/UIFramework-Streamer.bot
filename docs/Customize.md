@@ -33,14 +33,19 @@ fields stay the user's.
   Values cannot be edited in the mode.
 - **Sections** have a handle `⋮⋮` at their heading, which moves the heading with every field under it. Dropped on
   the left or right edge of another section, a section goes beside it, the two in columns of the same width (an
-  accent edge shows which side); dropped on its top or bottom half, above or below it on a line of its own, and
-  above or below the whole line where that section shares one. Over the fields before the first heading or a gap
-  it lands between the sections there; those fields stay on top. Dropped on a page in the rail, it moves to the end
+  accent edge shows which side); dropped on its top or bottom half, above or under it. Where that section stands
+  beside others, that is in its column: beside a tall section, two short ones stand one under the other. The last
+  section of a column reaches down to the end of the line, so a drop anywhere below it puts the dragged one under
+  it. A section on a line of its own takes the dragged one above or below it, on a line of its own too. To take a
+  section out of a line onto one of its own, use *Move up*, *Move down* or *On a line of its own*, or drop it on a
+  section of another line. Over the fields before the first heading or a gap it lands between the sections there;
+  those fields stay on top. Dropped on a page in the rail, it moves to the end
   of that page with all its fields. In a section that stands beside another, two numbers share a line instead of
   three and a switch has a line to itself; beside two others a number has one too. A window too narrow for the
   columns (less than about 180 pixels each) shows the sections under each other until there is room again.
   Right-click the heading: *Rename* (a double click or F2 does the same), *Move to page*, *Move up*, *Move down*
-  (one line at a time; out of a line it shares first), *Beside the section above*, *On a line of its own*,
+  (one line at a time; out of a line it shares first), *Beside the section above* (in a column of its own at the
+  end of that line), *On a line of its own*,
   *Keep its fields in it*, *Reset this section*. The messages on the Messages page have no sections to move.
 - **A section that keeps its fields** has a lock behind its heading. Its fields can be sorted within it, but none
   leaves it and no other field joins it: not by a drop, a step with Alt+Up or Alt+Down, *Move to page* or *Move to
@@ -70,14 +75,15 @@ fields stay the user's.
 - **Hidden things** stay in view in the mode, half-transparent, so they can be shown again: a hidden field with
   the note `hidden`, a hidden page in the rail. Fields the extension hides by itself are among them and can be
   shown the same way. A hidden field keeps its value in the settings file.
-- **The bar at the top** holds, in one row, the accent colour, the language, four icon buttons named by their
+- **The bar at the top** holds, in one row, the accent colour, the language, five icon buttons named by their
   tooltips, and *Done*. The accent colour tints the blue buttons, switches that are on, the active page in the
   rail, links and the bar itself. It holds for this extension's windows, since it is kept in the extension's
   layout file, and is taken once the picker closes or typing pauses: a hex code `#RRGGBB` or `#RGB`, or a
   colour's name such as `red`, `blue`, `yellow`; a code with an alpha is not taken. The language is picked by its
   own name (English, Deutsch, Español, Français, Português (Brasil) …); a language of the user's own stands under
   them by the name the user gave it, and a right-click on the language has *New language*, *Rename this language*,
-  *Open its file* and *Delete this language*. The buttons: *Reset layout* takes back
+  *Open its file* and *Delete this language*. The buttons: *Undo* (Ctrl+Z) takes back the last change, see
+  below. *Reset layout* takes back
   every moved and hidden page and field, every moved section, every changed icon, the names the layout file keeps
   and the help under the fields, while the theme, the accent colour, the language and the names in a language of
   the user's own stay; it is greyed while there is nothing to take back. *Export* and
@@ -91,6 +97,13 @@ fields stay the user's.
 After every change the window's content is rebuilt in place, on the same page and at the same scroll position.
 A change that concerns another page (a field moved there, a page renamed or moved in the rail) brings that page up
 instead. The window itself stays where it is.
+
+**Undo.** Ctrl+Z, or the arrow at the left of the bar's buttons, takes back the last change: the layout file, and
+the file of a language of the user's own, go back to how they were before it, and the window shows the page that
+was in front when the change was made. It goes back one change at a time, up to the last 50, a *Reset layout* or a
+new, renamed or deleted language of the user's own included. In a text box Ctrl+Z takes back the typing there
+instead. The changes to take back last while the mode is on; *Done* ends them. The button is greyed while there
+is nothing to take back.
 
 <p align="center"><img src="images/help-lines-dark.png" width="420" alt="The demo's Game page with the help as a line under each field"></p>
 
@@ -192,6 +205,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `fields.<key>.row`             | the line the field sits on, beside the fields with the same name; `""` puts it on a line of its own, out of a row the extension declared |
 | `fields.<key>.label`, `.section` | the label, where the layout file keeps it (above), and the section the field was moved into, by the name the extension declares |
 | `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out for a section on a line of its own. On a page with tabs the sections of each tab stand under `sections.<page>/<tab>`; what a file from before 3.2.0 holds under `sections.<page>` goes to the section of that name on every tab of the page when the customise mode is next turned on |
+| `sections.<page>.<name>.under` | `true`: on such a line the section stands under the one before it, in that one's column, instead of in a column of its own. Taken only on a line of two columns or more, and never for the first section of a line |
 | `sections.<page>.<name>.title` | the section's heading, where the layout file keeps the names (above)         |
 | `sections.<page>.<name>.keepFields` | `true`: the section's fields stay in it in the customise mode and no other field joins it; `false`: they move freely where the extension declares otherwise. Left out: as declared |
 | `fields.<key>.hidden`          | `true`: the field is gone, its value stays in the settings file; `false`: a field the extension hides is shown |

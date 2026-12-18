@@ -271,6 +271,9 @@ public sealed class Setting
     /// in the layout file): sections naming the same row, one after the other, stand side by side. Filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>
     public string SectionRow;
+    /// <summary>On such a line: the section stands under the one before it, in that one's column
+    /// (<c>sections.&lt;page&gt;.&lt;id&gt;.under</c>). Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    public bool SectionUnder;
     /// <summary>Whether the field's section keeps its fields in the customise mode: the user's layout
     /// (<c>sections.&lt;page&gt;.&lt;id&gt;.keepFields</c>), else the window's declaration (<c>keepFields</c>). Filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>

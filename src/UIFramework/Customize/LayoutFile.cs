@@ -36,6 +36,10 @@ public sealed class LayoutFile
     /// window starts from defaults and writes nothing over it, since what it holds is fine.</summary>
     public bool Unreadable { get; private set; }
 
+    /// <summary>The file's text as it was last read or written: what the customise mode's undo goes back to
+    /// (<see cref="CustomizeHistory"/>).</summary>
+    internal string Saved { get; private set; }
+
     /// <param name="settingsPath">The project's settings file.</param>
     /// <param name="beside">Next to the settings file itself, where a settings action before 0.4.0 looks for it,
     /// instead of in the folder UIFramework there.</param>
@@ -96,6 +100,7 @@ public sealed class LayoutFile
             {
             }
         }
+        file.Saved = file.Root.ToString(Formatting.Indented);
         return file;
     }
 
@@ -106,7 +111,26 @@ public sealed class LayoutFile
         if (Unreadable)
             throw new IOException($"{FileName} could not be read when the window opened; it is not written over.");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
-        SettingsStore.WriteAllTextAtomic(Path, Root.ToString(Formatting.Indented));
+        string text = Root.ToString(Formatting.Indented);
+        SettingsStore.WriteAllTextAtomic(Path, text);
+        Saved = text;
+    }
+
+    /// <summary>Takes the layout back to <paramref name="saved"/> (a text <see cref="Saved"/> gave; null: empty) and
+    /// writes it. Where it cannot be written, the layout stays as it was and the exception is thrown on.</summary>
+    internal void Restore(string saved)
+    {
+        JObject was = Root;
+        Root = string.IsNullOrEmpty(saved) ? [] : JObject.Parse(saved);
+        try
+        {
+            Save();
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            Root = was;
+            throw;
+        }
     }
 
     private JObject ThemeObject => Root["theme"] as JObject ?? (JObject)(Root["theme"] = new JObject());
@@ -369,8 +393,9 @@ public sealed class LayoutFile
     private JObject SectionEntry(string key, string id) => ((Root["sections"] as JObject)?[key] as JObject)?[id] as JObject;
 
     /// <summary>What the user changed about a section of a page (<c>sections.&lt;page&gt;.&lt;id&gt;</c>, the id being the
-    /// name the extension declared): the line it shares with other sections (<c>row</c>), whether its fields stay in
-    /// it (<c>keepFields</c>) and, in a window that names its own language, the heading (<c>title</c>). Null where the
+    /// name the extension declared): the line it shares with other sections (<c>row</c>), whether it stands under the
+    /// section before it in that one's column there (<c>under</c>), whether its fields stay in it (<c>keepFields</c>)
+    /// and, in a window that names its own language, the heading (<c>title</c>). Null where the
     /// file says nothing.</summary>
     public LayoutSection SectionOf(string page, string id) => SectionOf(page, null, id);
 
@@ -385,7 +410,7 @@ public sealed class LayoutFile
         if (e == null)
             return null;
         string row = Str(e, "row");
-        return new LayoutSection { Row = string.IsNullOrEmpty(row) ? null : row, Title = Str(e, "title"), KeepFields = Bool(e, "keepFields") };
+        return new LayoutSection { Row = string.IsNullOrEmpty(row) ? null : row, Under = Bool(e, "under") == true, Title = Str(e, "title"), KeepFields = Bool(e, "keepFields") };
     }
 
     /// <summary>Sets one property of a section's entry; null removes it. The file is not written here.</summary>
@@ -425,15 +450,15 @@ public sealed class LayoutFile
             Root.Remove("sections");
     }
 
-    /// <summary>Takes back the row, the heading and the bond to its fields the user gave a section. The file is not
-    /// written here.</summary>
+    /// <summary>Takes back the row, the place in a column, the heading and the bond to its fields the user gave a
+    /// section. The file is not written here.</summary>
     public void ResetSection(string page, string id) => ResetSection(page, null, id);
 
     /// <summary>Takes back what the user gave a section on a tab, and what the file says about it by its page alone.
     /// The file is not written here.</summary>
     public void ResetSection(string page, string tab, string id)
     {
-        string[] properties = ["row", "title", "keepFields"];
+        string[] properties = ["row", "under", "title", "keepFields"];
         foreach (string property in properties)
         {
             SetSection(page, tab, id, property, null);
@@ -532,6 +557,9 @@ public sealed class LayoutSection
     /// <summary>Row: sections naming the same one, one after the other, stand side by side. Title: the heading,
     /// where the names do not go into a language of the user's own.</summary>
     public string Row, Title;
+    /// <summary>On a line of sections side by side: the section stands under the one before it, in that one's
+    /// column, instead of in a column of its own.</summary>
+    public bool Under;
     /// <summary>True: the section's fields stay in it in the customise mode, and no other field joins it; false: they
     /// move freely where the extension binds them. Null leaves it as declared.</summary>
     public bool? KeepFields;
