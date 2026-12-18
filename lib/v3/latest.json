@@ -1,7 +1,7 @@
 {
-  "version": "3.1.0",
-  "url": "https://github.com/aaskjer/UIFramework-Streamer.bot/releases/download/v3.1.0/UIFramework.dll",
-  "sha256": "7a5259d265fa50cca22bd013c664bce76a74493312e017721f922a0f9fc8088b",
+  "version": "3.2.0",
+  "url": "https://github.com/aaskjer/UIFramework-Streamer.bot/releases/download/v3.2.0/UIFramework.dll",
+  "sha256": "b9146e6d0487c0f77a78ccd6bc1cb67ba5a6447a589459af7eba5fd1ff906cc9",
   "minHostStub": "0.1.0",
   "note": "Read by the loader in every host's settings action. Written by .github/workflows/release.yml on a tag vX.Y.Z."
 }
