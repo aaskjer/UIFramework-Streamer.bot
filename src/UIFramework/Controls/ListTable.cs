@@ -212,7 +212,7 @@ public sealed class ListTable
                 gridColumn = new DataGridTextColumn
                 {
                     Header = column.Label ?? column.Key,
-                    Binding = new Binding("[" + column.Key + "]") { Mode = column.ReadOnly ? BindingMode.OneWay : BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus },
+                    Binding = new Binding($"[{column.Key}]") { Mode = column.ReadOnly ? BindingMode.OneWay : BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus },
                     IsReadOnly = column.ReadOnly,
                     ElementStyle = column.ReadOnly ? muted : shown,
                     EditingElementStyle = number ? NumberEditing(editing, column.Kind != "double") : editing
@@ -242,7 +242,8 @@ public sealed class ListTable
             if (e.ViewportWidthChange == 0 || !(e.OriginalSource is ScrollViewer viewer) || viewer.TemplatedParent != _grid)
                 return;
             viewport = Math.Floor(e.ViewportWidth);
-            double room = viewport - (rowNumbers ? 30 : 0);   // less the column that counts the rows
+            // Less the column that counts the rows.
+            double room = viewport - (rowNumbers ? 30 : 0);
             if (!fitWidth || room <= 0)
                 return;
             List<double> widths = Whole(room, shares.Select(x => x.Share).ToList());
@@ -384,7 +385,7 @@ public sealed class ListTable
         box.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         box.SetValue(UIElement.IsEnabledProperty, !column.ReadOnly);
         box.SetValue(AutomationProperties.NameProperty, column.Label ?? column.Key);
-        box.SetBinding(ToggleButton.IsCheckedProperty, new Binding("[" + column.Key + "]") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        box.SetBinding(ToggleButton.IsCheckedProperty, new Binding($"[{column.Key}]") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         return new DataGridTemplateColumn
         {
             Header = column.Label ?? column.Key,

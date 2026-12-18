@@ -210,9 +210,9 @@ public sealed class WindowSpec
     public readonly List<TourStop> Tour = [];
 
     /// <summary>The repository on GitHub, from <see cref="GitHubRepo"/>; null without one.</summary>
-    public string RepoUrl => string.IsNullOrEmpty(GitHubRepo) ? null : "https://github.com/" + GitHubRepo;
+    public string RepoUrl => string.IsNullOrEmpty(GitHubRepo) ? null : $"https://github.com/{GitHubRepo}";
     /// <summary>The repository's releases page; null without a repository.</summary>
-    public string ReleasesUrl => RepoUrl == null ? null : RepoUrl + "/releases";
+    public string ReleasesUrl => RepoUrl == null ? null : $"{RepoUrl}/releases";
 }
 
 /// <summary>A page of the rail as the window shows it: its id, its title and glyph in the window's language, and
@@ -369,7 +369,7 @@ public static class TokenStyle
     public static bool Known(string style) => string.IsNullOrWhiteSpace(style) || IsPercent(style) || string.Equals(style.Trim(), Braces, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A placeholder in the given style: {token}, or %token% with <paramref name="percent"/>.</summary>
-    public static string Write(string token, bool percent) => percent ? "%" + token + "%" : "{" + token + "}";
+    public static string Write(string token, bool percent) => percent ? $"%{token}%" : $"{{{token}}}";
 
     /// <summary>The names a text uses as placeholders in its style, each once, in order.</summary>
     public static IEnumerable<string> In(string text, bool percent) =>
@@ -511,7 +511,7 @@ public sealed class LogSpec
             {
                 return System.IO.Path.IsPathRooted(Folder) ? Folder : System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Folder);
             }
-            catch (Exception)
+            catch (ArgumentException)
             {
                 return null;
             }

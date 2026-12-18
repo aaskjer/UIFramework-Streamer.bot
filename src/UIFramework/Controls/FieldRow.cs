@@ -27,8 +27,10 @@ public sealed class FieldRow : Grid
     private sealed class Placement
     {
         public readonly List<int[]> Lines = [];
-        public double[] Widths;   // per cell
-        public double[] Heights;  // per line
+        // Per cell.
+        public double[] Widths;
+        // Per line.
+        public double[] Heights;
     }
 
     /// <param name="weights">Per cell, its share of the width; 0: as wide as its field.</param>

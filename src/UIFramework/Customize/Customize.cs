@@ -477,7 +477,7 @@ public static class Customize
             string row = targetSetting.Row;
             if (!SharesRow(row))
             {
-                row = "row-" + target;
+                row = $"row-{target}";
                 ctx.Layout.SetField(target, "row", row);
             }
             ctx.Layout.SetField(dragged, "row", row);
@@ -548,7 +548,7 @@ public static class Customize
                 int max = kind == "number" ? SchemaPage.NumbersPerLine(run.Columns) : kind == "bool" ? SchemaPage.SwitchesPerLine(run.Columns) : 1;
                 if (!string.IsNullOrEmpty(setting.Row))
                 {
-                    kind = "row " + setting.Row;
+                    kind = $"row {setting.Row}";
                     max = int.MaxValue;
                 }
                 if (lineKind == null || kind == "single" || kind != lineKind || count >= most)
@@ -665,7 +665,7 @@ public static class Customize
         int order = 0;
         foreach (List<SectionRun> line in lines)
         {
-            string row = line.Count > 1 ? "row-" + line[0].Fields[0].Key : null;
+            string row = line.Count > 1 ? $"row-{line[0].Fields[0].Key}" : null;
             foreach (SectionRun run in line)
             {
                 if (run.Id != null)
@@ -950,7 +950,8 @@ public static class Customize
         {
             string over = Dragged(ctx, e.Data, SectionFormat);
             if (over == null)
-                return;   // a field: the page takes it
+                // A field: the page takes it.
+                return;
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
             if (over == head)
@@ -1084,7 +1085,7 @@ public static class Customize
     /// one. Null when the user gave up.</summary>
     private static OwnLanguage NewLanguage(PageContext ctx, FrameworkElement owner, string note, JObject copy, bool takeExisting)
     {
-        string name = ctx.Spec.OwnLanguage != null ? ctx.Spec.OwnLanguage.Name + " 2" : Text.T("cust.lang.suggest", CurrentLanguage(ctx));
+        string name = ctx.Spec.OwnLanguage != null ? $"{ctx.Spec.OwnLanguage.Name} 2" : Text.T("cust.lang.suggest", CurrentLanguage(ctx));
         while (true)
         {
             name = Prompt(owner, Text.T("cust.lang.title"), Text.T("cust.lang.name"), name, note);
@@ -1149,7 +1150,7 @@ public static class Customize
                     return;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
             {
                 Say(Text.T("cust.lang.failed", ex.Message));
                 return;
@@ -1168,7 +1169,7 @@ public static class Customize
             {
                 own.Delete();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
             {
                 Say(Text.T("cust.lang.failed", ex.Message));
                 return;
@@ -1564,8 +1565,10 @@ public static class Customize
         FrameworkElement accent = accentFields.ColourField(Text.T("cust.accent"), "accent", Text.T("cust.accent.tip"), labelled: false, swatchOf: AccentSwatch);
         if (ctx.Parts.Boxes.TryGetValue("accent", out TextBox accentBox))
         {
-            accentBox.Tag = null;   // not a setting; never saved into the host's file
-            accentBox.Width = 76;   // a hex code is seven characters; the bar is one row
+            // Not a setting; never saved into the host's file.
+            accentBox.Tag = null;
+            // A hex code is seven characters; the bar is one row.
+            accentBox.Width = 76;
             Fields fields = accentFields;
             // The picker writes into the box while it is open, and the box never had the focus then: the colour
             // is taken once the picker has closed, when typing pauses, on Enter and on leaving the box.
@@ -1659,7 +1662,7 @@ public static class Customize
             reset.IsEnabled = false;
             reset.Opacity = 0.45;
             ToolTipService.SetShowOnDisabled(reset, true);
-            reset.ToolTip = Text.T("cust.resetLayout") + "\n" + Text.T("cust.changes.none");
+            reset.ToolTip = $"{Text.T("cust.resetLayout")}\n{Text.T("cust.changes.none")}";
         }
         reset.Click += (s, e) =>
         {
@@ -1671,11 +1674,11 @@ public static class Customize
             ctx.Layout.ResetLayout();
             Commit(ctx, null);
         };
-        Button open = Ui.IconButton(Icons.Open, Icons.Font, Text.T("cust.openFile") + "\n" + ctx.Layout.Path);
+        Button open = Ui.IconButton(Icons.Open, Icons.Font, $"{Text.T("cust.openFile")}\n{ctx.Layout.Path}");
         open.Click += (s, e) => Web.OpenUrl(ctx.Layout.Path, ctx.Log, ctx.Spec.LogPrefix);
-        Button export = Ui.IconButton(Icons.Export, Icons.Font, Text.T("cust.export") + ": " + Text.T("cust.export.tip"));
+        Button export = Ui.IconButton(Icons.Export, Icons.Font, $"{Text.T("cust.export")}: {Text.T("cust.export.tip")}");
         export.Click += (s, e) => exportSettings?.Invoke();
-        Button import = Ui.IconButton(Icons.Import, Icons.Font, Text.T("cust.import") + ": " + Text.T("cust.import.tip"));
+        Button import = Ui.IconButton(Icons.Import, Icons.Font, $"{Text.T("cust.import")}: {Text.T("cust.import.tip")}");
         import.Click += (s, e) => importSettings?.Invoke();
         Button finish = Ui.TextButton(Text.T("btn.done"), true);
         finish.Margin = new Thickness(8, 0, 0, 0);
@@ -1777,7 +1780,7 @@ public static class Customize
             bool unknown = string.IsNullOrEmpty(name) || culture.ThreeLetterISOLanguageName == "ivl" || culture.EnglishName.StartsWith("Unknown", StringComparison.OrdinalIgnoreCase);
             return unknown ? code : culture.TextInfo.ToTitleCase(name);
         }
-        catch (Exception)
+        catch (ArgumentException)
         {
             return code;
         }
@@ -1791,7 +1794,7 @@ public static class Customize
         {
             own?.Save();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
         {
             Say(Text.T("cust.lang.failed", ex.Message));
             return;
@@ -1800,7 +1803,7 @@ public static class Customize
         {
             ctx.Layout.Save();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
         {
             MessageBox.Show(Text.T("cust.layoutFailed.text", ex.Message), Text.T("cust.layoutFailed.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;

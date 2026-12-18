@@ -43,7 +43,7 @@ public static class ProjectRows
         {
             said = string.IsNullOrWhiteSpace(answer) ? null : JsonText.Parse(answer) as JObject;
         }
-        catch (Exception)
+        catch (Newtonsoft.Json.JsonException)
         {
         }
         if (said?["error"] is JToken error && error.Type == JTokenType.String && ((string)error).Length > 0)
@@ -54,7 +54,7 @@ public static class ProjectRows
         if (said?["rows"] is JArray rows)
             return rows;
         string text = (answer ?? "").Trim();
-        why = text.Length == 0 ? "the project named no rows" : text.Length > 200 ? text.Substring(0, 200) + "…" : text;
+        why = text.Length == 0 ? "the project named no rows" : text.Length > 200 ? $"{text.Substring(0, 200)}…" : text;
         return null;
     }
 }

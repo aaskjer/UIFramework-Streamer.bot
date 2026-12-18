@@ -87,11 +87,11 @@ public sealed class ColourPicker
             tracks[i] = new Border { Width = trackWidth, Height = 12, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center };
             thumbs[i] = new Border { Width = 8, Height = 18, CornerRadius = new CornerRadius(3), Background = Brushes.White, BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), IsHitTestVisible = false };
             Canvas.SetTop(thumbs[i], -3);
-            var slider = new Canvas { Name = "Slider" + names[i], Width = trackWidth, Height = 12, Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 4, 0, 4) };
+            var slider = new Canvas { Name = $"Slider{names[i]}", Width = trackWidth, Height = 12, Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 4, 0, 4) };
             slider.Children.Add(tracks[i]);
             slider.Children.Add(thumbs[i]);
             // The channel's number, to read and to type: 0 to 255, a higher one is taken as 255. Up and Down step by one.
-            var number = new TextBox { Name = "Value" + names[i], Width = 40, MaxLength = 3, FontFamily = new FontFamily("Consolas"), FontSize = 12, TextAlignment = TextAlignment.Right, Margin = new Thickness(8, 0, 0, 0) };
+            var number = new TextBox { Name = $"Value{names[i]}", Width = 40, MaxLength = 3, FontFamily = new FontFamily("Consolas"), FontSize = 12, TextAlignment = TextAlignment.Right, Margin = new Thickness(8, 0, 0, 0) };
             Ui.StyleInput(number);
             number.Height = 22;
             Ui.DigitsOnly(number);

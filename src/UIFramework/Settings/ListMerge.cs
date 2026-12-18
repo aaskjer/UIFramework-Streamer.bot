@@ -160,15 +160,15 @@ public static class ListMerge
     private static string NameOf(JToken item, IList<string> keys, IList<SettingColumn> columns)
     {
         if (!(item is JObject row))
-            return "v" + Sep + item.ToString(Formatting.None);
+            return $"v{Sep}{item.ToString(Formatting.None)}";
         string key = KeyOf(row, keys, columns);
         if (key != null)
-            return "k" + Sep + key;
+            return $"k{Sep}{key}";
         // No complete key: all the window shows of the row (every property where no columns are known).
         IEnumerable<string> cells = columns != null && columns.Count > 0
             ? columns.Select(column => Canon(column.Kind, row[column.Key]))
-            : row.Properties().OrderBy(p => p.Name, StringComparer.Ordinal).Select(p => p.Name + "=" + Canon(null, p.Value));
-        return "c" + Sep + string.Join(Sep, cells);
+            : row.Properties().OrderBy(p => p.Name, StringComparer.Ordinal).Select(p => $"{p.Name}={Canon(null, p.Value)}");
+        return $"c{Sep}{string.Join(Sep, cells)}";
     }
 
     /// <summary>The row's key, or null when a part of it is missing or empty.</summary>

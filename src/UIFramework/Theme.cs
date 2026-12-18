@@ -227,7 +227,7 @@ public static class Colours
         if (hex.Length == 3)
             hex = new string([hex[0], hex[0], hex[1], hex[1], hex[2], hex[2]]);
         if (hex.Length == 6)
-            hex = "FF" + hex;
+            hex = $"FF{hex}";
         colour = Color.FromArgb(Convert.ToByte(hex.Substring(0, 2), 16), Convert.ToByte(hex.Substring(2, 2), 16), Convert.ToByte(hex.Substring(4, 2), 16), Convert.ToByte(hex.Substring(6, 2), 16));
         return true;
     }
@@ -267,6 +267,7 @@ public static class Colours
         {
             return new SolidColorBrush((Color)ColorConverter.ConvertFromString(string.IsNullOrWhiteSpace(hex) ? "#000000" : hex));
         }
+        // WPF reads any text here, a ContextColor with its profile file too: whatever it throws, the swatch is black.
         catch
         {
             return new SolidColorBrush(Colors.Black);

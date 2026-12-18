@@ -43,10 +43,10 @@ public static class Sidecars
                 if (token != null && token.Type != JTokenType.Null)
                     settings[setting.Key] = token.DeepClone();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
             {
                 unreadable?.Add(setting.Key);
-                log?.Warn(prefix + " " + Path.GetFileName(path) + " could not be read; the window shows the defaults for '" + setting.Key + "': " + ex.Message);
+                log?.Warn($"{prefix} {Path.GetFileName(path)} could not be read; the window shows the defaults for '{setting.Key}': {ex.Message}");
             }
         }
         // A list stored as pairs of text is rows from here on, from the settings file or from its own.
@@ -124,21 +124,22 @@ public static class Sidecars
             {
                 root = Read(path);
             }
+            // Held open, not damaged: written over it would lose what the game wrote.
             catch (IOException)
             {
                 throw;
-            }   // held open, not damaged: written over it would lose what the game wrote
-            catch (Exception)
+            }
+            catch (Exception damaged) when (damaged is JsonException || damaged is UnauthorizedAccessException)
             {
                 // Damaged: written over from what the window holds, but a copy of it stays beside it.
                 try
                 {
-                    File.Copy(path, path + ".broken", true);
+                    File.Copy(path, $"{path}.broken", true);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    log?.Warn(prefix + " " + Path.GetFileName(path) + " is damaged and could not be kept as " + Path.GetFileName(path)
-                        + ".broken (" + ex.Message + "); it is written over.");
+                    log?.Warn($"{prefix} {Path.GetFileName(path)} is damaged and could not be kept as "
+                        + $"{Path.GetFileName(path)}.broken ({ex.Message}); it is written over.");
                 }
                 root = null;
             }

@@ -70,7 +70,8 @@ public sealed class LayoutFile
         }
         catch (FileNotFoundException)
         {
-            file.Root = [];   // gone between the look and the read: as if there was none
+            // Gone between the look and the read: as if there was none.
+            file.Root = [];
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
@@ -78,9 +79,9 @@ public sealed class LayoutFile
             // only not readable now. Nothing is written over it this time.
             file.Root = [];
             file.Unreadable = true;
-            file.Problem = ex.Message + " (left as it is; the window does not write it this time)";
+            file.Problem = $"{ex.Message} (left as it is; the window does not write it this time)";
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
             // The user's customisation in a bad moment (a half-written file, a hand edit): kept as .broken, so the
             // next save does not take it with it, and named in the log.
@@ -88,10 +89,10 @@ public sealed class LayoutFile
             file.Problem = ex.Message;
             try
             {
-                File.Copy(file.Path, file.Path + ".broken", true);
-                file.Problem += " (kept as " + FileName + ".broken)";
+                File.Copy(file.Path, $"{file.Path}.broken", true);
+                file.Problem += $" (kept as {FileName}.broken)";
             }
-            catch (Exception)
+            catch (Exception copyFailed) when (copyFailed is IOException || copyFailed is UnauthorizedAccessException)
             {
             }
         }
@@ -103,7 +104,7 @@ public sealed class LayoutFile
     public void Save()
     {
         if (Unreadable)
-            throw new IOException(FileName + " could not be read when the window opened; it is not written over.");
+            throw new IOException($"{FileName} could not be read when the window opened; it is not written over.");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
         SettingsStore.WriteAllTextAtomic(Path, Root.ToString(Formatting.Indented));
     }

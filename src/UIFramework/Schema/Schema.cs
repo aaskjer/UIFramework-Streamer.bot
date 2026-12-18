@@ -74,7 +74,7 @@ public sealed class Schema
             if (string.IsNullOrWhiteSpace(setting.Key))
                 throw new ArgumentException("A schema setting has no key.");
             if (schema.Find(setting.Key) != null)
-                throw new ArgumentException("The schema names '" + setting.Key + "' twice.");
+                throw new ArgumentException($"The schema names '{setting.Key}' twice.");
             schema.Settings.Add(setting);
         }
         // "arguments": { key: argument name }, or a list of keys whose arguments carry the key's own name.

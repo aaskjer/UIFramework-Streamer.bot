@@ -43,7 +43,7 @@ public static class Text
                 string separator = culture.NumberFormat.NumberGroupSeparator;
                 return separator.Length > 0 && string.IsNullOrWhiteSpace(separator) ? " " : separator;
             }
-            catch (Exception)
+            catch (CultureNotFoundException)
             {
                 return ".";
             }

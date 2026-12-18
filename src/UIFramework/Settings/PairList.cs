@@ -86,7 +86,7 @@ public static class PairList
             string value = Clean(FieldBinding.Invariant(row[columns[1].Key]), ValueForbidden);
             if (key.Length == 0 && value.Length == 0)
                 continue;
-            entries.Add(value.Length > 0 ? key + ":" + value : key);
+            entries.Add(value.Length > 0 ? $"{key}:{value}" : key);
         }
         return string.Join(",", entries);
     }

@@ -40,10 +40,11 @@ public static class PathPicker
         {
             return Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(baseFolder ?? "", path));
         }
-        catch (Exception)
+        // Characters no path may have.
+        catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
         {
             return null;
-        }   // characters no path may have
+        }
     }
 
     /// <summary>Whether an absolute path names a file: a folder that is there is a folder, a file that is there a
@@ -91,7 +92,8 @@ public static class PathPicker
             folder = Path.GetDirectoryName(start);
         }
         else if (plan.File)
-            plan.FileName = Path.GetFileName(declared);   // a folder in a file's setting: the default's file in it
+            // A folder in a file's setting: the default's file in it.
+            plan.FileName = Path.GetFileName(declared);
         while (!string.IsNullOrEmpty(folder) && !folderExists(folder))
             folder = Path.GetDirectoryName(folder);
         plan.Folder = string.IsNullOrEmpty(folder) ? baseFolder : folder;
@@ -117,6 +119,7 @@ public static class PathPicker
         if (!plan.File)
             return ChooseFolder(plan.Folder, owner, title);
         string extension = Path.GetExtension(plan.FileName ?? "");
+        string ownType = extension.Length > 1 ? $"{extension.Substring(1).ToUpperInvariant()} (*{extension})|*{extension}|" : "";
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = title,
@@ -124,7 +127,7 @@ public static class PathPicker
             CheckFileExists = false,
             InitialDirectory = plan.Folder ?? "",
             FileName = plan.FileName ?? "",
-            Filter = (extension.Length > 1 ? extension.Substring(1).ToUpperInvariant() + " (*" + extension + ")|*" + extension + "|" : "") + allFiles + " (*.*)|*.*"
+            Filter = $"{ownType}{allFiles} (*.*)|*.*"
         };
         bool? chosen = owner != null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
         return chosen == true ? dialog.FileName : null;
@@ -145,7 +148,8 @@ public static class PathPicker
                 dialog.SetFolder(folder);
             IntPtr parent = owner != null ? new WindowInteropHelper(owner).Handle : IntPtr.Zero;
             if (dialog.Show(parent) != 0)
-                return null;   // cancelled
+                // Cancelled.
+                return null;
             dialog.GetResult(out IShellItem chosen);
             chosen.GetDisplayName(SigdnFileSysPath, out string path);
             return path;

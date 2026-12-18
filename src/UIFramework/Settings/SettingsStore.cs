@@ -34,9 +34,9 @@ public sealed class SettingsStore
     /// <summary>Every setting's value while the file holds none; never null.</summary>
     public JObject Defaults { get; }
     /// <summary>The copy a write keeps of the file it replaces.</summary>
-    public string BackupPath => Path + ".bak";
+    public string BackupPath => $"{Path}.bak";
     /// <summary>Where a file whose contents are damaged is copied before the window falls back.</summary>
-    public string BrokenPath => Path + ".broken";
+    public string BrokenPath => $"{Path}.broken";
 
     /// <summary>Old key to canonical key. A file still carrying an old key has it moved on load; the next
     /// save writes the canonical one. Nobody has to touch a file by hand.</summary>
@@ -111,16 +111,16 @@ public sealed class SettingsStore
         if (kept != null)
         {
             string name = System.IO.Path.GetFileName(Path);
-            log?.Warn(prefix + " " + name + " is missing; the backup of the last save (" + name + ".bak) is used.");
+            log?.Warn($"{prefix} {name} is missing; the backup of the last save ({name}.bak) is used.");
             return kept;
         }
         try
         {
             return LoadFile(Path);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
         {
-            log?.Warn(prefix + " " + System.IO.Path.GetFileName(Path) + " could not be read: " + ex.Message);
+            log?.Warn($"{prefix} {System.IO.Path.GetFileName(Path)} could not be read: {ex.Message}");
             return LoadBackup() ?? Merged([]);
         }
     }
@@ -132,7 +132,7 @@ public sealed class SettingsStore
         {
             return File.Exists(BackupPath) ? LoadFile(BackupPath) : null;
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
         {
             return null;
         }
@@ -153,11 +153,11 @@ public sealed class SettingsStore
         {
             parsed = JsonText.Object(json);
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
             // Told apart from an IOException on purpose: one means the file is unreadable and nothing should be
             // touched, the other that its contents are rubbish and the window can fall back to the backup.
-            throw new InvalidDataException(System.IO.Path.GetFileName(path) + ": " + ex.Message, ex);
+            throw new InvalidDataException($"{System.IO.Path.GetFileName(path)}: {ex.Message}", ex);
         }
         return Merged(parsed);
     }
@@ -287,7 +287,7 @@ public sealed class SettingsStore
                 File.Copy(Path, BrokenPath, true);
             return null;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
             return ex.Message;
         }
@@ -303,7 +303,7 @@ public sealed class SettingsStore
     /// be made (the file held open) stops the write at once.</summary>
     internal static void WriteAllTextAtomic(string path, Func<string> text)
     {
-        string temp = path + ".tmp";
+        string temp = $"{path}.tmp";
         for (int attempt = 1; ; attempt++)
         {
             string content = text();
@@ -311,7 +311,7 @@ public sealed class SettingsStore
             {
                 File.WriteAllText(temp, content);
                 if (File.Exists(path))
-                    File.Replace(temp, path, IsReadable(path) ? path + ".bak" : null);
+                    File.Replace(temp, path, IsReadable(path) ? $"{path}.bak" : null);
                 else
                     File.Move(temp, path);
                 return;
@@ -332,7 +332,8 @@ public sealed class SettingsStore
             JToken.Parse(File.ReadAllText(path));
             return true;
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException || ex is ArgumentException
+            || ex is NotSupportedException)
         {
             return false;
         }

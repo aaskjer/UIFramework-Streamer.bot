@@ -49,8 +49,8 @@ public static class ProjectFolder
             if (!Directory.Exists(other))
                 return;
             Take(other, wanted, LayoutFile.FileName);
-            Take(other, wanted, LayoutFile.FileName + ".broken");
-            foreach (string file in Directory.GetFiles(other, OwnLanguage.FilePrefix + "*.json"))
+            Take(other, wanted, $"{LayoutFile.FileName}.broken");
+            foreach (string file in Directory.GetFiles(other, $"{OwnLanguage.FilePrefix}*.json"))
                 Take(other, wanted, Path.GetFileName(file));
             string declared = Path.Combine(other, LayoutDefault.FileName);
             if (File.Exists(declared))
@@ -59,7 +59,7 @@ public static class ProjectFolder
             if (beside && Directory.GetFileSystemEntries(other).Length == 0)
                 Directory.Delete(other);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
         {
         }
     }
@@ -74,14 +74,14 @@ public static class ProjectFolder
         {
             File.Move(source, target);
         }
-        catch (Exception)
+        catch (Exception moveFailed) when (moveFailed is IOException || moveFailed is UnauthorizedAccessException)
         {
             // Held by another program: a copy is read now, and the file itself stays behind.
             try
             {
                 File.Copy(source, target, false);
             }
-            catch (Exception)
+            catch (Exception copyFailed) when (copyFailed is IOException || copyFailed is UnauthorizedAccessException)
             {
             }
         }
