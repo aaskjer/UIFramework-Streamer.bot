@@ -48,7 +48,7 @@ public static class UpdateNotices
 
     /// <summary>The latest.json of a major version's line: lib/v1, lib/v2, and lib/v3 for 3 and every later one.</summary>
     public static string LatestUrlOf(int major) =>
-        "https://raw.githubusercontent.com/" + FrameworkRepo + "/main/lib/v" + Math.Min(major, LastLine) + "/latest.json";
+        $"https://raw.githubusercontent.com/{FrameworkRepo}/main/lib/v{Math.Min(major, LastLine)}/latest.json";
 
     private const string FrameworkRepo = "aaskjer/UIFramework-Streamer.bot";
 
@@ -62,7 +62,7 @@ public static class UpdateNotices
 
     /// <summary>A release's page on GitHub; without a tag, the repository's releases.</summary>
     private static string ReleaseUrl(string repo, string tag) =>
-        "https://github.com/" + repo + "/releases" + (string.IsNullOrWhiteSpace(tag) ? "" : "/tag/" + tag);
+        $"https://github.com/{repo}/releases" + (string.IsNullOrWhiteSpace(tag) ? "" : $"/tag/{tag}");
 
     // ---- What tests change: the shared file's folder, how a URL is fetched, the clock, the run, background checks. ----
     /// <summary>The UIFramework folder in Streamer.bot's: the shared file, loader.json and lib\ lie in it.</summary>
@@ -126,7 +126,8 @@ public static class UpdateNotices
                 if ((bool?)run["notified"] == true)
                     return null;
                 if (StartChecks(state, run))
-                    return "";   // an answer is not fresh yet: the notice waits for it
+                    // An answer is not fresh yet: the notice waits for it.
+                    return "";
 
                 JObject checks = Obj(state, "checks");
                 var framework = checks["framework"] as JObject;
@@ -143,22 +144,22 @@ public static class UpdateNotices
                 foreach (JObject game in games.Properties().Select(p => p.Value).OfType<JObject>().Where(g => (bool?)g["wants"] != false))
                 {
                     string name = (string)game["title"] ?? "?", running = (string)game["version"], repo = (string)game["releases"];
-                    string tag = string.IsNullOrWhiteSpace(repo) ? null : (string)(checks["game:" + repo] as JObject)?["tag"];
+                    string tag = string.IsNullOrWhiteSpace(repo) ? null : (string)(checks[$"game:{repo}"] as JObject)?["tag"];
                     if (tag != null && Web.IsNewerVersion(tag, running))
                     {
-                        items.Add((game, name + " " + tag, " (this Streamer.bot runs " + running + "): " + ReleaseUrl(repo, tag)));
+                        items.Add((game, $"{name} {tag}", $" (this Streamer.bot runs {running}): {ReleaseUrl(repo, tag)}"));
                     }
                     Version stub = Web.ParseVersion((string)Obj(state, "stubs")[(string)game["host"] ?? ""]);
                     if (latest != null && needs != null && stub != null && needs > stub)
                     {
-                        items.Add((game, Format(lang, "update.chat.reimport", name), " - its settings action is " + Tag(stub) + ", UIFramework " + Tag(latest)
-                            + " needs " + Tag(needs) + (string.IsNullOrWhiteSpace(repo) ? "" : ": " + ReleaseUrl(repo, tag))));
+                        items.Add((game, Format(lang, "update.chat.reimport", name), $" - its settings action is {Tag(stub)}, UIFramework {Tag(latest)} needs {Tag(needs)}"
+                            + (string.IsNullOrWhiteSpace(repo) ? "" : $": {ReleaseUrl(repo, tag)}")));
                     }
                 }
                 if (latest != null && installed != null && latest > installed && Offered(latest, games))
                 {
-                    items.Add((me, "UIFramework " + Tag(latest), " (installed: " + Tag(installed) + "; open the settings of any extension to update it): "
-                        + ReleaseUrl(FrameworkRepo, Tag(latest))));
+                    items.Add((me, $"UIFramework {Tag(latest)}",
+                        $" (installed: {Tag(installed)}; open the settings of any extension to update it): {ReleaseUrl(FrameworkRepo, Tag(latest))}"));
                 }
 
                 run["notified"] = true;
@@ -223,8 +224,10 @@ public static class UpdateNotices
         }
         catch (IOException)
         {
-            return "";   // the shared file is held: asked again in a few seconds
+            // The shared file is held: asked again in a few seconds.
+            return "";
         }
+        // Called from a project's own action through the host block: whatever else fails ends this run's notice.
         catch (Exception)
         {
             return null;
@@ -255,7 +258,7 @@ public static class UpdateNotices
         {
             return string.IsNullOrWhiteSpace(options) ? null : JObject.Parse(options);
         }
-        catch (Exception)
+        catch (JsonException)
         {
             return null;
         }
@@ -307,6 +310,7 @@ public static class UpdateNotices
                 Write(state);
             }
         }
+        // A file every extension shares, read as the window opens: whatever fails here, the window still opens.
         catch (Exception)
         {
         }
@@ -373,7 +377,7 @@ public static class UpdateNotices
         {
             loader = File.Exists(path) ? JObject.Parse(File.ReadAllText(path)) : [];
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
         {
             loader = [];
         }
@@ -390,7 +394,7 @@ public static class UpdateNotices
     private static string ProcessStart()
     {
         using var process = Process.GetCurrentProcess();
-        return process.Id.ToString(CultureInfo.InvariantCulture) + "@" + process.StartTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+        return $"{process.Id.ToString(CultureInfo.InvariantCulture)}@{process.StartTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)}";
     }
 
     private static LayoutFile LayoutOf(string settingsFile)
@@ -414,7 +418,7 @@ public static class UpdateNotices
         {
             string repo = (string)game["releases"];
             if (!string.IsNullOrWhiteSpace(repo) && (bool?)game["wants"] != false)
-                wanted["game:" + repo] = () => CheckGame(repo);
+                wanted[$"game:{repo}"] = () => CheckGame(repo);
         }
         bool waiting = false;
         foreach (KeyValuePair<string, Func<JObject>> check in wanted)
@@ -435,6 +439,8 @@ public static class UpdateNotices
                 {
                     answer = job.Value();
                 }
+                // On a task of its own, with a fetch tests replace: whatever the check throws is its answer, and it
+                // may run again.
                 catch (Exception ex)
                 {
                     answer = new JObject { ["failed"] = ex.Message };
@@ -449,6 +455,8 @@ public static class UpdateNotices
                         Write(fresh);
                     }
                 }
+                // On a task of its own, which nothing else guards: a shared file that cannot be written keeps the
+                // answer out of it.
                 catch (Exception)
                 {
                 }
@@ -511,7 +519,7 @@ public static class UpdateNotices
     {
         string tag = Web.NewestTag(Fetch(Web.ReleasesUrl(releases)));
         if (tag == null)
-            throw new InvalidOperationException(releases + " has no published release.");
+            throw new InvalidOperationException($"{releases} has no published release.");
         return new JObject { ["tag"] = tag };
     }
 
@@ -537,7 +545,7 @@ public static class UpdateNotices
         {
             return JsonText.Object(json);
         }
-        catch (Exception)
+        catch (JsonException)
         {
             return [];
         }
@@ -558,7 +566,7 @@ public static class UpdateNotices
         return child;
     }
 
-    private static string Tag(Version version) => "v" + version.Major + "." + version.Minor + "." + Math.Max(0, version.Build);
+    private static string Tag(Version version) => $"v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
 
     private static string Text(Lang lang, string key) =>
         lang.Ui.TryGetValue(key, out string own) ? own : Conventions.Default.Lang.Ui.TryGetValue(key, out string english) ? english : key;

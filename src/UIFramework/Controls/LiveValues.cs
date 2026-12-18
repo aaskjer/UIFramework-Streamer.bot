@@ -106,7 +106,7 @@ public static class LiveValues
                 {
                     rows = JsonText.Parse((string)value) as JArray;
                 }
-                catch (Exception)
+                catch (Newtonsoft.Json.JsonException)
                 {
                     return false;
                 }

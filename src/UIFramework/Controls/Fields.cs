@@ -178,7 +178,7 @@ public sealed class Fields
             box.MaxLength = 14;
             box.Text = FieldBinding.Display(tag, NumberToken(key));
         }
-        return Ui.Labeled(label + " (" + (unit ?? "s") + ")", box);
+        return Ui.Labeled($"{label} ({unit ?? "s"})", box);
     }
 
     /// <summary>Seconds per typed unit of a duration: 60 for "min", 3600 for "h", else 1.</summary>
@@ -225,7 +225,7 @@ public sealed class Fields
             Text = FieldBinding.Display(tag, usable ? stored : _defaults[key]),
             Tag = tag,
             MaxLength = 5,
-            ToolTip = (string.IsNullOrEmpty(tooltip) ? "" : tooltip + "\n") + Text.T("field.time.tip")
+            ToolTip = (string.IsNullOrEmpty(tooltip) ? "" : $"{tooltip}\n") + Text.T("field.time.tip")
         };
         Ui.StyleInput(box);
         AutomationProperties.SetName(box, label);
@@ -328,7 +328,7 @@ public sealed class Fields
             if (clamped != pct)
                 box.Text = clamped.ToString("0.##########", CultureInfo.InvariantCulture);
         };
-        return Ui.Labeled(label + " (%)", box);
+        return Ui.Labeled($"{label} (%)", box);
     }
 
     /// <summary>A multi-line template box, as the Messages page uses. Whitespace is kept as typed.</summary>
@@ -596,7 +596,7 @@ public sealed class Fields
             void Paint()
             {
                 // A kept value the stops do not offer: named beside the label, no stop lit until one is chosen.
-                head.Text = slider.IsKept ? label + "  ·  " + slider.StoredText : label;
+                head.Text = slider.IsKept ? $"{label}  ·  {slider.StoredText}" : label;
                 int at = slider.IsKept ? -1 : slider.Index;
                 for (int i = 0; i < labels.Count; i++)
                 {
@@ -621,7 +621,8 @@ public sealed class Fields
         }
         else
         {
-            void Paint() => head.Text = label + "  ·  " + slider.StoredText + (string.IsNullOrEmpty(unit) ? "" : " " + unit);
+            string unitText = string.IsNullOrEmpty(unit) ? "" : $" {unit}";
+            void Paint() => head.Text = $"{label}  ·  {slider.StoredText}{unitText}";
             slider.ValueChanged += (sender, e) => Paint();
             Paint();
         }
@@ -658,7 +659,7 @@ public sealed class Fields
         label.Children.Add(new TextBlock { Text = (toggle.Content as TextBlock)?.Text ?? toggle.Content as string, VerticalAlignment = VerticalAlignment.Center });
         label.Children.Add(Ui.Pill(Text.T("field.twitchOnly"), Theme.AccentSoft, Theme.AccentText));
         toggle.Content = label;
-        AutomationProperties.SetName(toggle, AutomationProperties.GetName(toggle) + " (" + Text.T("field.twitchOnly") + ")");
+        AutomationProperties.SetName(toggle, $"{AutomationProperties.GetName(toggle)} ({Text.T("field.twitchOnly")})");
     }
 
     // ---- Name lists ----------------------------------------------------------------------------------
@@ -929,10 +930,11 @@ public sealed class Fields
             {
                 return _input.PointToScreen(inBox);
             }
+            // Not on a window (yet).
             catch (InvalidOperationException)
             {
                 return inBox;
-            }   // not on a window (yet)
+            }
         }
 
         private void Select(int index)
@@ -1171,7 +1173,7 @@ public sealed class Fields
         // holds no colour: an empty accent box opened the picker on yellow, not on the accent in use.
         bool ownSwatch = swatchOf != null;
         swatchOf = swatchOf ?? Colours.ParseHexBrush;
-        TextBox box = SettingBox(label, key, (string.IsNullOrEmpty(tooltip) ? "" : tooltip + "\n") + Text.T("field.colour.tip"));
+        TextBox box = SettingBox(label, key, (string.IsNullOrEmpty(tooltip) ? "" : $"{tooltip}\n") + Text.T("field.colour.tip"));
         // Room for "#80FF0000" and no more: at 92, three colours in a row went onto two lines in a window of the
         // default width once its page scrolled.
         box.Width = 84;

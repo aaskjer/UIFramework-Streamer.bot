@@ -32,7 +32,7 @@ public sealed class SbLogLine
     /// <summary>The entry as the file has it, its following lines included.</summary>
     public string Raw { get; set; } = "";
     /// <summary>Level, source and text in lower case, as the search looks through them.</summary>
-    public string Blob => (Level + " " + Source + " " + Text).ToLowerInvariant();
+    public string Blob => $"{Level} {Source} {Text}".ToLowerInvariant();
 }
 
 /// <summary>Reads Streamer.bot's log, one file per day (<c>logs\log_yyyyMMdd.log</c>), while Streamer.bot keeps
@@ -91,7 +91,7 @@ public static class StreamerBotLog
             {
                 Match name = FileName.Match(Path.GetFileName(file));
                 if (name.Success)
-                    days.Add(name.Groups[1].Value + "-" + name.Groups[2].Value + "-" + name.Groups[3].Value);
+                    days.Add($"{name.Groups[1].Value}-{name.Groups[2].Value}-{name.Groups[3].Value}");
             }
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
@@ -103,7 +103,7 @@ public static class StreamerBotLog
     }
 
     /// <summary>A day's file in the folder: <c>2026-11-07</c> is <c>log_20261107.log</c>.</summary>
-    public static string FileOf(string folder, string day) => Path.Combine(folder ?? "", "log_" + (day ?? "").Replace("-", "") + ".log");
+    public static string FileOf(string folder, string day) => Path.Combine(folder ?? "", $"log_{(day ?? "").Replace("-", "")}.log");
 
     /// <summary>Follows one day's file: the first read takes all of it, every later one only what was written
     /// since. Only whole lines are taken, so a line Streamer.bot is in the middle of writing waits for the next read.</summary>
@@ -412,7 +412,7 @@ public static class StreamerBotLogPage
                 reading = false;
                 reader = file;
                 if (failed != null)
-                    ctx.Log?.Warn(ctx.Spec.LogPrefix + " Streamer.bot's log could not be read: " + failed.Message);
+                    ctx.Log?.Warn($"{ctx.Spec.LogPrefix} Streamer.bot's log could not be read: {failed.Message}");
                 Add(read ?? []);
                 FillFilters();
                 ApplyFilter();
@@ -529,7 +529,7 @@ public static class StreamerBotLogPage
         {
             string text = value as string ?? "";
             int end = text.IndexOf('\n');
-            return end < 0 ? text : text.Substring(0, end) + " …";
+            return end < 0 ? text : $"{text.Substring(0, end)} …";
         }
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
     }

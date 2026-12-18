@@ -56,7 +56,7 @@ public static class ResultPanel
         {
             return JsonText.Parse(text) as JObject;
         }
-        catch (Exception)
+        catch (Newtonsoft.Json.JsonException)
         {
             return null;
         }
@@ -279,7 +279,7 @@ public static class ResultPanel
     {
         string tip = Text.T("panel.copy");
         // Several values of one box may have one: each says which value it copies.
-        string name = label.Length > 0 ? tip + ": " + label : tip;
+        string name = label.Length > 0 ? $"{tip}: {label}" : tip;
         Button button = Ui.IconButton(Icons.Copy, Icons.Font, tip);
         button.Width = 22;
         button.Height = 22;
@@ -311,6 +311,7 @@ public static class ResultPanel
                 Copy(text);
                 words = Text.T("panel.copied");
             }
+            // Copy is a hook anyone may replace (a test does): whatever it throws, the button says it did not copy.
             catch (Exception ex)
             {
                 copied = false;
@@ -357,7 +358,7 @@ public static class ResultPanel
             grid.Children.Add(fill);
 
             string label = (string)segments[i]["label"] ?? "";
-            string shown = (string)segments[i]["text"] ?? value.ToString(value > 0 && value < 1 ? "0.##" : "0.#", CultureInfo.InvariantCulture) + " %";
+            string shown = (string)segments[i]["text"] ?? $"{value.ToString(value > 0 && value < 1 ? "0.##" : "0.#", CultureInfo.InvariantCulture)} %";
             var swatch = new Border
             {
                 Width = 9,
@@ -371,7 +372,7 @@ public static class ResultPanel
             };
             var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0) };
             item.Children.Add(swatch);
-            item.Children.Add(new TextBlock { Text = (label.Length > 0 ? label + " " : "") + shown, FontSize = 12, Foreground = Theme.SubFg });
+            item.Children.Add(new TextBlock { Text = (label.Length > 0 ? $"{label} " : "") + shown, FontSize = 12, Foreground = Theme.SubFg });
             legend.Children.Add(item);
         }
         grid.SizeChanged += (sender, e) => grid.Clip = new RectangleGeometry(new Rect(e.NewSize), 4, 4);

@@ -57,7 +57,7 @@ public sealed class SpecPreview
         string title = o["title"]?.Type == JTokenType.String ? ((string)o["title"]).Trim() : null;
         if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(title))
         {
-            problems?.Add("The preview of " + where + " has no " + (string.IsNullOrEmpty(name) ? "name" : "title") + "; it is left out. Write Preview(\"name\", \"Title\").");
+            problems?.Add($"The preview of {where} has no {(string.IsNullOrEmpty(name) ? "name" : "title")}; it is left out. Write Preview(\"name\", \"Title\").");
             return null;
         }
         return new SpecPreview { Name = name, Title = title, Help = o["help"]?.Type == JTokenType.String ? (string)o["help"] : null };
@@ -101,7 +101,7 @@ public static class SpecJson
             GitHubRepo = (string)root["releases"] ?? (string)root["gitHubRepo"],
             LogoUrl = (string)root["logo"],
             SettingsPath = settingsPath ?? (string)root["settingsFile"],
-            LogPrefix = (string)root["logPrefix"] ?? ("[" + ((string)root["title"] ?? "UIFramework") + "/Settings]")
+            LogPrefix = (string)root["logPrefix"] ?? $"[{(string)root["title"] ?? "UIFramework"}/Settings]"
         };
         if (root["width"] != null)
             spec.Width = (double)root["width"];
@@ -115,7 +115,7 @@ public static class SpecJson
         if (root["requires"]?.Type == JTokenType.String)
             spec.Requires = (string)root["requires"];
         else if (root["requires"] != null && root["requires"].Type != JTokenType.Null)
-            spec.ReadProblems.Add("The window's requires is " + root["requires"].ToString(Formatting.None) + ", which is no version in quotes like \"2.1.0\"; it is not checked.");
+            spec.ReadProblems.Add($"The window's requires is {root["requires"].ToString(Formatting.None)}, which is no version in quotes like \"2.1.0\"; it is not checked.");
         if (root["groups"] is JArray groups)
             foreach (JObject item in groups.OfType<JObject>())
             {
@@ -153,10 +153,10 @@ public static class SpecJson
                             };
                             if (t["fields"] is JArray tabFields)
                                 tab.Fields.AddRange(tabFields.Where(f => f.Type == JTokenType.String).Select(f => (string)f));
-                            tab.Preview = SpecPreview.Parse(t["preview"], "the tab '" + tab.Id + "' of the page '" + page.Id + "'", spec.ReadProblems);
+                            tab.Preview = SpecPreview.Parse(t["preview"], $"the tab '{tab.Id}' of the page '{page.Id}'", spec.ReadProblems);
                             page.Tabs.Add(tab);
                         }
-                    page.Preview = SpecPreview.Parse(o["preview"], "the page '" + page.Id + "'", spec.ReadProblems);
+                    page.Preview = SpecPreview.Parse(o["preview"], $"the page '{page.Id}'", spec.ReadProblems);
                 }
                 if (!string.IsNullOrWhiteSpace(page.Id))
                     spec.SpecPages.Add(page);
@@ -165,8 +165,11 @@ public static class SpecJson
 
         // UiWindow.Override of an older host block: what it said about a setting belongs in the table.
         if (root["overrides"] is JObject overrides && overrides.Count > 0)
-            spec.ReadProblems.Add("The window changes " + string.Join(", ", overrides.Properties().Select(p => "'" + p.Name + "'")) +
-                " (UiWindow.Override, or \"overrides\" in the schema). That is no longer read: say page, label, help, section and hidden where the setting is declared, S(…).");
+        {
+            string changed = string.Join(", ", overrides.Properties().Select(p => $"'{p.Name}'"));
+            spec.ReadProblems.Add($"The window changes {changed} (UiWindow.Override, or \"overrides\" in the schema). That is no longer read: "
+                + "say page, label, help, section and hidden where the setting is declared, S(…).");
+        }
 
         if (root["samples"] is JObject samples)
             foreach (JProperty property in samples.Properties())
@@ -448,7 +451,7 @@ public static class SpecJson
                     section.Link((string)l["link"], (string)l["url"]);
                 // The builder hands every line as one type, so a Tip compiles in a help section.
                 else
-                    spec?.ReadProblems.Add("A line of the " + where + " section '" + (string)o["heading"] + "' is neither a note, a command nor a link (a Tip?); it is left out.");
+                    spec?.ReadProblems.Add($"A line of the {where} section '{(string)o["heading"]}' is neither a note, a command nor a link (a Tip?); it is left out.");
             }
         return section;
     }

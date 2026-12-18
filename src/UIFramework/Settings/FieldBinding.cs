@@ -58,7 +58,8 @@ public static class FieldBinding
             else if (node is ComboBox cmb && FieldTag.Of(cmb.Tag) is FieldTag mt && (transientToo || !mt.Transient) && cmb.SelectedItem is ComboBoxItem selected)
                 settings[mt.Key] = ComboValue(mt, selected.Tag);
             else if (node is ListEditor list && FieldTag.Of(list.Tag) is FieldTag lt && (transientToo || !lt.Transient))
-                settings[lt.Key] = transientToo ? list.Peek : list.Value;   // a live snapshot leaves a cell being edited alone
+                // A live snapshot leaves a cell being edited alone.
+                settings[lt.Key] = transientToo ? list.Peek : list.Value;
             else if (node is OptionSlider slider && FieldTag.Of(slider.Tag) is FieldTag st && (transientToo || !st.Transient))
                 settings[st.Key] = slider.Stored;
         });
@@ -109,7 +110,8 @@ public static class FieldBinding
             case FieldKind.Int:
                 {
                     if (!long.TryParse(trimmed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long whole))
-                        whole = IsDigits(trimmed) ? int.MaxValue : 0;          // more digits than an int holds
+                        // More digits than an int holds.
+                        whole = IsDigits(trimmed) ? int.MaxValue : 0;
                     if (tag.UnlimitedAtZero && whole == 0)
                         return int.MaxValue;
                     long kept = ClampWhole(tag, whole, int.MinValue, int.MaxValue);
@@ -208,7 +210,7 @@ public static class FieldBinding
         int minute = minutes.Length == 0 ? 0 : int.Parse(minutes, CultureInfo.InvariantCulture);
         if (hour > 23 || minute > 59)
             return false;
-        time = hour.ToString("00", CultureInfo.InvariantCulture) + ":" + minute.ToString("00", CultureInfo.InvariantCulture);
+        time = $"{hour.ToString("00", CultureInfo.InvariantCulture)}:{minute.ToString("00", CultureInfo.InvariantCulture)}";
         return true;
     }
 
@@ -307,7 +309,7 @@ public static class FieldBinding
                 number = (long)value;
                 return true;
             }
-            catch (Exception)
+            catch (OverflowException)
             {
                 return false;
             }
@@ -506,11 +508,13 @@ public static class FieldBinding
                     return;
             }
             else if (node is CheckBox chk)
-                would = chk.IsChecked ?? false;                    // "yes" shown as off
+                // "yes" shown as off.
+                would = chk.IsChecked ?? false;
             else if (node is ComboBox cmb && cmb.SelectedItem is ComboBoxItem selected)
                 would = ComboValue(tag, selected.Tag);
             else if (node is OptionSlider slider)
-                would = slider.Stored;                      // a scale pulls into its range
+                // A scale pulls into its range.
+                would = slider.Stored;
             else
                 return;
             if (!SameValue(have, would))
@@ -701,7 +705,7 @@ public static class FieldBinding
                 return;
             string text = box.Text.Trim();
             if (!valid(tag, text))
-                invalid.Add(FieldLabel(box) + (text.Length == 0 ? ": " + Text.T("field.empty") : ": '" + text + "'"));
+                invalid.Add(FieldLabel(box) + (text.Length == 0 ? $": {Text.T("field.empty")}" : $": '{text}'"));
         });
         return invalid;
     }

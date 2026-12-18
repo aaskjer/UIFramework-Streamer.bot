@@ -110,7 +110,7 @@ public static class Adoption
     /// Never throws; what goes wrong is one line in the log.</summary>
     public static Adopted Read(WindowSpec spec, string folder, IHostLog log)
     {
-        string prefix = spec.LogPrefix + " Old values: ";
+        string prefix = $"{spec.LogPrefix} Old values: ";
         try
         {
             var sources = spec.Adopt.Where(s => !string.IsNullOrWhiteSpace(s.ActionId)).ToList();
@@ -131,10 +131,11 @@ public static class Adoption
                     if (actions.Count == 0)
                         continue;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException
+                    || ex is JsonException || ex is ArgumentException || ex is NotSupportedException)
                 {
                     // The kind of failure only: a parser's message may quote what it stumbled over.
-                    log?.Warn(prefix + place.Name + " could not be read (" + ex.GetType().Name + ").");
+                    log?.Warn($"{prefix}{place.Name} could not be read ({ex.GetType().Name}).");
                     continue;
                 }
                 for (int i = 0; i < sources.Count; i++)
@@ -146,7 +147,7 @@ public static class Adoption
                         continue;
                     found[i] = values;
                     origin[i] = new AdoptedFrom { ActionId = ids[i], File = place.Name, Backup = place.Backup, Date = place.Date };
-                    log?.Info(prefix + values.Count + " found for the action " + ids[i] + " in " + place.Name + ".");
+                    log?.Info($"{prefix}{values.Count} found for the action {ids[i]} in {place.Name}.");
                 }
             }
             var adopted = new Adopted();
@@ -154,7 +155,8 @@ public static class Adoption
             {
                 if (found[i] == null)
                 {
-                    log?.Info(prefix + "none found for the action " + ids[i] + " in data\\actions.json or in " + places.Count(p => p.Backup) + " backup(s).");
+                    int backups = places.Count(p => p.Backup);
+                    log?.Info($"{prefix}none found for the action {ids[i]} in data\\actions.json or in {backups} backup(s).");
                     continue;
                 }
                 // Two old actions with a value for the same setting: the one declared first has it.
@@ -167,9 +169,10 @@ public static class Adoption
             }
             return adopted.Values.Count == 0 ? null : adopted;
         }
+        // Old values are a bonus while the window opens: whatever fails, it opens without them.
         catch (Exception ex)
         {
-            log?.Warn(prefix + "not looked for (" + ex.GetType().Name + ").");
+            log?.Warn($"{prefix}not looked for ({ex.GetType().Name}).");
             return null;
         }
     }
@@ -250,7 +253,7 @@ public static class Adoption
                 .OrderByDescending(z => z.Date).ThenByDescending(z => System.IO.Path.GetFileName(z.Path), StringComparer.OrdinalIgnoreCase).Take(BackupsLookedAt))
             {
                 string path = zip.Path;
-                places.Add(new Place { Name = @"backup\" + Path.GetFileName(path), Path = path, Backup = true, Date = zip.Date, Read = () => FromZip(path) });
+                places.Add(new Place { Name = $@"backup\{Path.GetFileName(path)}", Path = path, Backup = true, Date = zip.Date, Read = () => FromZip(path) });
             }
         return places;
     }
@@ -269,7 +272,7 @@ public static class Adoption
         {
             return File.GetLastWriteTime(path);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
         {
             return DateTime.MinValue;
         }

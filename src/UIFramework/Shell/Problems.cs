@@ -62,14 +62,14 @@ public sealed class ProblemList
         if (Declared.Count > 0)
         {
             lines.Add("");
-            lines.Add(Text.T("problems.declared") + ":");
-            lines.AddRange(Declared.Select(p => "- " + p));
+            lines.Add($"{Text.T("problems.declared")}:");
+            lines.AddRange(Declared.Select(p => $"- {p}"));
         }
         if (_occurred.Count > 0)
         {
             lines.Add("");
-            lines.Add(Text.T("problems.occurred") + ":");
-            lines.AddRange(_occurred.Select(p => "- " + p.At.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  " + p.Text));
+            lines.Add($"{Text.T("problems.occurred")}:");
+            lines.AddRange(_occurred.Select(p => $"- {p.At.ToString("HH:mm:ss", CultureInfo.InvariantCulture)}  {p.Text}"));
         }
         return string.Join(Environment.NewLine, lines);
     }
@@ -125,13 +125,14 @@ public static class ProblemsView
     public static Action Open(Window window, Grid layers, FrameworkElement anchor, ProblemList problems)
     {
         if (problems.Count == 0)
-            return () => { };   // nothing to list, and the button is hidden anyway
+            // Nothing to list, and the button is hidden anyway.
+            return () => { };
         var catcher = new Border { Background = Brushes.Transparent };
         Grid.SetColumnSpan(catcher, 99);
         Grid.SetRowSpan(catcher, 99);
 
         var list = new StackPanel();
-        string title = Text.T("problems.title") + " (" + problems.Count + ")";
+        string title = $"{Text.T("problems.title")} ({problems.Count})";
         Button copy = Ui.TextButton(Text.T("problems.copy"), false);
         copy.Height = 26;
         Button close = Ui.IconButton(Icons.Remove, Icons.Font, Text.T("problems.close"));
@@ -228,9 +229,10 @@ public static class ProblemsView
                 Clipboard.SetText(problems.AsText(title));
                 copy.Content = Text.T("problems.copied");
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException || ex is UnauthorizedAccessException)
             {
-            }   // the clipboard held by another program: nothing copied, nothing broken
+                // The clipboard held by another program: nothing copied, nothing broken.
+            }
         };
         layers.Children.Add(catcher);
         layers.Children.Add(panel);

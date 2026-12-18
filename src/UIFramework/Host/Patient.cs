@@ -79,8 +79,9 @@ public static class Patient
         }
         catch (AggregateException)
         {
+            // It failed, quickly.
             return true;
-        }   // it failed, quickly
+        }
     }
 
     private static void Deliver<T>(Task<T> task, Action<T, Exception> then)

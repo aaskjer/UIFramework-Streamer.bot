@@ -247,7 +247,7 @@ public static class Ui
             Margin = new Thickness(0, 3, 0, 3)
         };
         block.Inlines.Add(new Run(command) { FontFamily = new FontFamily("Consolas"), Foreground = Theme.LabelFg });
-        block.Inlines.Add(new Run("  " + what) { Foreground = Theme.MutedFg });
+        block.Inlines.Add(new Run($"  {what}") { Foreground = Theme.MutedFg });
         return block;
     }
 
@@ -257,7 +257,7 @@ public static class Ui
     {
         var link = new Hyperlink { Foreground = new SolidColorBrush(Theme.AccentText), Cursor = Cursors.Hand };
         link.Inlines.Add(new Run(text));
-        link.Inlines.Add(new Run(" " + Icons.Open) { FontFamily = Icons.Font, FontSize = 10 });
+        link.Inlines.Add(new Run($" {Icons.Open}") { FontFamily = Icons.Font, FontSize = 10 });
         link.Click += (s, e) => open(url);
         var block = new TextBlock { FontSize = 13, ToolTip = tooltip ?? url };
         block.Inlines.Add(link);
@@ -670,17 +670,17 @@ public static class Ui
         string xaml =
             "<ControlTemplate TargetType=\"Slider\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" +
             "<Grid Background=\"Transparent\" VerticalAlignment=\"Center\" MinHeight=\"22\">" +
-            "<Border Height=\"4\" CornerRadius=\"2\" VerticalAlignment=\"Center\" Margin=\"" + (SliderThumb / 2) + ",0\" Background=\"" + Colours.ToHex(Theme.LineStrong) + "\"/>" +
+            $"<Border Height=\"4\" CornerRadius=\"2\" VerticalAlignment=\"Center\" Margin=\"{SliderThumb / 2},0\" Background=\"{Colours.ToHex(Theme.LineStrong)}\"/>" +
             "<Track x:Name=\"PART_Track\">" +
             "<Track.DecreaseRepeatButton><RepeatButton Command=\"Slider.DecreaseLarge\" Focusable=\"False\"><RepeatButton.Template><ControlTemplate TargetType=\"RepeatButton\">" +
-            "<Border Background=\"Transparent\"><Border Height=\"4\" CornerRadius=\"2\" VerticalAlignment=\"Center\" Margin=\"" + (SliderThumb / 2) + ",0,0,0\" Background=\"" + Colours.ToHex(Theme.Accent) + "\"/></Border>" +
+            $"<Border Background=\"Transparent\"><Border Height=\"4\" CornerRadius=\"2\" VerticalAlignment=\"Center\" Margin=\"{SliderThumb / 2},0,0,0\" Background=\"{Colours.ToHex(Theme.Accent)}\"/></Border>" +
             "</ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>" +
             "<Track.IncreaseRepeatButton><RepeatButton Command=\"Slider.IncreaseLarge\" Focusable=\"False\"><RepeatButton.Template><ControlTemplate TargetType=\"RepeatButton\">" +
             "<Border Background=\"Transparent\"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>" +
-            "<Track.Thumb><Thumb Width=\"" + SliderThumb + "\" Height=\"" + SliderThumb + "\" Cursor=\"Hand\"><Thumb.Template><ControlTemplate TargetType=\"Thumb\">" +
-            "<Ellipse x:Name=\"Dot\" Fill=\"" + Colours.ToHex(Theme.ContentBg) + "\" Stroke=\"" + Colours.ToHex(Theme.Accent) + "\" StrokeThickness=\"2\"/>" +
-            "<ControlTemplate.Triggers><Trigger Property=\"IsMouseOver\" Value=\"True\"><Setter TargetName=\"Dot\" Property=\"Fill\" Value=\"" + Colours.ToHex(Theme.Accent) + "\"/></Trigger>" +
-            "<Trigger Property=\"IsDragging\" Value=\"True\"><Setter TargetName=\"Dot\" Property=\"Fill\" Value=\"" + Colours.ToHex(Theme.Accent) + "\"/></Trigger></ControlTemplate.Triggers>" +
+            $"<Track.Thumb><Thumb Width=\"{SliderThumb}\" Height=\"{SliderThumb}\" Cursor=\"Hand\"><Thumb.Template><ControlTemplate TargetType=\"Thumb\">" +
+            $"<Ellipse x:Name=\"Dot\" Fill=\"{Colours.ToHex(Theme.ContentBg)}\" Stroke=\"{Colours.ToHex(Theme.Accent)}\" StrokeThickness=\"2\"/>" +
+            $"<ControlTemplate.Triggers><Trigger Property=\"IsMouseOver\" Value=\"True\"><Setter TargetName=\"Dot\" Property=\"Fill\" Value=\"{Colours.ToHex(Theme.Accent)}\"/></Trigger>" +
+            $"<Trigger Property=\"IsDragging\" Value=\"True\"><Setter TargetName=\"Dot\" Property=\"Fill\" Value=\"{Colours.ToHex(Theme.Accent)}\"/></Trigger></ControlTemplate.Triggers>" +
             "</ControlTemplate></Thumb.Template></Thumb></Track.Thumb>" +
             "</Track></Grid></ControlTemplate>";
         return (ControlTemplate)XamlReader.Parse(xaml);

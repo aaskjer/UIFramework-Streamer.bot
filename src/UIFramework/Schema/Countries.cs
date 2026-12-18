@@ -115,7 +115,7 @@ public static class Countries
 
     /// <summary>A country as a field shows it: its name with the code behind it; the code alone where it has no name.</summary>
     public static string Label(string code, string name) =>
-        string.IsNullOrEmpty(name) || string.Equals(name, code, StringComparison.OrdinalIgnoreCase) ? code : name + " (" + code + ")";
+        string.IsNullOrEmpty(name) || string.Equals(name, code, StringComparison.OrdinalIgnoreCase) ? code : $"{name} ({code})";
 
     /// <summary>Whether Windows names countries in other languages on this machine. Without it every language
     /// reads the English names.</summary>
@@ -151,8 +151,10 @@ public static class Countries
         private static extern int DisplayCountryIcuuc([MarshalAs(UnmanagedType.LPStr)] string locale, [MarshalAs(UnmanagedType.LPStr)] string displayLocale,
             [Out] byte[] result, int capacity, ref int status);
 
-        private const int Capacity = 160;   // UTF-16 units; the longest name is far shorter
-        private static int _which = -1;     // -1 not looked yet, 0 none, 1 icu.dll, 2 icuuc.dll
+        // UTF-16 units; the longest name is far shorter.
+        private const int Capacity = 160;
+        // -1 not looked yet, 0 none, 1 icu.dll, 2 icuuc.dll.
+        private static int _which = -1;
 
         public static bool Available
         {
@@ -166,7 +168,8 @@ public static class Countries
 
         public static string Country(string code, string displayLocale) => Available ? Try(_which, code, displayLocale) : null;
 
-        private const int UsingDefault = -127;   // U_USING_DEFAULT_WARNING
+        // U_USING_DEFAULT_WARNING.
+        private const int UsingDefault = -127;
 
         private static string Try(int which, string code, string displayLocale)
         {
@@ -175,8 +178,8 @@ public static class Countries
                 byte[] buffer = new byte[Capacity * 2];
                 int status = 0;
                 int length = which == 1
-                    ? DisplayCountryIcu("und_" + code, displayLocale, buffer, Capacity, ref status)
-                    : DisplayCountryIcuuc("und_" + code, displayLocale, buffer, Capacity, ref status);
+                    ? DisplayCountryIcu($"und_{code}", displayLocale, buffer, Capacity, ref status)
+                    : DisplayCountryIcuuc($"und_{code}", displayLocale, buffer, Capacity, ref status);
                 // Above zero is a failure; below it a warning. -128 is a name from a parent language, which is fine;
                 // -127 is one in the language of this Windows, for a language ICU has no names in: none, then.
                 if (status > 0 || status == UsingDefault || length <= 0 || length > Capacity)

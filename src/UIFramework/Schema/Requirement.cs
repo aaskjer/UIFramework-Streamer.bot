@@ -114,7 +114,8 @@ public static class Requirement
         else if (parts.Sliders.TryGetValue(key, out OptionSlider slider))
             slider.ValueChanged += (sender, e) => changed();
         else if (parts.Lists.TryGetValue(key, out ListEditor list))
-            list.Changed += changed;   // "a list is empty" follows the rows as they are added and removed
+            // "a list is empty" follows the rows as they are added and removed.
+            list.Changed += changed;
     }
 
     /// <summary>A setting's value as the window has it now, saved or not, in the form it would be stored in (as

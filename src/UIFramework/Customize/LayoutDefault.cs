@@ -26,8 +26,8 @@ public static class LayoutDefault
         string title = string.IsNullOrWhiteSpace(spec.Title) ? "the project" : spec.Title.Trim();
         var root = new JObject
         {
-            ["$comment"] = "How " + title + " lays out its window, in the shape of " + LayoutFile.FileName + ". Written anew whenever the window opens and never read: copy what you want to change into "
-                + LayoutFile.FileName + ". A \"name\" only says what the window calls a page, a group, a field or a section."
+            ["$comment"] = $"How {title} lays out its window, in the shape of {LayoutFile.FileName}. Written anew whenever the window opens and never read: copy what you want to change into "
+                + $"{LayoutFile.FileName}. A \"name\" only says what the window calls a page, a group, a field or a section."
                 + (spec.Locked ? " This window's layout is locked: it reads the theme, the language, helpLines and updateNotices, and nothing else." : "")
         };
         var theme = new JObject { ["dark"] = true };
@@ -107,7 +107,7 @@ public static class LayoutDefault
             SettingsStore.WriteAllTextAtomic(path, text);
             return null;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
         {
             return ex.Message;
         }
@@ -134,7 +134,7 @@ public static class LayoutDefault
         }
         if (Flat(entries))
         {
-            text.Append(entries.Count == 0 ? "{}" : "{ " + string.Join(", ", entries.Properties().Select(p => JsonConvert.ToString(p.Name) + ": " + p.Value.ToString(Formatting.None))) + " }");
+            text.Append(entries.Count == 0 ? "{}" : "{ " + string.Join(", ", entries.Properties().Select(p => $"{JsonConvert.ToString(p.Name)}: {p.Value.ToString(Formatting.None)}")) + " }");
             return;
         }
         // A list of entries: their braces line up, unless one name is far longer than the rest.

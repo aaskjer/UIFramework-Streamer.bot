@@ -87,27 +87,29 @@ public sealed class OwnLanguage
             string folder = ProjectFolder.Of(settingsPath, beside);
             if (!Directory.Exists(folder))
                 return found;
-            foreach (string file in Directory.GetFiles(folder, FilePrefix + "*.json"))
+            foreach (string file in Directory.GetFiles(folder, $"{FilePrefix}*.json"))
             {
                 string name = System.IO.Path.GetFileName(file);
                 string slug = name.Substring(FilePrefix.Length, name.Length - FilePrefix.Length - ".json".Length);
                 if (slug.Length == 0 || SlugOf(slug) != slug)
-                    continue;   // not one of these: a copy, a backup
+                    // Not one of these: a copy, a backup.
+                    continue;
                 var language = new OwnLanguage { Path = file, Slug = slug };
                 try
                 {
                     language.Root = JObject.Parse(File.ReadAllText(file));
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
                 {
-                    language.Problem = name + " could not be read: " + ex.Message;
+                    language.Problem = $"{name} could not be read: {ex.Message}";
                 }
                 found.Add(language);
             }
         }
-        catch (Exception)
+        // A folder that cannot be listed has no languages of the user's.
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
         {
-        }   // a folder that cannot be listed has no languages of the user's
+        }
         return found.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
@@ -120,7 +122,7 @@ public sealed class OwnLanguage
             return null;
         var language = new OwnLanguage
         {
-            Path = System.IO.Path.Combine(ProjectFolder.Of(settingsPath, beside), FilePrefix + slug + ".json"),
+            Path = System.IO.Path.Combine(ProjectFolder.Of(settingsPath, beside), $"{FilePrefix}{slug}.json"),
             Slug = slug,
             Root = [],
             Name = name,
@@ -137,7 +139,7 @@ public sealed class OwnLanguage
     public void Save()
     {
         if (Problem != null)
-            throw new IOException(System.IO.Path.GetFileName(Path) + " could not be read when the window opened; it is not written over.");
+            throw new IOException($"{System.IO.Path.GetFileName(Path)} could not be read when the window opened; it is not written over.");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
         SettingsStore.WriteAllTextAtomic(Path, Root.ToString(Formatting.Indented));
     }
@@ -149,7 +151,7 @@ public sealed class OwnLanguage
         if (slug == null)
             return false;
         string was = Path;
-        string path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Path), FilePrefix + slug + ".json");
+        string path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Path), $"{FilePrefix}{slug}.json");
         if (slug != Slug && File.Exists(path))
             return false;
         Name = name;

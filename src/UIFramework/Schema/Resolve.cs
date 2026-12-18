@@ -49,8 +49,8 @@ public static class Resolve
             // it would still get the conventions' limits, old keys and translations.
             if (declared.Kind != null && conventions.Keys.TryGetValue(declared.Key, out Setting knownKey) && knownKey.Kind != null
                 && KindFamily(declared.Kind) != KindFamily(knownKey.Kind))
-                spec.Problems.Add("'" + declared.Key + "' is a known key of the conventions (" + (Conventions.Default.Lang.Key(declared.Key).Label ?? declared.Key) +
-                    ", " + knownKey.Kind + "), declared as '" + declared.Kind + "': it still takes the conventions' limits, old keys and translations. A key of the game's own fits another meaning.");
+                spec.Problems.Add($"'{declared.Key}' is a known key of the conventions ({Conventions.Default.Lang.Key(declared.Key).Label ?? declared.Key}, {knownKey.Kind}), " +
+                    $"declared as '{declared.Kind}': it still takes the conventions' limits, old keys and translations. A key of the game's own fits another meaning.");
             Setting setting = conventions.Complete(declared);
             setting.Format = declared.Format;
             setting.RowsFrom = declared.RowsFrom;
@@ -139,7 +139,7 @@ public static class Resolve
                 }
                 // "" is a line of its own: a row nobody else names.
                 if (mine.Row != null)
-                    setting.Row = mine.Row.Length == 0 ? "~" + setting.Key : mine.Row;
+                    setting.Row = mine.Row.Length == 0 ? $"~{setting.Key}" : mine.Row;
             }
             // A section shown only on a condition: its fields carry it, the section they sit in after the user's
             // layout, by the declared name or its translation.
@@ -264,8 +264,8 @@ public static class Resolve
             foreach ((string pattern, SpecTab byTab) in claims)
             {
                 if (!Match(pattern, settings).Any())
-                    spec.Problems.Add(byTab == null ? "Page '" + page.Id + "' names '" + pattern + "', which no setting matches."
-                        : "The tab '" + byTab.Id + "' of the page '" + page.Id + "' names '" + pattern + "', which no setting matches.");
+                    spec.Problems.Add(byTab == null ? $"Page '{page.Id}' names '{pattern}', which no setting matches."
+                        : $"The tab '{byTab.Id}' of the page '{page.Id}' names '{pattern}', which no setting matches.");
                 foreach (Setting setting in Match(pattern, settings).Where(s => !claimed.Contains(s.Key)))
                 {
                     if (senderKeys.Contains(setting.Key))
@@ -278,7 +278,7 @@ public static class Resolve
                     if (setting.Key == spec.Log.WriteLogKey)
                     {
                         if (pattern == setting.Key)
-                            spec.Problems.Add("Page '" + page.Id + "' names '" + pattern + "', which the Log page shows; it stays there.");
+                            spec.Problems.Add($"Page '{page.Id}' names '{pattern}', which the Log page shows; it stays there.");
                         continue;
                     }
                     Claim(page, setting, mine);
@@ -306,7 +306,7 @@ public static class Resolve
             if (drawn.Contains(setting.Key))
             {
                 if (pattern == setting.Key)
-                    spec.Problems.Add("Page '" + page.Id + "' names '" + pattern + "', which the Messages page shows; it stays there.");
+                    spec.Problems.Add($"Page '{page.Id}' names '{pattern}', which the Messages page shows; it stays there.");
             }
             else if (!claimed.Contains(setting.Key))
                 Claim(page, setting, pageFields[page.Id]);
@@ -317,20 +317,24 @@ public static class Resolve
         {
             if (page.Custom || page.Id == "messages" || Array.IndexOf(TrailingPages, page.Id) >= 0)
             {
-                spec.Problems.Add("The page '" + page.Id + "' declares tabs, but " + (page.Custom ? "the host builds it" : "the framework draws it") + "; its tabs are left out.");
+                string drawnBy = page.Custom ? "the host builds it" : "the framework draws it";
+                spec.Problems.Add($"The page '{page.Id}' declares tabs, but {drawnBy}; its tabs are left out.");
                 continue;
             }
             var usable = new List<SpecTab>();
             foreach (SpecTab tab in page.Tabs)
             {
                 if (string.IsNullOrEmpty(tab.Id))
-                    spec.Problems.Add("A tab of the page '" + page.Id + "'" + (string.IsNullOrWhiteSpace(tab.Title) ? "" : " ('" + tab.Title.Trim() + "')") + " has no id; it is left out. Write T(\"id\", \"Title\").");
+                {
+                    string titled = string.IsNullOrWhiteSpace(tab.Title) ? "" : $" ('{tab.Title.Trim()}')";
+                    spec.Problems.Add($"A tab of the page '{page.Id}'{titled} has no id; it is left out. Write T(\"id\", \"Title\").");
+                }
                 else if (usable.Any(t => t.Id == tab.Id))
-                    spec.Problems.Add("The page '" + page.Id + "' has two tabs with the id '" + tab.Id + "'; the second is left out.");
+                    spec.Problems.Add($"The page '{page.Id}' has two tabs with the id '{tab.Id}'; the second is left out.");
                 else
                 {
                     if (string.IsNullOrWhiteSpace(tab.Title))
-                        spec.Problems.Add("The tab '" + tab.Id + "' of the page '" + page.Id + "' has no title; it shows '" + Conventions.Humanize(tab.Id) + "'.");
+                        spec.Problems.Add($"The tab '{tab.Id}' of the page '{page.Id}' has no title; it shows '{Conventions.Humanize(tab.Id)}'.");
                     usable.Add(tab);
                 }
             }
@@ -384,16 +388,16 @@ public static class Resolve
         foreach (Setting setting in settings.Where(s => s.Tab != null && !s.Hidden && layout?.Field(s.Key)?.Page == null && pageFields.ContainsKey(s.Page ?? "")))
         {
             if (!pageTabs.TryGetValue(setting.Page, out List<SpecTab> tabs))
-                spec.Problems.Add("'" + setting.Key + "' names the tab '" + setting.Tab + "', but its page '" + setting.Page + "' has no tabs; the tab is not read.");
+                spec.Problems.Add($"'{setting.Key}' names the tab '{setting.Tab}', but its page '{setting.Page}' has no tabs; the tab is not read.");
             else if (tabs.All(t => t.Id != setting.Tab))
-                spec.Problems.Add("'" + setting.Key + "' names the tab '" + setting.Tab + "', which the page '" + setting.Page + "' does not have; it shows on the tab '" + setting.TabId + "'.");
+                spec.Problems.Add($"'{setting.Key}' names the tab '{setting.Tab}', which the page '{setting.Page}' does not have; it shows on the tab '{setting.TabId}'.");
         }
         // A tab no setting is declared on shows nothing: left out, unless it has a preview of its own to offer.
         var declaredOn = new HashSet<(string Page, string Tab)>(asDeclared.Where(s => !s.Hidden)
             .Select(s => { string at = claimedByWindow.TryGetValue(s.Key, out string by) ? by : s.Page ?? "game"; return (at, TabOf(s.Key, at)); }));
         foreach (KeyValuePair<string, List<SpecTab>> pair in pageTabs)
             foreach (SpecTab tab in pair.Value.Where(t => t.Preview == null && !declaredOn.Contains((pair.Key, t.Id))))
-                spec.Problems.Add("The tab '" + tab.Id + "' of the page '" + pair.Key + "' has no setting on it; it is left out.");
+                spec.Problems.Add($"The tab '{tab.Id}' of the page '{pair.Key}' has no setting on it; it is left out.");
 
         // Standard pages the spec did not name: messages when there are templates, help when there are help
         // sections, custom triggers or methods to list, about always.
@@ -415,8 +419,10 @@ public static class Resolve
         // The Log page comes only where the window names it: a log declared with its folder and files (what the
         // settings action reads it by) but without the page has none, and its switch no field.
         if (!string.IsNullOrEmpty(spec.Log.Folder) && !string.IsNullOrEmpty(spec.Log.Files) && pageOrder.All(p => p.Id != "log"))
-            spec.Problems.Add("The window declares a log, but its pages do not name 'log': there is no Log page"
-                + (string.IsNullOrEmpty(spec.Log.WriteLogKey) ? "" : ", and '" + spec.Log.WriteLogKey + "' has no switch") + ". Add \"log\" to the pages.");
+        {
+            string noSwitch = string.IsNullOrEmpty(spec.Log.WriteLogKey) ? "" : $", and '{spec.Log.WriteLogKey}' has no switch";
+            spec.Problems.Add($"The window declares a log, but its pages do not name 'log': there is no Log page{noSwitch}. Add \"log\" to the pages.");
+        }
 
         // Pages the spec did not order: by convention order, trailing standard pages last.
         var explicitIds = new HashSet<string>(spec.SpecPages.Select(p => p.Id), StringComparer.Ordinal);
@@ -460,7 +466,7 @@ public static class Resolve
                 ?? Conventions.Humanize(page.Id);
             string icon = userPage?.Icon != null ? IconGlyph(userPage.Icon) : page.Icon != null ? IconGlyph(page.Icon) : conventions.Pages.TryGetValue(page.Id, out PageConvention c) ? IconGlyph(c.Icon) : "•";
             if (page.Icon != null && UnknownIcon(page.Icon))
-                spec.Problems.Add("The page '" + page.Id + "' has the icon '" + page.Icon + "', which the framework does not know; it shows a dot. An emoji works, or one of gear, dice, coins, clock, shield, chat, trophy, monitor, list, book, info, cards, chart, gift.");
+                spec.Problems.Add($"The page '{page.Id}' has the icon '{page.Icon}', which the framework does not know; it shows a dot. An emoji works, or one of gear, dice, coins, clock, shield, chat, trophy, monitor, list, book, info, cards, chart, gift.");
             // Help, Log and About sit in their own group at the bottom of the rail, apart from the settings pages.
             bool bottom = page.Bottom || Array.IndexOf(TrailingPages, page.Id) >= 0;
             List<Setting> fields = pageFields.TryGetValue(page.Id, out List<Setting> list) ? list : [];
@@ -470,12 +476,14 @@ public static class Resolve
             if (page.Title == null && page.Icon == null && page.Fields.Count == 0 && fields.Count == 0 && !page.Custom
                 && explicitIds.Contains(page.Id) && page.Id != "messages" && Array.IndexOf(TrailingPages, page.Id) < 0
                 && !settings.Any(s => s.Page == page.Id))
-                spec.Problems.Add("The window names the page '" + page.Id + "', which has no title and no setting on it; it shows empty. The standard pages are messages, log, sblog, help and about.");
+                spec.Problems.Add($"The window names the page '{page.Id}', which has no title and no setting on it; it shows empty. The standard pages are messages, log, sblog, help and about.");
 
             Func<PageContext, System.Windows.UIElement> build;
             if (page.Custom && !spec.HostBuildsPages)
-                spec.Problems.Add("The page '" + page.Id + "' is marked custom, but a settings action builds no pages of its own: the page is left out"
-                    + (fields.Count > 0 ? ", and with it " + string.Join(", ", fields.Select(f => "'" + f.Key + "'")) : "") + ".");
+            {
+                string withFields = fields.Count > 0 ? ", and with it " + string.Join(", ", fields.Select(f => $"'{f.Key}'")) : "";
+                spec.Problems.Add($"The page '{page.Id}' is marked custom, but a settings action builds no pages of its own: the page is left out{withFields}.");
+            }
             if (page.Custom)
                 build = null;
             else if (page.Id == "messages")
@@ -503,7 +511,10 @@ public static class Resolve
             };
             SpecPreview pagePreview = page.Custom || page.Id == "messages" || Array.IndexOf(TrailingPages, page.Id) >= 0 ? null : Worded(page.Preview);
             if (page.Preview != null && pagePreview == null)
-                spec.Problems.Add("The page '" + page.Id + "' declares a preview, but " + (page.Custom ? "the host builds it" : "the framework draws it") + "; the preview is left out.");
+            {
+                string drawnBy = page.Custom ? "the host builds it" : "the framework draws it";
+                spec.Problems.Add($"The page '{page.Id}' declares a preview, but {drawnBy}; the preview is left out.");
+            }
             var shownTabs = new List<PageTab>();
             if (pageTabs.TryGetValue(page.Id, out List<SpecTab> declaredTabList))
                 foreach (SpecTab tab in declaredTabList)
@@ -577,28 +588,28 @@ public static class Resolve
             string id = (group.Id ?? "").Trim();
             if (id.Length == 0)
             {
-                spec.Problems.Add("A group of pages" + (string.IsNullOrWhiteSpace(group.Title) ? "" : " ('" + group.Title.Trim() + "')")
-                    + " has no id; it is left out, and its pages stay in no group. Write Group(\"id\", \"Title\", pages…).");
+                string titled = string.IsNullOrWhiteSpace(group.Title) ? "" : $" ('{group.Title.Trim()}')";
+                spec.Problems.Add($"A group of pages{titled} has no id; it is left out, and its pages stay in no group. Write Group(\"id\", \"Title\", pages…).");
                 continue;
             }
             if (named.ContainsKey(id))
             {
-                spec.Problems.Add("Two groups of pages have the id '" + id + "'; the second is left out, and its pages stay where they are.");
+                spec.Problems.Add($"Two groups of pages have the id '{id}'; the second is left out, and its pages stay where they are.");
                 continue;
             }
             if (string.IsNullOrWhiteSpace(group.Title))
-                spec.Problems.Add("The group '" + id + "' has no title; its heading shows '" + Conventions.Humanize(id) + "'.");
+                spec.Problems.Add($"The group '{id}' has no title; its heading shows '{Conventions.Humanize(id)}'.");
             List<string> pages = named[id] = [];
             foreach (string pageId in group.Pages)
             {
                 if (pageId == null || !byId.TryGetValue(pageId, out SpecPage page))
-                    spec.Problems.Add("The group '" + id + "' names the page '" + pageId + "', which the window does not have.");
+                    spec.Problems.Add($"The group '{id}' names the page '{pageId}', which the window does not have.");
                 else if (AtFoot(page))
-                    spec.Problems.Add("The group '" + id + "' names the page '" + pageId + "', which sits at the foot of the rail; it stays there, in no group.");
+                    spec.Problems.Add($"The group '{id}' names the page '{pageId}', which sits at the foot of the rail; it stays there, in no group.");
                 else if (declaredIn.TryGetValue(pageId, out string other))
                 {
                     if (other != id)
-                        spec.Problems.Add("The groups '" + other + "' and '" + id + "' both name the page '" + pageId + "'; it stays in '" + other + "'.");
+                        spec.Problems.Add($"The groups '{other}' and '{id}' both name the page '{pageId}'; it stays in '{other}'.");
                 }
                 else
                 {
@@ -661,7 +672,8 @@ public static class Resolve
     private static string Article(string kind)
     {
         kind = string.IsNullOrEmpty(kind) ? "text" : kind;
-        return ("aeiou".IndexOf(kind[0]) >= 0 ? "an " : "a ") + kind + " field";
+        string article = "aeiou".IndexOf(kind[0]) >= 0 ? "an " : "a ";
+        return $"{article}{kind} field";
     }
 
     /// <summary>A dropdown's <c>shows</c> becomes a <c>showWhen</c> on every field it names: shown while one of the
@@ -669,14 +681,15 @@ public static class Resolve
     private static void Shows(WindowSpec spec, List<Setting> settings)
     {
         var byKey = settings.GroupBy(s => s.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-        var gathered = new Dictionary<string, Dictionary<string, List<string>>>(StringComparer.Ordinal);   // field -> dropdown -> values
+        // Field -> dropdown -> values.
+        var gathered = new Dictionary<string, Dictionary<string, List<string>>>(StringComparer.Ordinal);
         foreach (Setting dropdown in settings.Where(s => s.Shows != null))
             foreach (KeyValuePair<string, List<string>> option in dropdown.Shows)
                 foreach (string key in option.Value)
                 {
                     if (!byKey.ContainsKey(key))
                     {
-                        spec.Problems.Add("'" + dropdown.Key + "' shows '" + key + "' with '" + option.Key + "', which is not a setting.");
+                        spec.Problems.Add($"'{dropdown.Key}' shows '{key}' with '{option.Key}', which is not a setting.");
                         continue;
                     }
                     if (!gathered.TryGetValue(key, out Dictionary<string, List<string>> gates))
@@ -689,7 +702,7 @@ public static class Resolve
         foreach (KeyValuePair<string, Dictionary<string, List<string>>> entry in gathered)
         {
             Setting field = byKey[entry.Key];
-            var conditions = entry.Value.Select(g => g.Key + "=" + string.Join("|", g.Value)).ToList();
+            var conditions = entry.Value.Select(g => $"{g.Key}={string.Join("|", g.Value)}").ToList();
             if (!string.IsNullOrWhiteSpace(field.ShowWhen))
                 conditions.Insert(0, field.ShowWhen);
             field.ShowWhen = string.Join(" && ", conditions);
@@ -703,7 +716,7 @@ public static class Resolve
         // "hide:" in front of a requirement hid the field instead of greying it, until showWhen did the same.
         if (text.StartsWith("hide:", StringComparison.OrdinalIgnoreCase))
         {
-            spec.Problems.Add(owner + " " + what + " '" + text + "': 'hide:' in front of a requirement is no longer read, and the field always shows. Hide it with showWhen: \"" + text.Substring(5).Trim() + "\".");
+            spec.Problems.Add($"{owner} {what} '{text}': 'hide:' in front of a requirement is no longer read, and the field always shows. Hide it with showWhen: \"{text.Substring(5).Trim()}\".");
             return;
         }
         foreach (Requirement.Part part in Requirement.Parse(text))
@@ -712,8 +725,10 @@ public static class Resolve
             {
                 // "!mode=free" reads as a key "!mode", which no field has, so it would always hold.
                 string bare = part.Key.TrimStart('!').Trim();
-                spec.Problems.Add(owner + " " + what + " '" + part.Key + part.Op + string.Join("|", part.Values) + "': a '!' goes only in front of a key on its own; write '"
-                    + bare + (part.Op == "=" ? "!=" : part.Op == "!=" ? "=" : part.Op) + string.Join("|", part.Values) + "'" + (part.Op == "=" || part.Op == "!=" ? "" : " the other way round") + ".");
+                string joined = string.Join("|", part.Values);
+                string flipped = part.Op == "=" ? "!=" : part.Op == "!=" ? "=" : part.Op;
+                string otherWay = part.Op == "=" || part.Op == "!=" ? "" : " the other way round";
+                spec.Problems.Add($"{owner} {what} '{part.Key}{part.Op}{joined}': a '!' goes only in front of a key on its own; write '{bare}{flipped}{joined}'{otherWay}.");
                 continue;
             }
             string key = part.Key.TrimStart('!').Trim();
@@ -721,33 +736,33 @@ public static class Resolve
             if (Requirement.ActionOf(key) is string watched)
             {
                 if (!spec.Actions.Any(a => string.Equals(a.Name, watched, StringComparison.Ordinal)))
-                    spec.Problems.Add(owner + " " + what + " '" + key + "', but the window watches no action named '" + watched + "' (UiWindow.Actions, or \"actions\" in the schema); the condition always holds.");
+                    spec.Problems.Add($"{owner} {what} '{key}', but the window watches no action named '{watched}' (UiWindow.Actions, or \"actions\" in the schema); the condition always holds.");
                 else if (part.Op != null && part.Op != "=" && part.Op != "!=")
-                    spec.Problems.Add(owner + " " + what + " '" + key + part.Op + string.Join("|", part.Values) + "': an action is on, off or missing; write '" + key + "=off' or '" + key + "!=on'.");
+                    spec.Problems.Add($"{owner} {what} '{key}{part.Op}{string.Join("|", part.Values)}': an action is on, off or missing; write '{key}=off' or '{key}!=on'.");
                 else
                     foreach (string value in part.Values)
                         if (value != ActionWatch.On && value != ActionWatch.Off && value != ActionWatch.Missing)
-                            spec.Problems.Add(owner + " " + what + " '" + key + part.Op + value + "', but an action is on, off or missing, never '" + value + "'.");
+                            spec.Problems.Add($"{owner} {what} '{key}{part.Op}{value}', but an action is on, off or missing, never '{value}'.");
                 continue;
             }
             if (!byKey.TryGetValue(key, out Setting gate))
             {
-                spec.Problems.Add(owner + " " + what + " '" + key + "', which is not a setting.");
+                spec.Problems.Add($"{owner} {what} '{key}', which is not a setting.");
                 continue;
             }
             // A dropdown the project names the options of (optionsFrom) may hold what it declares no option for.
             if ((part.Op == "=" || part.Op == "!=") && gate.Options != null && gate.Options.Count > 0 && (gate.Kind == "slider" || gate.Kind == "multi" || (gate.Kind == "options" && gate.OptionsFrom == null)))
                 foreach (string value in part.Values)
                     if (!gate.Options.Any(o => string.Equals(o.Value, value, StringComparison.OrdinalIgnoreCase)))
-                        spec.Problems.Add(owner + " " + what + " '" + key + "=" + value + "', but '" + key + "' has no option '" + value + "'.");
+                        spec.Problems.Add($"{owner} {what} '{key}={value}', but '{key}' has no option '{value}'.");
             // <, <=, >, >= compare numbers: against text, or on a field that holds none, they never hold.
             if (part.Op != null && part.Op != "=" && part.Op != "!=")
             {
                 string wanted = part.Values.FirstOrDefault() ?? "";
                 if (!FieldBinding.TryParseInvariantDouble(wanted, out _))
-                    spec.Problems.Add(owner + " " + what + " '" + key + part.Op + wanted + "', but '" + wanted + "' is no number; such a comparison never holds.");
+                    spec.Problems.Add($"{owner} {what} '{key}{part.Op}{wanted}', but '{wanted}' is no number; such a comparison never holds.");
                 else if (!HoldsNumber(gate))
-                    spec.Problems.Add(owner + " " + what + " '" + key + part.Op + wanted + "', but '" + key + "' holds no number; such a comparison never holds.");
+                    spec.Problems.Add($"{owner} {what} '{key}{part.Op}{wanted}', but '{key}' holds no number; such a comparison never holds.");
             }
         }
     }
@@ -767,7 +782,8 @@ public static class Resolve
             case "slider":
             case "options":
                 if (s.Kind == "options" && s.OptionsFrom != null)
-                    return true;   // the project's options: not known here
+                    // The project's options: not known here.
+                    return true;
                 return s.Options == null || s.Options.Count == 0 ? s.Kind == "slider" : s.Options.All(o => FieldBinding.TryParseInvariantDouble(o.Value, out _));
             default:
                 return false;
@@ -803,7 +819,8 @@ public static class Resolve
             case "color":
                 return "colour";
             default:
-                return "text";   // string, options, text, template, path, emote, time, country, note, action
+                // String, options, text, template, path, emote, time, country, note, action.
+                return "text";
         }
     }
 
@@ -819,8 +836,8 @@ public static class Resolve
             {
                 string key = item[part]?.Type == Newtonsoft.Json.Linq.JTokenType.String ? (string)item[part] : null;
                 if (!string.IsNullOrWhiteSpace(key) && !keys.Contains(key))
-                    spec.Problems.Add("The cooldown of '" + (string)item["command"] + "' reads '" + key + "', which is not a setting: declare it (S(\"" + key
-                        + "\", 0)) or put null in its place.");
+                    spec.Problems.Add($"The cooldown of '{(string)item["command"]}' reads '{key}', which is not a setting: "
+                        + $"declare it (S(\"{key}\", 0)) or put null in its place.");
             }
     }
 
@@ -832,68 +849,71 @@ public static class Resolve
         var byKey = settings.GroupBy(s => s.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         foreach (KeyValuePair<string, string> section in spec.SectionConditions)
         {
-            CheckCondition(spec, byKey, "The section '" + section.Key + "'", "is shown when", section.Value);
+            CheckCondition(spec, byKey, $"The section '{section.Key}'", "is shown when", section.Value);
             if (!declaredSections.Contains(section.Key))
-                spec.Problems.Add("The section '" + section.Key + "' has a condition, but no setting is in a section of that name.");
+                spec.Problems.Add($"The section '{section.Key}' has a condition, but no setting is in a section of that name.");
         }
         foreach (SectionTitle title in spec.SectionTitles)
         {
-            CheckCondition(spec, byKey, "The section '" + title.Name + "'", "is titled '" + title.Title + "' when", title.When);
+            CheckCondition(spec, byKey, $"The section '{title.Name}'", $"is titled '{title.Title}' when", title.When);
             if (!declaredSections.Contains(title.Name))
-                spec.Problems.Add("The section '" + title.Name + "' has another title on a condition, but no setting is in a section of that name.");
+                spec.Problems.Add($"The section '{title.Name}' has another title on a condition, but no setting is in a section of that name.");
         }
         foreach (HeaderPill pill in spec.HeaderPills.Where(p => p.States != null))
             foreach (PillState state in pill.States)
             {
                 if (!string.IsNullOrWhiteSpace(state.When))
-                    CheckCondition(spec, byKey, "The header pill '" + state.Text + "'", "is shown when", state.When);
+                    CheckCondition(spec, byKey, $"The header pill '{state.Text}'", "is shown when", state.When);
                 if (!string.IsNullOrWhiteSpace(state.Tone) && state.Style == PillStyle.Muted && !string.Equals(state.Tone.Trim(), "muted", StringComparison.OrdinalIgnoreCase))
-                    spec.Problems.Add("The header pill '" + state.Text + "' has the tone '" + state.Tone + "'; it is one of " + string.Join(", ", PillState.Tones) + ". It is shown muted.");
+                    spec.Problems.Add($"The header pill '{state.Text}' has the tone '{state.Tone}'; it is one of {string.Join(", ", PillState.Tones)}. It is shown muted.");
             }
         foreach (Setting s in settings)
         {
             if (s.Kind != null && !Kinds.Contains(s.Kind))
-                spec.Problems.Add("'" + s.Key + "' has the kind '" + s.Kind + "', which the framework does not know; it is shown as text. The kinds are " + string.Join(", ", Kinds.Where(k => k != "color").OrderBy(k => k, StringComparer.Ordinal)) + ".");
+            {
+                string kinds = string.Join(", ", Kinds.Where(k => k != "color").OrderBy(k => k, StringComparer.Ordinal));
+                spec.Problems.Add($"'{s.Key}' has the kind '{s.Kind}', which the framework does not know; it is shown as text. The kinds are {kinds}.");
+            }
             // What only one kind of field has does nothing on another, and nobody is told: said here.
             if (s.Kind != "action")
             {
                 if (s.Auto)
-                    spec.Problems.Add("'" + s.Key + "' has auto, which only a button has (kind action); it does nothing on " + Article(s.Kind) + ".");
+                    spec.Problems.Add($"'{s.Key}' has auto, which only a button has (kind action); it does nothing on {Article(s.Kind)}.");
                 else if (s.Panel)
-                    spec.Problems.Add("'" + s.Key + "' has panel, which only a button has (kind action); it does nothing on " + Article(s.Kind) + ".");
+                    spec.Problems.Add($"'{s.Key}' has panel, which only a button has (kind action); it does nothing on {Article(s.Kind)}.");
                 if (s.Confirm != null)
-                    spec.Problems.Add("'" + s.Key + "' has confirm, which only a button has (kind action); it does nothing on " + Article(s.Kind) + ".");
+                    spec.Problems.Add($"'{s.Key}' has confirm, which only a button has (kind action); it does nothing on {Article(s.Kind)}.");
                 // With auto beside it, what is said of auto above says it: the kind is missing.
                 if (s.Every.HasValue && !s.Auto)
-                    spec.Problems.Add("'" + s.Key + "' has every, which only an auto action has (kind action with auto); it does nothing on " + Article(s.Kind) + ".");
+                    spec.Problems.Add($"'{s.Key}' has every, which only an auto action has (kind action with auto); it does nothing on {Article(s.Kind)}.");
                 if (s.SaveFirst)
-                    spec.Problems.Add("'" + s.Key + "' has saveFirst, which only a button has (kind action); it does nothing on " + Article(s.Kind) + ".");
+                    spec.Problems.Add($"'{s.Key}' has saveFirst, which only a button has (kind action); it does nothing on {Article(s.Kind)}.");
             }
             else
             {
                 // An interval belongs to the panel that asks by itself, a save before the question to the button
                 // that is pressed.
                 if (s.Every.HasValue && !s.Auto)
-                    spec.Problems.Add("'" + s.Key + "' has every, which only an auto action has; a button asks when it is pressed. Add auto for a panel that asks by itself.");
+                    spec.Problems.Add($"'{s.Key}' has every, which only an auto action has; a button asks when it is pressed. Add auto for a panel that asks by itself.");
                 else if (s.Every.HasValue && s.Every.Value < SchemaPage.ShortestEvery)
-                    spec.Problems.Add("'" + s.Key + "' asks every " + s.Every.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " seconds; the shortest is "
-                        + SchemaPage.ShortestEvery + ", which it takes instead.");
+                    spec.Problems.Add($"'{s.Key}' asks every {s.Every.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)} seconds; the shortest is "
+                        + $"{SchemaPage.ShortestEvery}, which it takes instead.");
                 if (s.SaveFirst && s.Auto)
-                    spec.Problems.Add("'" + s.Key + "' has saveFirst, which only a button has; an auto action has none to press, and nothing is saved before it asks.");
+                    spec.Problems.Add($"'{s.Key}' has saveFirst, which only a button has; an auto action has none to press, and nothing is saved before it asks.");
             }
             if (s.TwitchOnly && s.Kind == "note")
-                spec.Problems.Add("'" + s.Key + "' has twitchOnly, which a note cannot show: it has no label to carry the mark.");
+                spec.Problems.Add($"'{s.Key}' has twitchOnly, which a note cannot show: it has no label to carry the mark.");
             if (s.Placeholders != null && s.Placeholders.Count > 0 && s.Kind != "template")
-                spec.Problems.Add("'" + s.Key + "' has placeholders, which only a message has (kind template); they do nothing on " + Article(s.Kind) + ".");
+                spec.Problems.Add($"'{s.Key}' has placeholders, which only a message has (kind template); they do nothing on {Article(s.Kind)}.");
             if (s.Platform != null && Array.IndexOf(PlatformNames, s.Platform.Trim().ToLowerInvariant()) < 0)
-                spec.Problems.Add("'" + s.Key + "' names the platform '" + s.Platform + "'; it is one of " + string.Join(", ", PlatformNames) + ".");
+                spec.Problems.Add($"'{s.Key}' names the platform '{s.Platform}'; it is one of {string.Join(", ", PlatformNames)}.");
             foreach (SettingColumn column in s.Columns ?? [])
                 if (column.Platform != null && Array.IndexOf(PlatformNames, column.Platform.Trim().ToLowerInvariant()) < 0)
-                    spec.Problems.Add("The column '" + column.Key + "' of '" + s.Key + "' names the platform '" + column.Platform + "'; it is one of " + string.Join(", ", PlatformNames) + ".");
+                    spec.Problems.Add($"The column '{column.Key}' of '{s.Key}' names the platform '{column.Platform}'; it is one of {string.Join(", ", PlatformNames)}.");
             if (s.PlaceholderStyle != null && s.Kind != "template")
-                spec.Problems.Add("'" + s.Key + "' has a placeholderStyle, which only a message has (kind template); it does nothing on " + Article(s.Kind) + ".");
+                spec.Problems.Add($"'{s.Key}' has a placeholderStyle, which only a message has (kind template); it does nothing on {Article(s.Kind)}.");
             else if (!TokenStyle.Known(s.PlaceholderStyle))
-                spec.Problems.Add("'" + s.Key + "' has the placeholderStyle '" + s.PlaceholderStyle + "'; it is " + TokenStyle.Braces + " ({name}) or " + TokenStyle.Percent + " (%name%). Its placeholders are read as {name}.");
+                spec.Problems.Add($"'{s.Key}' has the placeholderStyle '{s.PlaceholderStyle}'; it is {TokenStyle.Braces} ({{name}}) or {TokenStyle.Percent} (%name%). Its placeholders are read as {{name}}.");
             // A placeholder in a message's own text that its list lacks gets no chip, no help and no sample in
             // the preview, and is easily one the game does not fill. Read in the message's style: {name}, or %name%.
             if (s.Kind == "template" && s.Placeholders != null && s.Placeholders.Count > 0 && s.Default?.Type == Newtonsoft.Json.Linq.JTokenType.String)
@@ -901,12 +921,15 @@ public static class Resolve
                 bool percent = TokenStyle.IsPercent(s.PlaceholderStyle ?? spec.PlaceholderStyle);
                 foreach (string token in TokenStyle.In((string)s.Default, percent))
                     if (!s.Placeholders.Contains(token, StringComparer.OrdinalIgnoreCase))
-                        spec.Problems.Add("'" + s.Key + "' uses " + TokenStyle.Write(token, percent) + " in its default text, which its placeholders do not list.");
+                        spec.Problems.Add($"'{s.Key}' uses {TokenStyle.Write(token, percent)} in its default text, which its placeholders do not list.");
             }
             // A dropdown that takes its options from the project (optionsFrom) needs none of its own.
             if (((s.Kind == "options" && s.OptionsFrom == null) || s.Kind == "multi" || (s.Kind == "slider" && !(s.Min.HasValue && s.Max.HasValue))) && (s.Options == null || s.Options.Count == 0))
-                spec.Problems.Add("'" + s.Key + "' is " + (s.Kind == "slider" ? "a slider" : s.Kind == "multi" ? "a multi field" : "an options field") + " without options"
-                    + (s.Kind == "multi" ? "; it is shown as text." : "."));
+            {
+                string fieldKind = s.Kind == "slider" ? "a slider" : s.Kind == "multi" ? "a multi field" : "an options field";
+                string ending = s.Kind == "multi" ? "; it is shown as text." : ".";
+                spec.Problems.Add($"'{s.Key}' is {fieldKind} without options{ending}");
+            }
             if (s.Kind == "multi")
                 CheckMulti(spec, s);
             if (s.Kind == "time")
@@ -915,79 +938,79 @@ public static class Resolve
                 CheckCountry(spec, s);
             // The hint stands inside a one-line text box; no other field has one to show it in.
             if (s.Hint != null && !(s.Kind == "string" || (s.Kind == "options" && s.OptionsFrom == null && (s.Options == null || s.Options.Count == 0))))
-                spec.Problems.Add("'" + s.Key + "' has a hint, which only a one-line text field shows (kind string, masked or not); it does nothing on " + Article(s.Kind) + ".");
+                spec.Problems.Add($"'{s.Key}' has a hint, which only a one-line text field shows (kind string, masked or not); it does nothing on {Article(s.Kind)}.");
             if (s.OptionsFrom != null)
             {
                 // What the project is asked again for is a field of the window; "groups" and the empty text name none.
                 string from = s.OptionsFrom.Trim();
                 if (s.Kind != "options")
-                    spec.Problems.Add("'" + s.Key + "' has optionsFrom, which only a dropdown has (kind options); it does nothing on " + Article(s.Kind) + ".");
+                    spec.Problems.Add($"'{s.Key}' has optionsFrom, which only a dropdown has (kind options); it does nothing on {Article(s.Kind)}.");
                 else if (from == s.Key)
-                    spec.Problems.Add("'" + s.Key + "' names itself in optionsFrom: its own choice does not change its options, so the project is asked for them once. Name the field they depend on, or \"\" to ask once.");
+                    spec.Problems.Add($"'{s.Key}' names itself in optionsFrom: its own choice does not change its options, so the project is asked for them once. Name the field they depend on, or \"\" to ask once.");
                 else if (from == "groups" && keys.Contains(from))
-                    spec.Problems.Add("'" + s.Key + "' takes its options from 'groups' (optionsFrom), which stands for Streamer.bot's groups, not for the setting 'groups': the project is not asked. A setting of another key can be named.");
+                    spec.Problems.Add($"'{s.Key}' takes its options from 'groups' (optionsFrom), which stands for Streamer.bot's groups, not for the setting 'groups': the project is not asked. A setting of another key can be named.");
                 else if (from.Length > 0 && from != "groups" && !keys.Contains(from))
-                    spec.Problems.Add("'" + s.Key + "' takes its options from '" + from + "' (optionsFrom), which is not a setting: the project is asked for them once and never again. It is a setting's key, \"groups\" for Streamer.bot's groups, or \"\" to ask once.");
+                    spec.Problems.Add($"'{s.Key}' takes its options from '{from}' (optionsFrom), which is not a setting: the project is asked for them once and never again. It is a setting's key, \"groups\" for Streamer.bot's groups, or \"\" to ask once.");
             }
             if (s.Kind == "list" && (s.Columns == null || s.Columns.Count == 0))
-                spec.Problems.Add("'" + s.Key + "' is a list without columns.");
+                spec.Problems.Add($"'{s.Key}' is a list without columns.");
             CheckProjectList(spec, byKey, s);
             CheckFormat(spec, s);
             if (s.RowsFrom != null)
             {
                 string rowsFrom = s.RowsFrom.Trim();
                 if (s.Kind != "list")
-                    spec.Problems.Add("'" + s.Key + "' has rowsFrom, which only a list has (kind list); it does nothing on " + Article(s.Kind) + ".");
+                    spec.Problems.Add($"'{s.Key}' has rowsFrom, which only a list has (kind list); it does nothing on {Article(s.Kind)}.");
                 else
                 {
                     if (rowsFrom == s.Key)
-                        spec.Problems.Add("'" + s.Key + "' names itself in rowsFrom: its own rows do not change what the project hands it, so the project is asked once. Name the field the rows depend on, or \"\" to ask once.");
+                        spec.Problems.Add($"'{s.Key}' names itself in rowsFrom: its own rows do not change what the project hands it, so the project is asked once. Name the field the rows depend on, or \"\" to ask once.");
                     else if (rowsFrom.Length > 0 && !keys.Contains(rowsFrom))
-                        spec.Problems.Add("'" + s.Key + "' takes its rows by '" + rowsFrom + "' (rowsFrom), which is not a setting: the project is asked for them once and never again. It is a setting's key, or \"\" to ask once.");
+                        spec.Problems.Add($"'{s.Key}' takes its rows by '{rowsFrom}' (rowsFrom), which is not a setting: the project is asked for them once and never again. It is a setting's key, or \"\" to ask once.");
                     if (!string.IsNullOrWhiteSpace(s.File))
-                        spec.Problems.Add("'" + s.Key + "' has rowsFrom and a file: the project keeps the rows of such a list, so the window reads and writes no file for it.");
+                        spec.Problems.Add($"'{s.Key}' has rowsFrom and a file: the project keeps the rows of such a list, so the window reads and writes no file for it.");
                     if (s.Transient)
-                        spec.Problems.Add("'" + s.Key + "' has rowsFrom and is transient: the rows of such a list count as a change and are handed to the project on Save, which transient would not do. Leave transient out.");
+                        spec.Problems.Add($"'{s.Key}' has rowsFrom and is transient: the rows of such a list count as a change and are handed to the project on Save, which transient would not do. Leave transient out.");
                 }
             }
             if (!string.IsNullOrWhiteSpace(s.Requires))
-                CheckCondition(spec, byKey, "'" + s.Key + "'", "requires", s.Requires);
+                CheckCondition(spec, byKey, $"'{s.Key}'", "requires", s.Requires);
             if (!string.IsNullOrWhiteSpace(s.ShowWhen))
-                CheckCondition(spec, byKey, "'" + s.Key + "'", "is shown when", s.ShowWhen);
+                CheckCondition(spec, byKey, $"'{s.Key}'", "is shown when", s.ShowWhen);
             if (s.Min.HasValue && s.Max.HasValue && s.Min > s.Max)
-                spec.Problems.Add("'" + s.Key + "' has a minimum above its maximum.");
+                spec.Problems.Add($"'{s.Key}' has a minimum above its maximum.");
             // A slider over a range holds what its default is (docs/Schema.md): a whole number keeps it on whole numbers,
             // so a place a step, minimum or maximum with a fraction gives it is saved rounded (0.5 as 0, 1.5 as 2), the
             // same as the place beside it.
             if (s.Kind == "slider" && (s.Options == null || s.Options.Count == 0) && s.Default?.Type == Newtonsoft.Json.Linq.JTokenType.Integer)
             {
                 bool Fraction(double? v) => v.HasValue && v.Value != Math.Floor(v.Value);
-                string limit = Fraction(s.Step) ? "step " + Number(s.Step.Value) : Fraction(s.Min) ? "minimum " + Number(s.Min.Value)
-                    : Fraction(s.Max) ? "maximum " + Number(s.Max.Value) : null;
+                string limit = Fraction(s.Step) ? $"step {Number(s.Step.Value)}" : Fraction(s.Min) ? $"minimum {Number(s.Min.Value)}"
+                    : Fraction(s.Max) ? $"maximum {Number(s.Max.Value)}" : null;
                 if (limit != null)
-                    spec.Problems.Add("'" + s.Key + "' has the " + limit + ", but its default " + FieldBinding.Invariant(s.Default) + " is a whole number, so the slider"
-                        + " holds whole numbers and saves a place between two of them rounded. Write the default as " + FieldBinding.Invariant(s.Default) + ".0 for a slider of decimals.");
+                    spec.Problems.Add($"'{s.Key}' has the {limit}, but its default {FieldBinding.Invariant(s.Default)} is a whole number, so the slider"
+                        + $" holds whole numbers and saves a place between two of them rounded. Write the default as {FieldBinding.Invariant(s.Default)}.0 for a slider of decimals.");
             }
             foreach (string alias in s.Aliases)
                 if (alias != s.Key && keys.Contains(alias))
-                    spec.Problems.Add("'" + s.Key + "' has the old key '" + alias + "', which is a setting of its own; that old key is not moved.");
+                    spec.Problems.Add($"'{s.Key}' has the old key '{alias}', which is a setting of its own; that old key is not moved.");
         }
         if (!string.IsNullOrEmpty(spec.Log.WriteLogKey) && !keys.Contains(spec.Log.WriteLogKey))
-            spec.Problems.Add("The log page's switch '" + spec.Log.WriteLogKey + "' is not a setting.");
+            spec.Problems.Add($"The log page's switch '{spec.Log.WriteLogKey}' is not a setting.");
         foreach (string key in spec.HeaderPillKeys)
             if (!keys.Contains(key))
-                spec.Problems.Add("The header pill '" + key + "' is not a setting.");
+                spec.Problems.Add($"The header pill '{key}' is not a setting.");
         if (!TokenStyle.Known(spec.PlaceholderStyle))
-            spec.Problems.Add("The window has the placeholderStyle '" + spec.PlaceholderStyle + "'; it is " + TokenStyle.Braces + " ({name}) or " + TokenStyle.Percent + " (%name%). The placeholders are read as {name}.");
+            spec.Problems.Add($"The window has the placeholderStyle '{spec.PlaceholderStyle}'; it is {TokenStyle.Braces} ({{name}}) or {TokenStyle.Percent} (%name%). The placeholders are read as {{name}}.");
         // A field the project locks (locked: in UiHost.Handle) has to be one: a key that is none locks nothing.
         if (spec.Schema != null)
             foreach (string key in spec.Schema.LockedFields.Keys)
                 if (!keys.Contains(key))
-                    spec.Problems.Add("The project locks '" + key + "' (locked: in UiHost.Handle, or \"lockedFields\" in the schema), which is not a setting.");
+                    spec.Problems.Add($"The project locks '{key}' (locked: in UiHost.Handle, or \"lockedFields\" in the schema), which is not a setting.");
         // The Log page's declared colours: a style the framework does not have is not applied.
         foreach (KeyValuePair<string, string> style in spec.Log.Styles)
             if (!LogPage.TryStyle(style.Value, out _))
-                spec.Problems.Add("The log colours '" + style.Key + "' as '" + style.Value + "'; a style is one of " + string.Join(", ", LogPage.StyleNames) + ".");
+                spec.Problems.Add($"The log colours '{style.Key}' as '{style.Value}'; a style is one of {string.Join(", ", LogPage.StyleNames)}.");
         // The tour: a stop names a setting, a page or a part of the window; one naming nothing known is skipped.
         var pageIds = new HashSet<string>(spec.SpecPages.Select(p => p.Id).Concat(settings.Select(s => s.Page)).Where(id => id != null), StringComparer.Ordinal)
             { "messages", "log", "sblog", "help", "about" };
@@ -998,10 +1021,10 @@ public static class Resolve
             if (stop.Target.StartsWith("page:", StringComparison.Ordinal))
             {
                 if (!pageIds.Contains(stop.Target.Substring(5)))
-                    spec.Problems.Add("The tour points at the page '" + stop.Target.Substring(5) + "', which the window does not have; that stop is skipped.");
+                    spec.Problems.Add($"The tour points at the page '{stop.Target.Substring(5)}', which the window does not have; that stop is skipped.");
             }
             else if (!keys.Contains(stop.Target) && Array.IndexOf(TourStop.Parts, stop.Target) < 0)
-                spec.Problems.Add("The tour points at '" + stop.Target + "', which is neither a setting nor a part of the window (" + string.Join(", ", TourStop.Parts) + "); that stop is skipped.");
+                spec.Problems.Add($"The tour points at '{stop.Target}', which is neither a setting nor a part of the window ({string.Join(", ", TourStop.Parts)}); that stop is skipped.");
         }
         // The actions the window watches: each a name of its own and the id Streamer.bot has it under. A switch bound
         // to one names an action the window watches, and only a switch can be bound.
@@ -1010,22 +1033,22 @@ public static class Resolve
             if (action.Name.Length == 0)
                 spec.Problems.Add("The window watches an action without a name (UiWindow.Actions, or \"actions\" in the schema); no condition and no switch can name it.");
             else if (spec.Actions.Count(a => a.Name == action.Name) > 1 && spec.Actions.First(a => a.Name == action.Name) == action)
-                spec.Problems.Add("The window watches two actions named '" + action.Name + "'; the first counts.");
+                spec.Problems.Add($"The window watches two actions named '{action.Name}'; the first counts.");
             if (!Guid.TryParse(action.Id, out _))
-                spec.Problems.Add("The window watches the action '" + (action.Name.Length > 0 ? action.Name : action.Id) + "' by '" + action.Id + "', which is no action id: Streamer.bot's are GUIDs (36 characters with four dashes), and an action is not found by its name.");
+                spec.Problems.Add($"The window watches the action '{(action.Name.Length > 0 ? action.Name : action.Id)}' by '{action.Id}', which is no action id: Streamer.bot's are GUIDs (36 characters with four dashes), and an action is not found by its name.");
         }
         foreach (Setting s in spec.ResolvedSettings)
         {
             if (s.FollowsAction != null && s.SetsAction != null)
-                spec.Problems.Add("'" + s.Key + "' has followsAction and setsAction; a switch either follows an action or sets it, and setsAction counts.");
+                spec.Problems.Add($"'{s.Key}' has followsAction and setsAction; a switch either follows an action or sets it, and setsAction counts.");
             foreach ((string, string) bound in new[] { ("followsAction", s.FollowsAction), ("setsAction", s.SetsAction) })
             {
                 if (bound.Item2 == null)
                     continue;
                 if (s.Kind != "bool")
-                    spec.Problems.Add("'" + s.Key + "' has " + bound.Item1 + ", but only a switch can be bound to an action; it is ignored.");
+                    spec.Problems.Add($"'{s.Key}' has {bound.Item1}, but only a switch can be bound to an action; it is ignored.");
                 else if (!spec.Actions.Any(a => string.Equals(a.Name, bound.Item2.Trim(), StringComparison.Ordinal)))
-                    spec.Problems.Add("'" + s.Key + "' has " + bound.Item1 + " '" + bound.Item2 + "', but the window watches no action of that name (UiWindow.Actions, or \"actions\" in the schema); the switch is an ordinary one.");
+                    spec.Problems.Add($"'{s.Key}' has {bound.Item1} '{bound.Item2}', but the window watches no action of that name (UiWindow.Actions, or \"actions\" in the schema); the switch is an ordinary one.");
             }
         }
         // The old values the window takes over: an action is found by its id, and a mapping leads to a setting that
@@ -1038,31 +1061,31 @@ public static class Resolve
                 spec.Problems.Add("The window takes over old values (UiWindow.Adopt, or \"adopt\" in the schema) from an action without an id; nothing is taken over from it.");
                 continue;
             }
-            string owner = "The old values of the action '" + id + "'";
+            string owner = $"The old values of the action '{id}'";
             if (!Guid.TryParse(id, out _))
-                spec.Problems.Add("The window takes over old values from the action '" + id + "', which is no action id: Streamer.bot's are GUIDs (36 characters with four dashes), and an action is not found by its name.");
+                spec.Problems.Add($"The window takes over old values from the action '{id}', which is no action id: Streamer.bot's are GUIDs (36 characters with four dashes), and an action is not found by its name.");
             foreach (string declared in source.Map)
             {
                 if (!Adoption.TryMapping(declared, out bool text, out string old, out string key))
                 {
-                    spec.Problems.Add(owner + " have the mapping '" + declared + "', which is neither \"old>new\" nor \"#subActionId>key\"; it is left out.");
+                    spec.Problems.Add($"{owner} have the mapping '{declared}', which is neither \"old>new\" nor \"#subActionId>key\"; it is left out.");
                     continue;
                 }
-                string what = text ? " take the text of the sub-action '" + old + "' into '" + key + "'" : " map '" + old + "' to '" + key + "'";
+                string what = text ? $" take the text of the sub-action '{old}' into '{key}'" : $" map '{old}' to '{key}'";
                 if (!byKey.TryGetValue(key, out Setting target))
-                    spec.Problems.Add(owner + what + ", which is not a setting; that value is not taken over.");
+                    spec.Problems.Add($"{owner}{what}, which is not a setting; that value is not taken over.");
                 else if (!Adoption.TakesValue(target))
-                    spec.Problems.Add(owner + what + ", " + Article(target.Kind) + ", which takes no value from an old action; that value is not taken over.");
+                    spec.Problems.Add($"{owner}{what}, {Article(target.Kind)}, which takes no value from an old action; that value is not taken over.");
                 // One the project locks now, or a Set Argument sets, is declared right: it only takes no value this time.
                 else if (target.Transient || (target.ReadOnly && target.LockReason == null && target.Argument == null))
-                    spec.Problems.Add(owner + what + ", which the window never saves (" + (target.ReadOnly ? "readOnly" : "transient") + "); that value is not taken over.");
+                    spec.Problems.Add($"{owner}{what}, which the window never saves ({(target.ReadOnly ? "readOnly" : "transient")}); that value is not taken over.");
             }
         }
         // What is left out of them: a text that names no value, or every value, leaves out none.
         foreach (string except in spec.AdoptExcept)
             if (except.Trim().Trim('*').Length == 0)
-                spec.Problems.Add("The window leaves out old values that read like '" + except + "' (UiWindow.AdoptExcept, or \"adoptExcept\" in the schema), which names "
-                    + (except.Trim().Length == 0 ? "none" : "every one") + "; it is ignored.");
+                spec.Problems.Add($"The window leaves out old values that read like '{except}' (UiWindow.AdoptExcept, or \"adoptExcept\" in the schema), which names "
+                    + $"{(except.Trim().Length == 0 ? "none" : "every one")}; it is ignored.");
         if (spec.AdoptExcept.Count > 0 && spec.Adopt.Count == 0)
             spec.Problems.Add("The window leaves out old values (UiWindow.AdoptExcept, or \"adoptExcept\" in the schema) but takes over none: there is no UiWindow.Adopt, or \"adopt\" in the schema.");
     }
@@ -1073,44 +1096,47 @@ public static class Resolve
     {
         foreach (SettingOption option in s.Options ?? [])
             if (string.IsNullOrWhiteSpace(option.Value) || option.Value.Contains(","))
-                spec.Problems.Add("'" + s.Key + "' has the option '" + option.Value + "', which a multi field cannot store: its ticked values are kept as one text, separated by commas, so a value is neither empty nor holds a comma. That option is left out.");
+                spec.Problems.Add($"'{s.Key}' has the option '{option.Value}', which a multi field cannot store: its ticked values are kept as one text, separated by commas, so a value is neither empty nor holds a comma. That option is left out.");
         if (s.Default == null || s.Default.Type == JTokenType.Null)
             return;
         if (s.Default.Type != JTokenType.String)
         {
-            spec.Problems.Add("'" + s.Key + "' is a multi field whose default is no text: it is the ticked values, separated by commas (\"a,b\"), or \"\" for none.");
+            spec.Problems.Add($"'{s.Key}' is a multi field whose default is no text: it is the ticked values, separated by commas (\"a,b\"), or \"\" for none.");
             return;
         }
         string[] choices = Fields.MultiChoices(s.Options).Select(o => o.Value).ToArray();
         if (choices.Length == 0)
-            return;   // without options it is shown as text, which is said already
+            // Without options it is shown as text, which is said already.
+            return;
         List<string> values = FieldBinding.MultiValues(choices, (string)s.Default);
         var unknown = values.Where(value => !choices.Contains(value, StringComparer.OrdinalIgnoreCase)).ToList();
         foreach (string value in unknown)
-            spec.Problems.Add("'" + s.Key + "' has '" + value + "' in its default, but it has no option '" + value + "'.");
+            spec.Problems.Add($"'{s.Key}' has '{value}' in its default, but it has no option '{value}'.");
         // The project reads the default as it is declared (UiSettings.String), the window writes the options' spelling.
         if (unknown.Count == 0 && string.Join(",", values) != (string)s.Default)
-            spec.Problems.Add("'" + s.Key + "' has the default '" + (string)s.Default + "', which the window writes as '" + string.Join(",", values)
-                + "': the options' own spelling, in their order, no blanks. Declare it so, since the project reads the default as it is declared.");
+            spec.Problems.Add($"'{s.Key}' has the default '{(string)s.Default}', which the window writes as '{string.Join(",", values)}': "
+                + "the options' own spelling, in their order, no blanks. Declare it so, since the project reads the default as it is declared.");
     }
 
     /// <summary>A time field holds "HH:mm": limits do nothing on it, and its default is such a time or empty.</summary>
     private static void CheckTime(WindowSpec spec, Setting s)
     {
         if (s.Min.HasValue || s.Max.HasValue)
-            spec.Problems.Add("'" + s.Key + "' has " + (s.Min.HasValue && s.Max.HasValue ? "a min and a max, which do" : s.Min.HasValue ? "a min, which does" : "a max, which does")
-                + " nothing on a time field: it takes any time of day, 00:00 to 23:59.");
+        {
+            string limits = s.Min.HasValue && s.Max.HasValue ? "a min and a max, which do" : s.Min.HasValue ? "a min, which does" : "a max, which does";
+            spec.Problems.Add($"'{s.Key}' has {limits} nothing on a time field: it takes any time of day, 00:00 to 23:59.");
+        }
         if (s.Default == null || s.Default.Type == JTokenType.Null)
             return;
         string text = s.Default.Type == JTokenType.String ? (string)s.Default : null;
         if (text == null)
-            spec.Problems.Add("'" + s.Key + "' is a time field whose default is no text: it is a time of day written \"HH:mm\" (\"09:00\"), or \"\" for none.");
+            spec.Problems.Add($"'{s.Key}' is a time field whose default is no text: it is a time of day written \"HH:mm\" (\"09:00\"), or \"\" for none.");
         else if (text.Trim().Length == 0)
             return;
         else if (!FieldBinding.TryTime(text, out string time))
-            spec.Problems.Add("'" + s.Key + "' has the default '" + text + "', which is no time of day: a time field's default is written \"HH:mm\" (\"09:00\"), or \"\" for none. The field starts empty and has to be filled in before a save.");
+            spec.Problems.Add($"'{s.Key}' has the default '{text}', which is no time of day: a time field's default is written \"HH:mm\" (\"09:00\"), or \"\" for none. The field starts empty and has to be filled in before a save.");
         else if (time != text)
-            spec.Problems.Add("'" + s.Key + "' has the default '" + text + "', which the window writes as '" + time + "'. Declare it so, since the project reads the default as it is declared.");
+            spec.Problems.Add($"'{s.Key}' has the default '{text}', which the window writes as '{time}'. Declare it so, since the project reads the default as it is declared.");
     }
 
     /// <summary>A country field holds a two-letter code, or nothing: its default is one of the two, and so is every
@@ -1121,15 +1147,15 @@ public static class Resolve
         {
             string text = s.Default.Type == JTokenType.String ? ((string)s.Default).Trim() : null;
             if (text == null)
-                spec.Problems.Add("'" + s.Key + "' is a country field whose default is no text: it is a two-letter code (\"DE\"), or \"\" for no country.");
+                spec.Problems.Add($"'{s.Key}' is a country field whose default is no text: it is a two-letter code (\"DE\"), or \"\" for no country.");
             else if (text.Length > 0 && !Countries.IsCode(text))
-                spec.Problems.Add("'" + s.Key + "' has the default '" + text + "', which is no country code: it is two letters as ISO 3166 has them (\"DE\", \"US\"), or \"\" for no country.");
+                spec.Problems.Add($"'{s.Key}' has the default '{text}', which is no country code: it is two letters as ISO 3166 has them (\"DE\", \"US\"), or \"\" for no country.");
             else if (text.Length > 0 && text != text.ToUpperInvariant())
-                spec.Problems.Add("'" + s.Key + "' has the default '" + text + "', which the window writes as '" + text.ToUpperInvariant() + "'. Declare it so, since the project reads the default as it is declared.");
+                spec.Problems.Add($"'{s.Key}' has the default '{text}', which the window writes as '{text.ToUpperInvariant()}'. Declare it so, since the project reads the default as it is declared.");
         }
         foreach (SettingOption option in s.Options ?? [])
             if (!string.IsNullOrWhiteSpace(option.Value) && !Countries.IsCode(option.Value))
-                spec.Problems.Add("'" + s.Key + "' offers '" + option.Value + "', which is no country code; it is listed as it is written.");
+                spec.Problems.Add($"'{s.Key}' offers '{option.Value}', which is no country code; it is listed as it is written.");
     }
 
     /// <summary>A setting kept in a persisted global of Streamer.bot (<c>global</c>, see <see cref="Globals"/>). One
@@ -1147,18 +1173,19 @@ public static class Resolve
             {
                 // Nothing to lock: it holds no value.
                 s.GlobalOff = true;
-                spec.Problems.Add("'" + s.Key + "' has global, which only a field that holds a value has; it does nothing on " + (s.Kind == "action" ? "a button" : "a " + s.Kind) + ".");
+                string what = s.Kind == "action" ? "a button" : $"a {s.Kind}";
+                spec.Problems.Add($"'{s.Key}' has global, which only a field that holds a value has; it does nothing on {what}.");
                 continue;
             }
             string wrong = null;
             if (KindFamily(s.Kind) == "list")
-                wrong = "'" + s.Key + "' has global, which " + Article(s.Kind) + " cannot have: a global holds one text, not rows.";
+                wrong = $"'{s.Key}' has global, which {Article(s.Kind)} cannot have: a global holds one text, not rows.";
             else if (string.IsNullOrWhiteSpace(s.Global))
-                wrong = "'" + s.Key + "' has global without a name; write the global's name, global: \"MyExtension_token\".";
+                wrong = $"'{s.Key}' has global without a name; write the global's name, global: \"MyExtension_token\".";
             else if (!string.IsNullOrWhiteSpace(s.File))
-                wrong = "'" + s.Key + "' has global and file: a value kept in a global is in no file, so one of the two has to go.";
+                wrong = $"'{s.Key}' has global and file: a value kept in a global is in no file, so one of the two has to go.";
             else if (namedBy.TryGetValue(s.Global, out string first))
-                wrong = "'" + s.Key + "' names the global '" + s.Global + "', which '" + first + "' names already: two fields cannot share one.";
+                wrong = $"'{s.Key}' names the global '{s.Global}', which '{first}' names already: two fields cannot share one.";
             else
                 namedBy[s.Global] = s.Key;
             if (wrong != null)
@@ -1183,10 +1210,10 @@ public static class Resolve
         Version needs = VersionOf(spec.Requires);
         Version own = VersionOf(Entry.FrameworkVersion);
         if (needs == null)
-            spec.Problems.Add("The window requires UIFramework '" + spec.Requires.Trim() + "', which is no version number like 2.1.0; it is not checked.");
+            spec.Problems.Add($"The window requires UIFramework '{spec.Requires.Trim()}', which is no version number like 2.1.0; it is not checked.");
         else if (own != null && needs > own)
-            spec.Problems.Add("The window requires UIFramework " + spec.Requires.Trim().TrimStart('v', 'V') + " or newer, and this is " + Entry.FrameworkVersion.TrimStart('v')
-                + ": what it declares for the newer one may not work. A settings action from stub 0.3.3 on offers the update instead of opening the window; update the extension.");
+            spec.Problems.Add($"The window requires UIFramework {spec.Requires.Trim().TrimStart('v', 'V')} or newer, and this is {Entry.FrameworkVersion.TrimStart('v')}: "
+                + "what it declares for the newer one may not work. A settings action from stub 0.3.3 on offers the update instead of opening the window; update the extension.");
     }
 
     /// <summary>A version as the settings action reads one: numbers with dots, a leading v dropped, a number alone
@@ -1194,7 +1221,7 @@ public static class Resolve
     private static Version VersionOf(string text)
     {
         text = (text ?? "").Trim().TrimStart('v', 'V');
-        if (!Version.TryParse(text.Contains(".") ? text : text + ".0", out Version version))
+        if (!Version.TryParse(text.Contains(".") ? text : $"{text}.0", out Version version))
             return null;
         return new Version(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
     }
@@ -1207,24 +1234,26 @@ public static class Resolve
             return;
         if (s.Kind != "list")
         {
-            spec.Problems.Add("'" + s.Key + "' has a format, which only a list has (kind list); it does nothing on " + Article(s.Kind) + ".");
+            spec.Problems.Add($"'{s.Key}' has a format, which only a list has (kind list); it does nothing on {Article(s.Kind)}.");
             return;
         }
         if (!PairList.Named(s.Format))
         {
-            spec.Problems.Add("'" + s.Key + "' has the format '" + s.Format + "'; the only one is " + PairList.Format + " (a list of two columns stored as \"a:b,c:d\"). The list is stored as rows.");
+            spec.Problems.Add($"'{s.Key}' has the format '{s.Format}'; the only one is {PairList.Format} (a list of two columns stored as \"a:b,c:d\"). The list is stored as rows.");
             return;
         }
         List<SettingColumn> columns = s.Columns ?? [];
         if (columns.Count != 2)
-            spec.Problems.Add("'" + s.Key + "' is stored as pairs, which takes two columns, a key and its value; it has " + columns.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ". The list is stored as rows.");
+            spec.Problems.Add($"'{s.Key}' is stored as pairs, which takes two columns, a key and its value; it has {columns.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)}. The list is stored as rows.");
         else
         {
             foreach (SettingColumn column in columns.Where(c => c.Kind == "text" || c.Kind == "bool" || c.Kind == "emote"))
-                spec.Problems.Add("The column '" + column.Key + "' of '" + s.Key + "' is " + (column.Kind == "bool" ? "a switch" : column.Kind == "emote" ? "an emote" : "a text of several lines")
-                    + ", which a pair cannot hold: a list stored as pairs has columns of the kind string, int, long or double.");
+            {
+                string holds = column.Kind == "bool" ? "a switch" : column.Kind == "emote" ? "an emote" : "a text of several lines";
+                spec.Problems.Add($"The column '{column.Key}' of '{s.Key}' is {holds}, which a pair cannot hold: a list stored as pairs has columns of the kind string, int, long or double.");
+            }
             if (!string.IsNullOrWhiteSpace(s.RowKey))
-                spec.Problems.Add("'" + s.Key + "' is stored as pairs and has a rowKey: a line of text is written whole, so nothing is merged by a key.");
+                spec.Problems.Add($"'{s.Key}' is stored as pairs and has a rowKey: a line of text is written whole, so nothing is merged by a key.");
         }
     }
 
@@ -1238,34 +1267,34 @@ public static class Resolve
         if (s.Kind != "list")
         {
             if (keys.Count > 0)
-                spec.Problems.Add("'" + s.Key + "' has a rowKey, which only a list has (kind list); it does nothing on " + Article(s.Kind) + ".");
+                spec.Problems.Add($"'{s.Key}' has a rowKey, which only a list has (kind list); it does nothing on {Article(s.Kind)}.");
             if (s.FixedRows)
-                spec.Problems.Add("'" + s.Key + "' has fixedRows, which only a list has (kind list); it does nothing on " + Article(s.Kind) + ".");
+                spec.Problems.Add($"'{s.Key}' has fixedRows, which only a list has (kind list); it does nothing on {Article(s.Kind)}.");
             if (!s.RowNumbers)
-                spec.Problems.Add("'" + s.Key + "' has rowNumbers, which only a list has (kind list); it does nothing on " + Article(s.Kind) + ".");
+                spec.Problems.Add($"'{s.Key}' has rowNumbers, which only a list has (kind list); it does nothing on {Article(s.Kind)}.");
             if (s.FitWidth.HasValue && s.Kind != "table")
-                spec.Problems.Add("'" + s.Key + "' has fitWidth, which only a list or a table has; it does nothing on " + Article(s.Kind) + ".");
+                spec.Problems.Add($"'{s.Key}' has fitWidth, which only a list or a table has; it does nothing on {Article(s.Kind)}.");
             if (filter != null)
-                spec.Problems.Add("'" + s.Key + "' has a filter, which only a list has (kind list); it does nothing on " + Article(s.Kind) + ".");
+                spec.Problems.Add($"'{s.Key}' has a filter, which only a list has (kind list); it does nothing on {Article(s.Kind)}.");
             return;
         }
         List<SettingColumn> columns = s.Columns ?? [];
         foreach (string key in keys.Where(k => !columns.Any(c => c.Key == k)).Distinct(StringComparer.Ordinal))
-            spec.Problems.Add("'" + s.Key + "' has the rowKey '" + s.RowKey.Trim() + "', but the list has no column '" + key + "'. A row that lacks a part of its key is told from the others by all its cells.");
+            spec.Problems.Add($"'{s.Key}' has the rowKey '{s.RowKey.Trim()}', but the list has no column '{key}'. A row that lacks a part of its key is told from the others by all its cells.");
         foreach (string twice in ListMerge.Duplicates(s.Default as JArray, keys, columns))
-            spec.Problems.Add("'" + s.Key + "' has two default rows with the key '" + twice + "' (rowKey '" + s.RowKey.Trim() + "'); a save tells rows of one key apart by their order only.");
+            spec.Problems.Add($"'{s.Key}' has two default rows with the key '{twice}' (rowKey '{s.RowKey.Trim()}'); a save tells rows of one key apart by their order only.");
         foreach (ListFilter.Condition condition in filter?.Conditions ?? [])
         {
             const string shows = " That condition counts as holding, so every row shows.";
             if (condition.Op == null)
             {
-                spec.Problems.Add("'" + s.Key + "' has the filter condition '" + condition.Text + "', which has no operator (=, != or ~)." + shows);
+                spec.Problems.Add($"'{s.Key}' has the filter condition '{condition.Text}', which has no operator (=, != or ~).{shows}");
                 continue;
             }
             if (!columns.Any(c => c.Key == condition.Left) && !byKey.ContainsKey(condition.Left))
-                spec.Problems.Add("'" + s.Key + "' filters by '" + condition.Left + "' in '" + condition.Text + "', which is neither a column of the list nor a setting." + shows);
+                spec.Problems.Add($"'{s.Key}' filters by '{condition.Left}' in '{condition.Text}', which is neither a column of the list nor a setting.{shows}");
             foreach (string key in ListFilter.Keys(condition.Value).Where(k => !byKey.ContainsKey(k)).Distinct(StringComparer.Ordinal))
-                spec.Problems.Add("'" + s.Key + "' has {" + key + "} in its filter condition '" + condition.Text + "', which is not a setting." + shows);
+                spec.Problems.Add($"'{s.Key}' has {{{key}}} in its filter condition '{condition.Text}', which is not a setting.{shows}");
         }
     }
 
@@ -1290,8 +1319,10 @@ public static class Resolve
                     continue;
                 }
                 if (!seen.Add(s.Section) && told.Add(s.Section))
-                    spec.Problems.Add("The section '" + s.Section + "' on the " + (page.Key.Tab == null ? "page '" + page.Key.Page + "'" : "tab '" + page.Key.Tab + "' of the page '" + page.Key.Page + "'")
-                        + " is split by another section, so its heading shows twice; declare its settings one after the other.");
+                {
+                    string place = page.Key.Tab == null ? $"page '{page.Key.Page}'" : $"tab '{page.Key.Tab}' of the page '{page.Key.Page}'";
+                    spec.Problems.Add($"The section '{s.Section}' on the {place} is split by another section, so its heading shows twice; declare its settings one after the other.");
+                }
                 previous = s.Section;
             }
         }
@@ -1352,8 +1383,8 @@ public static class Resolve
         string note = Said("currency.note", "{0} is installed: the points live in the user variable '{1}' and are called '{2}'. This setting is used only without it.");
         foreach (Setting s in settings)
             if (s.Key == "pointsVariable" || s.Key == "pointsName")
-                s.Help = string.IsNullOrEmpty(s.Help) ? note : s.Help + " " + note;
-        string text = source + ": " + variable;
+                s.Help = string.IsNullOrEmpty(s.Help) ? note : $"{s.Help} {note}";
+        string text = $"{source}: {variable}";
         string tooltip = Said("currency.pill", "Points by {0}, in the user variable '{1}', called '{2}'. The Points variable and Points name settings are not used while it is installed.");
         spec.CurrencyPill = new HeaderPill(tooltip, ctx => (text, PillStyle.Accent));
         spec.HeaderPills.Add(spec.CurrencyPill);
@@ -1363,7 +1394,7 @@ public static class Resolve
     {
         if (!pattern.Contains("*"))
             return settings.Where(s => string.Equals(s.Key, pattern, StringComparison.Ordinal));
-        var regex = new Regex("^" + Regex.Escape(pattern).Replace("\\*", ".*") + "$", RegexOptions.IgnoreCase);
+        var regex = new Regex($"^{Regex.Escape(pattern).Replace("\\*", ".*")}$", RegexOptions.IgnoreCase);
         // A wildcard never pulls a message template off the Messages page; name it to move it.
         return settings.Where(s => regex.IsMatch(s.Key) && !(s.Kind == "template" && s.Page == "messages")).OrderBy(s => s.Order);
     }
@@ -1378,7 +1409,8 @@ public static class Resolve
             case "dice":
                 return "🎲";
             case "coins":
-                return "💰";   // 🪙 (Unicode 13) is missing from the emoji font WPF draws with
+                // 🪙 (Unicode 13) is missing from the emoji font WPF draws with.
+                return "💰";
             case "clock":
                 return "⏱️";
             case "shield":

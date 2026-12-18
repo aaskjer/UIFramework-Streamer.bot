@@ -60,7 +60,7 @@ public sealed class Conventions
             languageCode = Match(languageCode, Available()) ?? languageCode;
         if (!string.IsNullOrEmpty(languageCode) && languageCode != "en")
         {
-            string other = TryReadEmbedded("conventions.lang." + languageCode + ".json");
+            string other = TryReadEmbedded($"conventions.lang.{languageCode}.json");
             if (other != null)
             {
                 conventions.Lang.Overlay(JObject.Parse(other));
@@ -78,9 +78,11 @@ public sealed class Conventions
                 conventions.Lang.Overlay(JObject.Parse(File.ReadAllText(external)));
                 conventions.Lang.Code = languageCode;
             }
-            catch (Exception ex)
+            // Overlay throws an ArgumentException for a text that is an object or a list.
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is Newtonsoft.Json.JsonException
+                || ex is ArgumentException)
             {
-                conventions.LoadProblem = Path.GetFileName(external) + " could not be read: " + ex.Message;
+                conventions.LoadProblem = $"{Path.GetFileName(external)} could not be read: {ex.Message}";
             }
         }
         return conventions;
@@ -94,7 +96,7 @@ public sealed class Conventions
     public static string ExternalFolder => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UIFramework", "lang");
 
     private static string ExternalFile(string code) =>
-        code.All(c => char.IsLetterOrDigit(c) || c == '-') ? Path.Combine(ExternalFolder, code + ".json") : null;
+        code.All(c => char.IsLetterOrDigit(c) || c == '-') ? Path.Combine(ExternalFolder, $"{code}.json") : null;
 
     /// <summary>Every language there are texts for: English, the files the DLL carries, the files in
     /// <see cref="ExternalFolder"/>. A window offers all of them. A file named like one already listed in
@@ -122,7 +124,7 @@ public sealed class Conventions
                         codes.Add(code);
                 }
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
         }
         return codes;
@@ -266,7 +268,7 @@ public sealed class Conventions
     }
 
     private static string ReadEmbedded(string suffix) =>
-        TryReadEmbedded(suffix) ?? throw new FileNotFoundException("Embedded resource missing: " + suffix);
+        TryReadEmbedded(suffix) ?? throw new FileNotFoundException($"Embedded resource missing: {suffix}");
 
     private static string TryReadEmbedded(string suffix)
     {

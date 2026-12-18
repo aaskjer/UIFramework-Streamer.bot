@@ -82,7 +82,8 @@ public static class TableWidth
     public static void KeepWithin(DataGrid grid)
     {
         grid.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-        var own = new Dictionary<DataGridColumn, DataGridLength>();   // what a column was before room was taken from it
+        // What a column was before room was taken from it.
+        var own = new Dictionary<DataGridColumn, DataGridLength>();
         DataGridColumn dragged = null;
         Dictionary<DataGridColumn, double> held = null;
         bool pending = false, busy = false;
@@ -160,7 +161,8 @@ public static class TableWidth
             if (moved == null)
                 return;
             dragged = moved;
-            own.Remove(moved);   // the width is the user's now
+            // The width is the user's now.
+            own.Remove(moved);
             Later();
         }), true);
         grid.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((s, e) =>
@@ -175,7 +177,8 @@ public static class TableWidth
             }
             Later();
         }));
-        grid.LoadingRow += (s, e) => Later();     // longer contents come into view
+        // Longer contents come into view.
+        grid.LoadingRow += (s, e) => Later();
         grid.SizeChanged += (s, e) => Later();
     }
 }

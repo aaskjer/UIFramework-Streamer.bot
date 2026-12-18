@@ -64,6 +64,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
         {
             return Find(_host.GetType(), "WindowLogPrefix")?.Invoke(_host, null) as string;
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
             return null;
@@ -85,6 +86,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
         {
             _log.Invoke(_host, [level, message]);
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
         }
@@ -149,6 +151,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
         {
             return _emoteSources.Invoke(_host, null) as string;
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
             return null;
@@ -165,6 +168,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
         {
             return _groups.Invoke(_host, null) as string;
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
             return null;
@@ -183,6 +187,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
         {
             return _options.Invoke(_host, [key, (settings ?? []).ToString(Newtonsoft.Json.Formatting.None)]) as string;
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
             return null;
@@ -201,6 +206,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
         {
             return _getGlobal.Invoke(_host, [name]) as string;
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
             return null;
@@ -218,6 +224,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
             _setGlobal.Invoke(_host, [name, value ?? ""]);
             return true;
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
             return false;
@@ -234,6 +241,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
         {
             return _actionStates.Invoke(_host, [ids ?? ""]) as string;
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
             return null;
@@ -250,6 +258,7 @@ public sealed class ReflectionHost : IHostLog, IHostHooks
             _setAction.Invoke(_host, [id, enabled]);
             return true;
         }
+        // The host's own code, called through reflection: whatever it throws stays here.
         catch (Exception)
         {
             return false;

@@ -300,7 +300,7 @@ public static class SchemaPage
                 if (!string.IsNullOrEmpty(setting.Row))
                 {
                     // Settings naming the same row, one after the other, share it whatever their kind.
-                    kind = "row " + setting.Row;
+                    kind = $"row {setting.Row}";
                     max = int.MaxValue;
                     InRow(element);
                 }
@@ -354,8 +354,8 @@ public static class SchemaPage
     {
         if (string.IsNullOrWhiteSpace(unit))
             return label;
-        string tail = "(" + unit.Trim() + ")";
-        return (label ?? "").TrimEnd().EndsWith(tail, StringComparison.OrdinalIgnoreCase) ? label : label + " " + tail;
+        string tail = $"({unit.Trim()})";
+        return (label ?? "").TrimEnd().EndsWith(tail, StringComparison.OrdinalIgnoreCase) ? label : $"{label} {tail}";
     }
 
     /// <summary>The control for one setting, by its kind (text only when it is read-only), with its tooltip or help
@@ -367,7 +367,7 @@ public static class SchemaPage
         // A switch carries "Twitch only" as a pill; any other field says it in its label (a reward's id, a button).
         // It was read for switches alone and did nothing elsewhere, without a word.
         if (s.TwitchOnly && s.Kind != "bool" && s.Kind != "note")
-            label += " (" + Text.T("field.twitchOnly") + ")";
+            label += $" ({Text.T("field.twitchOnly")})";
         string help = s.Help ?? "";
         // The user may have the help as a line under each field instead of in its tooltip (the customise bar). A
         // note and a list show their help as text anyway.
@@ -635,7 +635,7 @@ public static class SchemaPage
             line.Margin = new Thickness(0, 3, 0, 6);
             panel.Children.Add(line);
         }
-        System.Windows.Automation.AutomationProperties.SetName(panel, label + " (" + Text.T(argument ? "field.setArgument" : "field.locked") + ")");
+        System.Windows.Automation.AutomationProperties.SetName(panel, $"{label} ({Text.T(argument ? "field.setArgument" : "field.locked")})");
         return panel;
     }
 
@@ -644,7 +644,8 @@ public static class SchemaPage
     {
         TextBlock line = Ui.NoteWithLinks(help, ctx.OpenUrl);
         line.FontSize = 11;
-        line.Margin = new Thickness(0, 3, 0, 6);   // apart from the next field's label
+        // Apart from the next field's label.
+        line.Margin = new Thickness(0, 3, 0, 6);
         line.Tag = HelpLineTag;
         return line;
     }
@@ -826,7 +827,8 @@ public static class SchemaPage
         }
         answer.Waiting.Add(then);
         if (answer.Waiting.Count > 1)
-            return;   // asked already: the answer goes to every field waiting for it
+            // Asked already: the answer goes to every field waiting for it.
+            return;
         Patient.Ask(hooks.Groups, (json, error) =>
         {
             answer.Names = GroupNames(error == null ? json : null);
@@ -848,9 +850,10 @@ public static class SchemaPage
                 return array.Where(t => t.Type == JTokenType.String).Select(t => ((string)t).Trim()).Where(n => n.Length > 0)
                     .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
-        catch (Exception)
+        // No JSON: nothing to suggest.
+        catch (Newtonsoft.Json.JsonException)
         {
-        }   // no JSON: nothing to suggest
+        }
         return [];
     }
 
@@ -879,7 +882,7 @@ public static class SchemaPage
 
         int asked = 0;
         string askedWith = null;
-        void Unread(string why) => ctx.Log?.Warn(ctx.Spec?.LogPrefix + " The options of '" + s.Key + "' could not be read: " + why);
+        void Unread(string why) => ctx.Log?.Warn($"{ctx.Spec?.LogPrefix} The options of '{s.Key}' could not be read: {why}");
         void Ask()
         {
             JObject values;
@@ -890,6 +893,7 @@ public static class SchemaPage
                 values = (JObject)(ctx.LiveSettings != null ? ctx.LiveSettings() : ctx.Settings).DeepClone();
                 state = values.ToString(Newtonsoft.Json.Formatting.None);
             }
+            // Reading the window goes through every field on every page: whatever fails is told, and nothing is asked.
             catch (Exception ex)
             {
                 Unread(ex.Message);
@@ -906,11 +910,12 @@ public static class SchemaPage
                 List<SettingOption> options = null;
                 string failed = error != null ? error.Message : Patient.IsNoAnswer(json) ? Patient.Why(json) : null;
                 if (failed == null && (options = OfferedOptions(json)) == null)
-                    failed = json.Length > 200 ? json.Substring(0, 200) + "…" : json;
+                    failed = json.Length > 200 ? $"{json.Substring(0, 200)}…" : json;
                 if (failed != null)
                 {
                     Unread(failed.Length > 0 ? failed : "no answer");
-                    askedWith = null;   // the same values may be asked with again
+                    // The same values may be asked with again.
+                    askedWith = null;
                 }
                 offer(options?.Select(o => (o.Value, o.Label)).ToList());
             });
@@ -939,11 +944,12 @@ public static class SchemaPage
         int asked = 0;
         JToken askedFor = null;
         bool reverting = false;
-        bool unread = false;   // the footer says so until rows arrive
+        // The footer says so until rows arrive.
+        bool unread = false;
         void Unread(string why)
         {
             unread = true;
-            ctx.Log?.Warn(ctx.Spec?.LogPrefix + " The rows of '" + s.Key + "' could not be read: " + why);
+            ctx.Log?.Warn($"{ctx.Spec?.LogPrefix} The rows of '{s.Key}' could not be read: {why}");
             ctx.SetStatus?.Invoke(Text.T("list.rows.unread", label), Theme.DangerText, why);
         }
         void Ask()
@@ -955,6 +961,7 @@ public static class SchemaPage
             {
                 values = (JObject)(ctx.LiveSettings != null ? ctx.LiveSettings() : ctx.Settings).DeepClone();
             }
+            // Reading the window goes through every field on every page: whatever fails is told, and nothing is asked.
             catch (Exception ex)
             {
                 Unread(ex.Message);
@@ -1040,7 +1047,7 @@ public static class SchemaPage
         {
             answer = JsonText.Parse(json);
         }
-        catch (Exception)
+        catch (Newtonsoft.Json.JsonException)
         {
             return null;
         }
@@ -1065,7 +1072,7 @@ public static class SchemaPage
 
     private static FrameworkElement PathField(PageContext ctx, Setting s, string label, string help)
     {
-        TextBox box = ctx.Fields.SettingBox(label, s.Key, (string.IsNullOrEmpty(help) ? "" : help + "\n") + Text.T("field.path.tip"));
+        TextBox box = ctx.Fields.SettingBox(label, s.Key, (string.IsNullOrEmpty(help) ? "" : $"{help}\n") + Text.T("field.path.tip"));
         Button open = Ui.IconButton(Icons.Folder, Icons.Font, Text.T("field.path.open"));
         open.Margin = new Thickness(6, 0, 0, 0);
         open.Click += (sender, e) =>
@@ -1089,9 +1096,10 @@ public static class SchemaPage
             {
                 chosen = PathPicker.Choose(plan, Window.GetWindow(box), Text.T(plan.File ? "field.path.pickFile" : "field.path.pickFolder", label), Text.T("field.path.allFiles"));
             }
+            // Windows' own dialogs, the folder one through COM: whatever they throw is logged, and the field stays.
             catch (Exception ex)
             {
-                ctx.Log?.Warn(ctx.Spec.LogPrefix + " The dialog for '" + s.Key + "' could not open: " + ex.Message);
+                ctx.Log?.Warn($"{ctx.Spec.LogPrefix} The dialog for '{s.Key}' could not open: {ex.Message}");
                 return;
             }
             if (chosen != null)
@@ -1253,6 +1261,7 @@ public static class SchemaPage
             bool live = s.Live || (s.Ask && s.Kind != "action");
             settings = live && ctx.LiveSettings != null ? ctx.LiveSettings() : (JObject)ctx.Settings.DeepClone();
         }
+        // Reading the window goes through every field on every page: whatever fails is told, and nothing is asked.
         catch (Exception ex)
         {
             done?.Invoke();
@@ -1289,6 +1298,7 @@ public static class SchemaPage
             {
                 Place(ctx, s, label, panel, result);
             }
+            // The project's answer in whatever shape it came, drawn with the host's hooks: whatever fails is told.
             catch (Exception ex)
             {
                 Failed(ex.Message);
@@ -1321,7 +1331,7 @@ public static class SchemaPage
                 {
                     Clipboard.SetText(clipboard);
                 }
-                catch (Exception ex)
+                catch (System.Runtime.InteropServices.ExternalException ex)
                 {
                     status = (status ?? "") + Text.T("action.clipboardBusy", ex.Message);
                 }
@@ -1378,7 +1388,7 @@ public static class SchemaPage
             grid.Columns.Add(new DataGridTextColumn
             {
                 Header = column.Label ?? column.Key,
-                Binding = new Binding("[" + column.Key + "]"),
+                Binding = new Binding($"[{column.Key}]"),
                 Width = DataGridLength.Auto,
                 MinWidth = 50,
                 ElementStyle = cellText
@@ -1427,12 +1437,13 @@ public static class SchemaPage
                         foreach (JObject item in array.OfType<JObject>())
                             rows.Add(item.Properties().ToDictionary(p => p.Name, p => FieldBinding.Invariant(p.Value)));
                 }
+                // The project's error is thrown again here, of whatever type its code threw: all of it is told.
                 catch (Exception ex)
                 {
                     failed = ex.Message;
                 }
                 if (failed != null)
-                    ctx.Log?.Warn(ctx.Spec.LogPrefix + " Table '" + s.Key + "' could not be read: " + failed);
+                    ctx.Log?.Warn($"{ctx.Spec.LogPrefix} Table '{s.Key}' could not be read: {failed}");
                 grid.ItemsSource = rows;
                 empty.Text = failed != null ? Text.T("table.noAnswer") : Text.T("table.empty");
                 empty.Foreground = failed != null ? new SolidColorBrush(Theme.DangerText) : Theme.MutedFg;
@@ -1442,7 +1453,8 @@ public static class SchemaPage
             waiting: () =>
             {
                 if (grid.Items.Count > 0)
-                    return;   // the rows it has stay until the new ones are there
+                    // The rows it has stay until the new ones are there.
+                    return;
                 empty.Text = Text.T("table.loading");
                 empty.Foreground = Theme.MutedFg;
                 empty.Visibility = Visibility.Visible;
