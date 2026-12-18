@@ -75,7 +75,7 @@ public static class SearchIndex
         foreach (SearchEntry entry in entries)
         {
             order++;
-            string title = Fold(entry.Title), key = Fold(entry.Key), where = Fold(entry.Where), help = Fold(entry.Help + " " + entry.Also);
+            string title = Fold(entry.Title), key = Fold(entry.Key), where = Fold(entry.Where), help = Fold($"{entry.Help} {entry.Also}");
             int score = 0;
             bool all = true;
             foreach (string word in words)
@@ -98,7 +98,7 @@ public static class SearchIndex
     {
         if (title.StartsWith(word, StringComparison.Ordinal))
             return 0;
-        if (title.Contains(" " + word) || title.Contains("(" + word) || title.Contains("'" + word))
+        if (title.Contains($" {word}") || title.Contains($"({word}") || title.Contains($"'{word}"))
             return 1;
         if (title.Contains(word))
             return 2;
@@ -153,6 +153,7 @@ public sealed class SearchBar
         {
             Listed?.Invoke(listed);
         }
+        // A listener set from outside, called while the bar types or closes: whatever it throws stays here.
         catch (Exception)
         {
         }
@@ -263,6 +264,7 @@ public sealed class SearchBar
             {
                 Keyboard.Focus(before);
             }
+            // Focus runs the field's own handlers, a project's too: whatever they throw, the bar still closes.
             catch (Exception)
             {
             }
@@ -388,7 +390,7 @@ public sealed class SearchBar
             : entry.Kind == SearchEntry.Message ? Text.T("search.kind.message") : null;
         string where = string.Join("  ·  ", new[] { kind, entry.Where }.Where(t => !string.IsNullOrEmpty(t)));
         // Said whole when the row is selected: the title and where it is.
-        AutomationProperties.SetName(title, where.Length > 0 ? title.Text + ", " + where : title.Text);
+        AutomationProperties.SetName(title, where.Length > 0 ? $"{title.Text}, {where}" : title.Text);
         var lines = new StackPanel();
         lines.Children.Add(title);
         if (where.Length > 0)
@@ -453,6 +455,8 @@ public sealed class SearchBar
                 {
                     element.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
                 }
+                // Focus runs the field's own handlers, a project's too, in a dispatcher callback: whatever they
+                // throw stays here.
                 catch (Exception)
                 {
                 }

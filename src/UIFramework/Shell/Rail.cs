@@ -82,7 +82,7 @@ public sealed class Rail
         var item = new RailStop
         {
             Invoked = select,
-            Name = "Rail" + new string(title.Where(char.IsLetter).ToArray()),
+            Name = $"Rail{new string(title.Where(char.IsLetter).ToArray())}",
             Width = 64,
             Padding = new Thickness(2, 6, 2, 5),
             Margin = new Thickness(0, 0, 0, 2),
@@ -148,7 +148,7 @@ public sealed class Rail
             IsHeading = true,
             Invoked = toggle,
             Folds = fold,
-            Name = "RailGroup" + new string((id ?? "").Where(char.IsLetterOrDigit).ToArray()),
+            Name = $"RailGroup{new string((id ?? "").Where(char.IsLetterOrDigit).ToArray())}",
             Tag = GroupTag + id,
             Width = 64,
             Padding = new Thickness(2, 4, 2, 3),

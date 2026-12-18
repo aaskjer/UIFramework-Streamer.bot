@@ -18,7 +18,7 @@ public static class Entry
         get
         {
             Version version = typeof(Entry).Assembly.GetName().Version;
-            return "v" + version.Major + "." + version.Minor + "." + version.Build;
+            return $"v{version.Major}.{version.Minor}.{version.Build}";
         }
     }
 
@@ -41,6 +41,7 @@ public static class Entry
             FieldInfo stub = host?.GetType().DeclaringType?.GetField("StubVersion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
             stubVersion = stub?.GetRawConstantValue() as string ?? stub?.GetValue(null) as string;
         }
+        // The settings action's own type, read through reflection: whatever it throws, its version is unknown.
         catch (Exception)
         {
         }
@@ -52,7 +53,8 @@ public static class Entry
         var bridge = new ReflectionHost(host);
         var schema = Schema.Parse(schemaJson);
         WindowSpec spec = SpecFor(schema, settingsPath);
-        spec.HostBuildsPages = false;   // a settings action hands over a schema, never a page of its own
+        // A settings action hands over a schema, never a page of its own.
+        spec.HostBuildsPages = false;
         spec.FilesBeside = ProjectFolder.Beside(stubVersion);
         // A window that declares no log prefix writes with the settings action's, so a game's lines read the same
         // from the first ("the window cannot open") to the last.
@@ -64,7 +66,7 @@ public static class Entry
             UpdateNotices.Register(schema.Host, spec.Title, schema.Version, (string)schema.Window?["releases"], settingsPath, stubVersion,
                 schema.Window?["updates"]?.ToString(Newtonsoft.Json.Formatting.None), spec.Language);
         }
-        catch (Exception)
+        catch (ArgumentException)
         {
         }
         return Show(spec, schema, bridge, bridge, pump);
@@ -92,8 +94,8 @@ public static class Entry
             return null;
         if (has >= needs)
             return null;
-        return "UIFramework " + FrameworkVersion + " needs a newer settings action (stub " + minHostStub + ", this game's is " + stubVersion +
-            "). Update the game, or remove this version's folder under <Streamer.bot>\\UIFramework\\lib and restart Streamer.bot, so that an older UIFramework.dll is used.";
+        return $"UIFramework {FrameworkVersion} needs a newer settings action (stub {minHostStub}, this game's is {stubVersion}). " +
+            "Update the game, or remove this version's folder under <Streamer.bot>\\UIFramework\\lib and restart Streamer.bot, so that an older UIFramework.dll is used.";
     }
 
     /// <summary>The window the schema declares; one without a title is called after the host.</summary>
@@ -104,7 +106,7 @@ public static class Entry
         if (root["title"] == null && !string.IsNullOrWhiteSpace(schema.Host))
             spec.Title = Conventions.Humanize(schema.Host);
         if (root["logPrefix"] == null)
-            spec.LogPrefix = "[" + spec.Title + "/Settings]";
+            spec.LogPrefix = $"[{spec.Title}/Settings]";
         return spec;
     }
 

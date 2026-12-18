@@ -65,6 +65,7 @@ public sealed class Shell
             {
                 _onWaiting?.Invoke();
             }
+            // Runs inside the wait for the project's answer, which must not break: whatever it throws stays here.
             catch (Exception)
             {
             }
@@ -93,7 +94,7 @@ public sealed class Shell
     /// <summary>A failure while the window is open: into Streamer.bot's log as an error, and under the red "i".</summary>
     private void Failed(string message)
     {
-        _log.Error(_spec.LogPrefix + " " + message);
+        _log.Error($"{_spec.LogPrefix} {message}");
         _problems.Add(message);
     }
 
@@ -138,11 +139,13 @@ public sealed class Shell
                 {
                     window.Close();
                 }
+                // Close runs the window's own handlers: whatever they throw stays here.
                 catch (Exception)
                 {
                 }
             }));
         }
+        // Called from the stub's Dispose on Streamer.bot's thread: nothing may escape into it.
         catch (Exception)
         {
         }
@@ -157,7 +160,7 @@ public sealed class Shell
                 return _owns = true;
             OpenWindows.TryGetValue(_gateKey, out open);
         }
-        _log.Info(_spec.LogPrefix + " The settings window is already open - brought it to the front instead of opening another.");
+        _log.Info($"{_spec.LogPrefix} The settings window is already open - brought it to the front instead of opening another.");
         open?.Dispatcher.BeginInvoke(new Action(() =>
         {
             if (open.WindowState == WindowState.Minimized)
@@ -210,9 +213,10 @@ public sealed class Shell
                     Dispatcher.CurrentDispatcher.InvokeShutdown();
                 }
             }
+            // The window thread's entry: an escape here would take Streamer.bot down.
             catch (Exception ex)
             {
-                _log.Error(_spec.LogPrefix + " GUI thread error: " + ex.Message);
+                _log.Error($"{_spec.LogPrefix} GUI thread error: {ex.Message}");
             }
         });
         thread.SetApartmentState(ApartmentState.STA);
@@ -236,7 +240,7 @@ public sealed class Shell
             return;
         string problem = LayoutDefault.Write(layout.Folder, _spec.DeclaredLayout);
         if (problem != null)
-            _log.Warn(_spec.LogPrefix + " " + LayoutDefault.FileName + " not written: " + problem);
+            _log.Warn($"{_spec.LogPrefix} {LayoutDefault.FileName} not written: {problem}");
     }
 
     /// <summary>The settings file as it is now. A damaged one that could not be kept as .broken is logged: the next
@@ -245,8 +249,8 @@ public sealed class Shell
     {
         SettingsLoad loaded = _store.Load();
         if (loaded.NotKept != null)
-            _log.Warn(_spec.LogPrefix + " " + Path.GetFileName(_spec.SettingsPath) + " is damaged and could not be kept as "
-                + Path.GetFileName(_store.BrokenPath) + " (" + loaded.NotKept + "); the next save writes over it.");
+            _log.Warn($"{_spec.LogPrefix} {Path.GetFileName(_spec.SettingsPath)} is damaged and could not be kept as "
+                + $"{Path.GetFileName(_store.BrokenPath)} ({loaded.NotKept}); the next save writes over it.");
         return loaded;
     }
 
@@ -261,11 +265,12 @@ public sealed class Shell
         // A mistake in one handler (a click, a timer) is logged and the window stays, with what the user typed.
         Dispatcher.CurrentDispatcher.UnhandledException += (s, e) =>
         {
-            Failed(e.Exception.GetType().Name + " in the window: " + e.Exception.Message);
+            Failed($"{e.Exception.GetType().Name} in the window: {e.Exception.Message}");
             try
             {
                 _onError?.Invoke(e.Exception.Message);
             }
+            // Inside the dispatcher's own handler, where an escape would end the window: whatever it throws stays here.
             catch (Exception)
             {
             }
@@ -282,7 +287,7 @@ public sealed class Shell
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
-            _log.Warn(_spec.LogPrefix + " " + fileName + " could not be opened: " + ex.Message);
+            _log.Warn($"{_spec.LogPrefix} {fileName} could not be opened: {ex.Message}");
             MessageBox.Show(Text.T("dialog.notOpened.text", fileName, ex.Message), Text.T("dialog.notOpened.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -292,7 +297,7 @@ public sealed class Shell
         {
             // The file is gone beside its .bak: the window shows the .bak, which the project reads as well, and says
             // so under the red "i" instead of in a dialog, as nothing is damaged. The next save writes the file.
-            _log.Warn(_spec.LogPrefix + " " + fileName + " is missing; the window shows " + fileName + ".bak, as the project reads it. The next save writes " + fileName + " again.");
+            _log.Warn($"{_spec.LogPrefix} {fileName} is missing; the window shows {fileName}.bak, as the project reads it. The next save writes {fileName} again.");
             _problems.Add(Text.T("settings.fromBackup", fileName));
         }
 
@@ -306,20 +311,21 @@ public sealed class Shell
         WriteDeclaredLayout(layout);
         if (layout.Problem != null)
         {
-            _log.Warn(_spec.LogPrefix + " " + LayoutFile.FileName + ": " + layout.Problem);
-            _problems.Add(LayoutFile.FileName + ": " + layout.Problem);
+            _log.Warn($"{_spec.LogPrefix} {LayoutFile.FileName}: {layout.Problem}");
+            _problems.Add($"{LayoutFile.FileName}: {layout.Problem}");
         }
         layout.ApplyTheme();
         if (_spec.Locked)
-            Theme.AccentOverride = null;   // a locked window keeps the game's look
+            // A locked window keeps the game's look.
+            Theme.AccentOverride = null;
         // Values kept in files of their own (a word bank, a question list) come in after the settings file.
         Sidecars.Load(settings, _spec.ResolvedSettings, _spec.SettingsPath, _log, _spec.LogPrefix, _unreadableLists);
         foreach (string key in _unreadableLists)
         {
             // The list's own tooltip in the window's language, after which list and which file it is.
             Setting list = _spec.ResolvedSettings.FirstOrDefault(s => s.Key == key);
-            _problems.Add("'" + (list?.Label ?? key) + "'" + (list != null ? " (" + System.IO.Path.GetFileName(Sidecars.PathOf(list, _spec.SettingsPath)) + ")" : "")
-                + ": " + Text.T("list.unreadable"));
+            string listFile = list != null ? $" ({System.IO.Path.GetFileName(Sidecars.PathOf(list, _spec.SettingsPath))})" : "";
+            _problems.Add($"'{list?.Label ?? key}'{listFile}: {Text.T("list.unreadable")}");
         }
         // And the values kept in globals of Streamer.bot, asked of the host. What an older file holds under such a
         // key is not shown, and goes with the next save.
@@ -454,9 +460,10 @@ public sealed class Shell
                 {
                     page = pageSpec.Build != null ? pageSpec.Build(ctx) : _hooks.BuildPage(pageSpec.Id, ctx);
                 }
+                // The project's code builds the page: whatever it throws, the page says why.
                 catch (Exception ex)
                 {
-                    Failed("Page '" + pageSpec.Id + "' could not be built: " + ex.Message);
+                    Failed($"Page '{pageSpec.Id}' could not be built: {ex.Message}");
                     page = Ui.Scroll(Ui.Note(Text.T("page.failed", ex.Message)));
                 }
                 if (page != null)
@@ -470,10 +477,11 @@ public sealed class Shell
                 {
                     wire();
                 }
+                // Wiring a page may run the project's code: whatever it throws is logged, and the window still opens.
                 catch (Exception ex)
                 {
-                    _log.Warn(_spec.LogPrefix + " Page wiring failed: " + ex.Message);
-                    _problems.Add("Page wiring failed: " + ex.Message);
+                    _log.Warn($"{_spec.LogPrefix} Page wiring failed: {ex.Message}");
+                    _problems.Add($"Page wiring failed: {ex.Message}");
                 }
             }
             // A list whose file could not be read is not written, so it is not to be edited either: rows typed into it
@@ -538,9 +546,9 @@ public sealed class Shell
                 {
                     layout.Save();
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
-                    _log.Warn(_spec.LogPrefix + " " + LayoutFile.FileName + " not written (which groups are folded is not kept): " + ex.Message);
+                    _log.Warn($"{_spec.LogPrefix} {LayoutFile.FileName} not written (which groups are folded is not kept): {ex.Message}");
                 }
             }
             void FoldGroup(string group, bool fold)
@@ -693,14 +701,15 @@ public sealed class Shell
                 }
                 else if (available != null)
                 {
-                    layout.FrameworkAvailable = null;   // that version runs by now: the settings action clears the note only when its release check runs
+                    // That version runs by now: the settings action clears the note only when its release check runs.
+                    layout.FrameworkAvailable = null;
                     try
                     {
                         layout.Save();
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                     {
-                        _log.Warn(_spec.LogPrefix + " Layout file not written: " + ex.Message);
+                        _log.Warn($"{_spec.LogPrefix} Layout file not written: {ex.Message}");
                     }
                 }
             }
@@ -890,7 +899,7 @@ public sealed class Shell
                     SetStatus(adopted.Note(taken, out string why), Theme.UnsavedText, why);
                 // The count only: a value may be a webhook or a token.
                 if (!adoptedLogged)
-                    _log.Info(_spec.LogPrefix + " Old values: " + taken.Count + " of " + adopted.Values.Count + " shown in the window, unsaved until the user saves.");
+                    _log.Info($"{_spec.LogPrefix} Old values: {taken.Count} of {adopted.Values.Count} shown in the window, unsaved until the user saves.");
                 adoptedLogged = true;
             }
             Adopt(false);
@@ -978,7 +987,7 @@ public sealed class Shell
                 {
                     return Path.GetDirectoryName(_spec.SettingsPath);
                 }
-                catch (Exception)
+                catch (Exception ex) when (ex is ArgumentException || ex is PathTooLongException)
                 {
                     return null;
                 }
@@ -1001,9 +1010,9 @@ public sealed class Shell
                 {
                     File.WriteAllText(file, export.ToString(Formatting.Indented));
                     SetStatus(Text.T("status.exported", Path.GetFileName(file)), Theme.SuccessText, file);
-                    _log.Info(_spec.LogPrefix + " Settings exported to " + file);
+                    _log.Info($"{_spec.LogPrefix} Settings exported to {file}");
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
                     SetStatus(Text.T("status.notExported"), Theme.DangerText, ex.Message);
                     MessageBox.Show(Text.T("export.failed.text", ex.Message), Text.T("export.failed.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1011,10 +1020,12 @@ public sealed class Shell
             }
             void Export()
             {
+                string fileStem = Regex.Replace(hostName, @"[^\w-]+", "-").Trim('-');
+                string today = DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                 var dialog = new Microsoft.Win32.SaveFileDialog
                 {
                     Title = Text.T("export.title"),
-                    FileName = Regex.Replace(hostName, @"[^\w-]+", "-").Trim('-') + "-settings-" + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + ".json",
+                    FileName = $"{fileStem}-settings-{today}.json",
                     Filter = Text.T("export.filter"),
                     DefaultExt = ".json",
                     AddExtension = true
@@ -1046,7 +1057,7 @@ public sealed class Shell
                     using var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(File.ReadAllText(file))) { DateParseHandling = Newtonsoft.Json.DateParseHandling.None };
                     root = JObject.Load(reader);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException || ex is JsonException)
                 {
                     MessageBox.Show(Text.T("import.unreadable", ex.Message), Text.T("import.dialog.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
@@ -1079,18 +1090,18 @@ public sealed class Shell
                     // A value kept in a global of Streamer.bot is in no file, and is taken from none.
                     if (declared.Global != null)
                     {
-                        refused.Add(label + " (" + Text.T("import.why.global") + ")");
+                        refused.Add($"{label} ({Text.T("import.why.global")})");
                         continue;
                     }
                     if (declared.ReadOnly)
                     {
-                        refused.Add(label + " (" + Text.T("import.why.readOnly") + ")");
+                        refused.Add($"{label} ({Text.T("import.why.readOnly")})");
                         continue;
                     }
                     string why = FieldBinding.AsSaved(pageHost, key, read[key], out JToken value);
                     if (why != null)
                     {
-                        refused.Add(label + " (" + why + ")");
+                        refused.Add($"{label} ({why})");
                         continue;
                     }
                     known[key] = value?.DeepClone();
@@ -1128,6 +1139,7 @@ public sealed class Shell
                         return;
                     _store.Save(Sidecars.Split(merged, _spec.ResolvedSettings, _spec.SettingsPath, new HashSet<string>(known.Properties().Select(p => p.Name), StringComparer.Ordinal), _unreadableLists, null, _log, _spec.LogPrefix));
                 }
+                // The project's Clamp and check run here with the save: whatever fails, nothing is imported.
                 catch (Exception ex)
                 {
                     Box(Text.T("import.notWritten", ex.Message), Text.T("import.dialog.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1135,7 +1147,7 @@ public sealed class Shell
                 }
                 SafeHook(() => _hooks.OnSaved(merged));
                 settings = merged;
-                _log.Info(_spec.LogPrefix + " Settings imported from " + file + " (" + known.Count + " taken, " + unknown + " skipped) and saved.");
+                _log.Info($"{_spec.LogPrefix} Settings imported from {file} ({known.Count} taken, {unknown} skipped) and saved.");
                 Rebuild(null);
             }
             ctx.ExportTo = ExportTo;
@@ -1193,7 +1205,7 @@ public sealed class Shell
                 {
                     now = LoadSettings();
                 }
-                catch (Exception)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
                     now = null;
                 }
@@ -1204,6 +1216,8 @@ public sealed class Shell
                 {
                     _store.Save(Sidecars.Split(fresh, _spec.ResolvedSettings, _spec.SettingsPath, new HashSet<string>(), _unreadableLists, null, _log, _spec.LogPrefix));
                 }
+                // Splitting the lists into their files and writing them all throws many kinds: whatever fails, nothing
+                // is reset.
                 catch (Exception ex)
                 {
                     SetStatus(Text.T("status.notReset"), Theme.DangerText, ex.Message);
@@ -1248,7 +1262,7 @@ public sealed class Shell
                         layout.Dark = !(layout.Dark ?? true);
                     layout.Save();
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
                     SetStatus(Text.T("status.notSwitched"), Theme.DangerText, ex.Message);
                     return;
@@ -1267,7 +1281,8 @@ public sealed class Shell
                 if (e.Key == Key.S)
                 {
                     if (!customizing)
-                        SaveNow();   // the customise mode has no Save; its changes are written as made
+                        // The customise mode has no Save; its changes are written as made.
+                        SaveNow();
                     e.Handled = true;
                 }
                 else if (e.Key == Key.F)
@@ -1313,9 +1328,9 @@ public sealed class Shell
                     {
                         layout.Save();
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                     {
-                        _log.Warn(_spec.LogPrefix + " " + what + " not saved: " + ex.Message);
+                        _log.Warn($"{_spec.LogPrefix} {what} not saved: {ex.Message}");
                     }
                     // A rebuild starts from what is saved: unsaved edits are offered for saving first, as the theme does.
                     // Cancel keeps the window as it is; the choice then applies the next time it opens.
@@ -1329,7 +1344,7 @@ public sealed class Shell
                     }
                     Rebuild(null);
                 }
-                Button helpUnder = Ui.IconButton("💡", null, Text.T("cust.helpLines") + "\n" + Text.T("cust.helpLines.tip"));
+                Button helpUnder = Ui.IconButton("💡", null, $"{Text.T("cust.helpLines")}\n{Text.T("cust.helpLines.tip")}");
                 helpUnder.Name = "HelpLinesButton";
                 helpUnder.Margin = new Thickness(6, 0, 0, 0);
                 helpUnder.Opacity = layout.HelpLines ? 1.0 : 0.6;
@@ -1416,7 +1431,7 @@ public sealed class Shell
             // What the schema got wrong: in Streamer.bot's log, and under the red "i" in the header (no banner, no
             // list on a page: the pages stay the user's).
             foreach (string problem in _spec.Problems)
-                _log.Warn(_spec.LogPrefix + " Schema: " + problem);
+                _log.Warn($"{_spec.LogPrefix} Schema: {problem}");
             root.Children.Add(footer);
             root.Children.Add(body);
             // The window's content, and over it, while it is up, the tour or the problems panel.
@@ -1490,7 +1505,7 @@ public sealed class Shell
                             entries.Add(new SearchEntry
                             {
                                 Kind = SearchEntry.Tab,
-                                Key = pages[i].Spec.Id + "/" + tabs.Tabs[t].Id,
+                                Key = $"{pages[i].Spec.Id}/{tabs.Tabs[t].Id}",
                                 PageId = pages[i].Spec.Id,
                                 Title = tabs.Tabs[t].Title,
                                 Where = pages[i].Spec.Title,
@@ -1542,7 +1557,7 @@ public sealed class Shell
                             Key = message.Key,
                             PageId = pages[messagesPage].Spec.Id,
                             Title = message.Label,
-                            Where = string.IsNullOrWhiteSpace(message.Group) ? pages[messagesPage].Spec.Title : pages[messagesPage].Spec.Title + " › " + message.Group,
+                            Where = string.IsNullOrWhiteSpace(message.Group) ? pages[messagesPage].Spec.Title : $"{pages[messagesPage].Spec.Title} › {message.Group}",
                             Help = message.Help,
                             Go = () => { ShowPage(messagesPage); picker.SelectedItem = item; SearchBar.Reveal(window, layers, picker); }
                         });
@@ -1596,10 +1611,12 @@ public sealed class Shell
                         string id = target.Substring(5);
                         int index = pages.FindIndex(p => p.Spec.Id == id);
                         if (index < 0)
-                            continue;   // hidden by the user, or not there
+                            // Hidden by the user, or not there.
+                            continue;
                         Border item = rail.Items[index];
                         shown.Target = () => item;
-                        shown.Area = () => pageHost;   // the page itself stays bright beside its ringed rail entry
+                        // The page itself stays bright beside its ringed rail entry.
+                        shown.Area = () => pageHost;
                         shown.Show = () => ShowPage(index);
                         shown.Title = shown.Title ?? pages[index].Spec.Title;
                         shown.Text = shown.Text ?? Own("tour.page." + id + ".text") ?? Own("tour.page.text");
@@ -1730,7 +1747,7 @@ public sealed class Shell
                             tour.Go(stop);
                             window.UpdateLayout();
                             WindowCapture.Settle(Math.Max(300, request.SettleMs / 3));
-                            string file = Path.Combine(request.Folder, "tour-" + (stop + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ".png");
+                            string file = Path.Combine(request.Folder, $"tour-{(stop + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture)}.png");
                             WindowCapture.Save(layers, file, layers.ActualWidth, layers.ActualHeight);
                             request.Written.Add(file);
                         }
@@ -1774,7 +1791,8 @@ public sealed class Shell
                                 root.Measure(new Size(width, height));
                                 root.Arrange(new Rect(0, 0, width, height));
                             }
-                            string file = Path.Combine(request.Folder, (t == 0 ? named : named + "-" + tabs.Tabs[t].Id) + ".png");
+                            string shot = t == 0 ? named : $"{named}-{tabs.Tabs[t].Id}";
+                            string file = Path.Combine(request.Folder, $"{shot}.png");
                             WindowCapture.Save(root, file, width, height);
                             root.InvalidateMeasure();
                             window.UpdateLayout();
@@ -1805,9 +1823,9 @@ public sealed class Shell
             {
                 layout.Save();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
             {
-                _log.Warn(_spec.LogPrefix + " " + LayoutFile.FileName + " not written (the tour will show again): " + ex.Message);
+                _log.Warn($"{_spec.LogPrefix} {LayoutFile.FileName} not written (the tour will show again): {ex.Message}");
             }
             window.Dispatcher.BeginInvoke(new Action(() => startTour?.Invoke()), DispatcherPriority.Loaded);
         };
@@ -1844,6 +1862,7 @@ public sealed class Shell
                     {
                         await Task.Delay(ActionWatch.Interval, watching.Token);
                     }
+                    // On a task of its own, which nothing else guards: whatever ends the wait ends the watch.
                     catch (Exception)
                     {
                         break;
@@ -1856,6 +1875,7 @@ public sealed class Shell
                     {
                         _ = window.Dispatcher.BeginInvoke(new Action(() => { if (watch.Take(told)) actionsChanged?.Invoke(); }));
                     }
+                    // On a task of its own, which nothing else guards: a window that is gone ends the watch.
                     catch (Exception)
                     {
                         break;
@@ -1878,9 +1898,9 @@ public sealed class Shell
                     layout.Rainbow = false;
                     layout.Save();
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
-                    _log.Warn(_spec.LogPrefix + " Rainbow mode not turned off: " + ex.Message);
+                    _log.Warn($"{_spec.LogPrefix} Rainbow mode not turned off: {ex.Message}");
                 }
             }
         };
@@ -1977,7 +1997,7 @@ public sealed class Shell
                     target[setting.Key] = settings[setting.Key].DeepClone();
                 else
                     target.Remove(setting.Key);
-                Failed("'" + (setting.Label ?? setting.Key) + "' could not be written to Streamer.bot's global '" + setting.Global + "'; it is still unsaved.");
+                Failed($"'{setting.Label ?? setting.Key}' could not be written to Streamer.bot's global '{setting.Global}'; it is still unsaved.");
             }
             // The lists the project keeps itself (rowsFrom) among what the user changed go to the project now, each
             // with the rows the window was handed, so the project can tell the user's changes from its own since. It
@@ -2000,8 +2020,10 @@ public sealed class Shell
                     }
                     catch (OperationCanceledException)
                     {
+                        // The window is gone.
                         return false;
-                    }   // the window is gone
+                    }
+                    // The project's code: whatever it throws is why the list is not saved.
                     catch (Exception ex)
                     {
                         why = ex.Message;
@@ -2012,7 +2034,7 @@ public sealed class Shell
                     else
                     {
                         notKept.Add(list);
-                        Failed("'" + (list.Label ?? list.Key) + "' could not be saved: " + why + " It is still unsaved.");
+                        Failed($"'{list.Label ?? list.Key}' could not be saved: {why} It is still unsaved.");
                     }
                 }
             // The window's copy is now what was written, so the next save and a rebuild start from there.
@@ -2059,12 +2081,13 @@ public sealed class Shell
                     editor.LoadedRows = (JArray)held.DeepClone();
             }
             SafeHook(() => _hooks.OnSaved(settings));
-            _log.Info(_spec.LogPrefix + " Settings saved.");
+            _log.Info($"{_spec.LogPrefix} Settings saved.");
             return true;
         }
+        // The whole save runs the project's Clamp, check and hooks: whatever fails, the window says so and stays open.
         catch (Exception ex)
         {
-            Failed("Save error: " + ex.Message);
+            Failed($"Save error: {ex.Message}");
             Box(Text.T("dialog.saveFailed.text", ex.Message), Text.T("dialog.saveFailed.title"), MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
@@ -2145,12 +2168,14 @@ public sealed class Shell
         }
         catch (OperationCanceledException)
         {
+            // The window is gone; nothing is saved behind it.
             return false;
-        }   // the window is gone; nothing is saved behind it
+        }
+        // The project's check: whatever it throws is logged, and the window's own warnings still count.
         catch (Exception ex)
         {
-            _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message);
-            _problems.Add("The project's handler failed: " + ex.Message);
+            _log.Warn($"{_spec.LogPrefix} Host hook failed: {ex.Message}");
+            _problems.Add($"The project's handler failed: {ex.Message}");
         }
         // The settings action tells "the game did not answer" from "no problems".
         if (Patient.IsNoAnswer(fromHost))
@@ -2187,10 +2212,11 @@ public sealed class Shell
         {
             hook();
         }
+        // The project's hook: whatever it throws is logged and listed.
         catch (Exception ex)
         {
-            _log.Warn(_spec.LogPrefix + " Host hook failed: " + ex.Message);
-            _problems.Add("The project's handler failed: " + ex.Message);
+            _log.Warn($"{_spec.LogPrefix} Host hook failed: {ex.Message}");
+            _problems.Add($"The project's handler failed: {ex.Message}");
         }
     }
 

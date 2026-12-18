@@ -30,8 +30,9 @@ public static class Live
             token = token.Trim();
             if (token.StartsWith("oauth:", StringComparison.OrdinalIgnoreCase))
                 token = token.Substring(6);
-            return TwitchFromApi(Fetch("https://api.twitch.tv/helix/streams?user_id=" + Uri.EscapeDataString(userId.Trim()), clientId.Trim(), token));
+            return TwitchFromApi(Fetch($"https://api.twitch.tv/helix/streams?user_id={Uri.EscapeDataString(userId.Trim())}", clientId.Trim(), token));
         }
+        // Called from a project's action, and Fetch can be replaced: nothing here may throw.
         catch (Exception)
         {
             return IsUnknown;
@@ -47,11 +48,12 @@ public static class Live
             if (string.IsNullOrWhiteSpace(login))
                 return IsUnknown;
             string slug = login.Trim().ToLowerInvariant();
-            string state = KickFromApi(Fetch("https://kick.com/api/v2/channels/" + Uri.EscapeDataString(slug), null, null));
+            string state = KickFromApi(Fetch($"https://kick.com/api/v2/channels/{Uri.EscapeDataString(slug)}", null, null));
             if (state == IsUnknown && slug.Contains("_"))
-                state = KickFromApi(Fetch("https://kick.com/api/v2/channels/" + Uri.EscapeDataString(slug.Replace('_', '-')), null, null));
+                state = KickFromApi(Fetch($"https://kick.com/api/v2/channels/{Uri.EscapeDataString(slug.Replace('_', '-'))}", null, null));
             return state;
         }
+        // Called from a project's action, and Fetch can be replaced: nothing here may throw.
         catch (Exception)
         {
             return IsUnknown;
@@ -86,7 +88,7 @@ public static class Live
         {
             return JObject.Parse(body);
         }
-        catch (Exception)
+        catch (Newtonsoft.Json.JsonException)
         {
             return null;
         }
@@ -101,18 +103,19 @@ public static class Live
             request.Method = "GET";
             request.Timeout = 6000;
             request.ReadWriteTimeout = 6000;
-            request.UserAgent = "UIFramework-Streamer.bot/" + Entry.FrameworkVersion;
+            request.UserAgent = $"UIFramework-Streamer.bot/{Entry.FrameworkVersion}";
             request.Accept = "application/json";
             request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             if (clientId != null)
                 request.Headers["Client-Id"] = clientId;
             if (token != null)
-                request.Headers["Authorization"] = "Bearer " + token;
+                request.Headers["Authorization"] = $"Bearer {token}";
             using var response = (HttpWebResponse)request.GetResponse();
             using var reader = new StreamReader(response.GetResponseStream());
             return (int)response.StatusCode >= 200 && (int)response.StatusCode < 300 ? reader.ReadToEnd() : null;
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is WebException || ex is IOException || ex is InvalidOperationException || ex is NotSupportedException
+            || ex is ArgumentException || ex is FormatException || ex is System.Security.SecurityException)
         {
             return null;
         }

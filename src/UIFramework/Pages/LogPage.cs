@@ -44,7 +44,7 @@ public static class LogPage
         pattern = (pattern ?? "").Trim();
         if (pattern.Length == 0)
             return false;
-        string regex = "^" + System.Text.RegularExpressions.Regex.Escape(pattern).Replace(@"\*", ".*") + "$";
+        string regex = $"^{System.Text.RegularExpressions.Regex.Escape(pattern).Replace(@"\*", ".*")}$";
         return System.Text.RegularExpressions.Regex.IsMatch((result ?? "").Trim(), regex,
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
@@ -154,7 +154,8 @@ public static class LogPage
         buttons.Children.Add(reload);
         if (!string.IsNullOrEmpty(spec.Folder))
         {
-            Button openFolder = Ui.IconButton(Icons.Folder, Icons.Font, Text.T("log.openFolder"));   // the folder, as on a path field
+            // The folder, as on a path field.
+            Button openFolder = Ui.IconButton(Icons.Folder, Icons.Font, Text.T("log.openFolder"));
             openFolder.Margin = new Thickness(6, 0, 0, 0);
             // Beside Streamer.bot, where the watcher and the settings action look: the declared "Chat Games/Logs" as
             // it is was taken from the process's current directory, which a file dialog moves (Export, Import).
@@ -375,7 +376,7 @@ public static class LogPage
         {
             if (failed != null)
             {
-                ctx.Log.Warn(ctx.Spec.LogPrefix + " Log could not be read: " + failed.Message);
+                ctx.Log.Warn($"{ctx.Spec.LogPrefix} Log could not be read: {failed.Message}");
                 read = [];
             }
             then(read);
@@ -404,9 +405,10 @@ public static class LogPage
             {
                 changed();
             }
+            // A timer's tick, and the reload it runs asks the project: whatever it throws is logged.
             catch (Exception ex)
             {
-                ctx.Log?.Warn(ctx.Spec.LogPrefix + " " + what + " could not be read again: " + ex.Message);
+                ctx.Log?.Warn($"{ctx.Spec.LogPrefix} {what} could not be read again: {ex.Message}");
             }
         };
         Dispatcher dispatcher = page.Dispatcher;
@@ -424,6 +426,7 @@ public static class LogPage
                         settle.Start();
                 }));
             }
+            // The watcher's own thread, which nothing else guards: an escape would take Streamer.bot down.
             catch (Exception)
             {
             }
@@ -443,9 +446,10 @@ public static class LogPage
                 watcher.Renamed += Changed;
                 watcher.EnableRaisingEvents = true;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is ArgumentException || ex is System.IO.IOException || ex is NotSupportedException
+                || ex is System.Security.SecurityException)
             {
-                ctx.Log?.Warn(ctx.Spec.LogPrefix + " " + what + " folder is not followed: " + ex.Message);
+                ctx.Log?.Warn($"{ctx.Spec.LogPrefix} {what} folder is not followed: {ex.Message}");
                 watcher = null;
             }
             return true;
@@ -587,7 +591,8 @@ public static class LogPage
 
     private sealed class ResultPill : IValueConverter
     {
-        private readonly Func<string, PillStyle> _style;   // by the result as the log has it
+        // By the result as the log has it.
+        private readonly Func<string, PillStyle> _style;
 
         public ResultPill(Func<string, PillStyle> style)
         {

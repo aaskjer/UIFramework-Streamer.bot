@@ -80,6 +80,7 @@ public sealed class ActionWatch
         {
             answer = _hooks.ActionStates(string.Join(",", _actions.Select(a => a.Id.Trim())));
         }
+        // The host's hook: whatever it throws, the states are unknown.
         catch (Exception)
         {
             return null;
@@ -91,7 +92,7 @@ public sealed class ActionWatch
         {
             told = JObject.Parse(answer);
         }
-        catch (Exception)
+        catch (Newtonsoft.Json.JsonException)
         {
             return null;
         }
@@ -134,6 +135,7 @@ public sealed class ActionWatch
         {
             handed = _hooks.SetAction(declared.Id.Trim(), enabled);
         }
+        // The host's hook: whatever it throws, the action is not set.
         catch (Exception)
         {
             handed = false;

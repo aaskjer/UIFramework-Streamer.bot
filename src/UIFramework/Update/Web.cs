@@ -37,9 +37,10 @@ public static class Web
             Directory.CreateDirectory(folder);
             ShowFolder(folder);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException
+            || ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException)
         {
-            log?.Warn((prefix ?? "[UIFramework]") + " Could not open folder " + ex.Message);
+            log?.Warn($"{prefix ?? "[UIFramework]"} Could not open folder {ex.Message}");
         }
     }
 
@@ -72,6 +73,7 @@ public static class Web
                     onLoaded?.Invoke(bmp);
                 }));
             }
+            // On a task of its own, which nothing else guards: whatever fails, the image stays as it was.
             catch
             {
             }
@@ -94,19 +96,20 @@ public static class Web
             string latestTag = NewestTag(json);
             if (!IsNewerVersion(latestTag, currentVersion))
                 return null;
-            log?.Info(prefix + " Update available " + latestTag);
+            log?.Info($"{prefix} Update available {latestTag}");
             return latestTag;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException || ex is InvalidOperationException
+            || ex is FormatException || ex is ArgumentException || ex is Newtonsoft.Json.JsonException)
         {
-            log?.Warn(prefix + " Version check failed " + ex.Message);
+            log?.Warn($"{prefix} Version check failed {ex.Message}");
             return null;
         }
     }
 
     /// <summary>A repository's recent releases, pre-releases included: only a round X.0.0 is a stable release, so
     /// GitHub's "latest release" would miss every version between them.</summary>
-    public static string ReleasesUrl(string gitHubRepo) => "https://api.github.com/repos/" + gitHubRepo.Trim() + "/releases?per_page=20";
+    public static string ReleasesUrl(string gitHubRepo) => $"https://api.github.com/repos/{gitHubRepo.Trim()}/releases?per_page=20";
 
     /// <summary>The highest version among the published releases of a <see cref="ReleasesUrl"/> answer, pre-releases
     /// included, drafts left out; null when there is none.</summary>

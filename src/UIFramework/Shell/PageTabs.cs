@@ -84,7 +84,7 @@ public sealed class PageTabs : DockPanel
             if (preview != null)
             {
                 // Tabs that open the same preview share one button: it stays where it is when the tab changes.
-                string key = preview.Name + "\n" + preview.Title + "\n" + preview.Help;
+                string key = $"{preview.Name}\n{preview.Title}\n{preview.Help}";
                 if (!made.TryGetValue(key, out button))
                 {
                     button = PreviewButton(ctx, preview);
@@ -264,6 +264,7 @@ public sealed class PageTabs : DockPanel
         {
             values = ctx.LiveSettings != null ? (JObject)ctx.LiveSettings().DeepClone() : (JObject)ctx.Settings.DeepClone();
         }
+        // The live settings read every field, one the project built too: whatever fails shows in the footer.
         catch (Exception ex)
         {
             ctx.SetStatus(Text.T("preview.failed", title), Theme.DangerText, ex.Message);
@@ -390,7 +391,7 @@ public sealed class PageTabs : DockPanel
             content.Children.Add(_label);
             content.Children.Add(_dot);
             Child = content;
-            Name = "Tab" + new string(title.Where(char.IsLetterOrDigit).ToArray());
+            Name = $"Tab{new string(title.Where(char.IsLetterOrDigit).ToArray())}";
             Padding = new Thickness(12, 0, 12, 0);
             Margin = new Thickness(0, 0, 2, 0);
             BorderThickness = new Thickness(0, 0, 0, 2);

@@ -52,7 +52,7 @@ public static class Opener
         {
             return Path.IsPathRooted(target) && (File.Exists(target) || Directory.Exists(target));
         }
-        catch (Exception)
+        catch (ArgumentException)
         {
             return false;
         }
@@ -108,7 +108,7 @@ public static class Opener
                 path = Path.Combine(BaseFolder() ?? "", path);
             path = Path.GetFullPath(path);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is IOException || ex is System.Security.SecurityException)
         {
             why = Text.T("open.badPath", text, ex.Message);
             return null;
@@ -134,7 +134,7 @@ public static class Opener
         string checkedTarget = Check(target, out string why);
         if (checkedTarget == null)
         {
-            log?.Warn((prefix ?? "[UIFramework]") + " Not opened: " + why);
+            log?.Warn($"{prefix ?? "[UIFramework]"} Not opened: {why}");
             return why;
         }
         try
@@ -142,9 +142,10 @@ public static class Opener
             Start(checkedTarget);
             return null;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException || ex is IOException
+            || ex is NotSupportedException || ex is ArgumentException)
         {
-            log?.Warn((prefix ?? "[UIFramework]") + " Could not open " + checkedTarget + ": " + ex.Message);
+            log?.Warn($"{prefix ?? "[UIFramework]"} Could not open {checkedTarget}: {ex.Message}");
             return ex.Message;
         }
     }

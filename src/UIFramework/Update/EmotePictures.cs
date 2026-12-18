@@ -54,6 +54,7 @@ public static class EmotePictures
                 {
                     return hooks.EmoteSources();
                 }
+                // The project's code, on a task of its own: whatever it throws, there are no sources.
                 catch (Exception)
                 {
                     return null;
@@ -100,12 +101,12 @@ public static class EmotePictures
             if (!string.IsNullOrWhiteSpace(sources) && JObject.Parse(sources)["youtube"] is JObject own)
                 url = (string)own[code];
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is Newtonsoft.Json.JsonException || ex is ArgumentException)
         {
         }
         if (string.IsNullOrEmpty(url) && !YouTubeTable().TryGetValue(code, out url))
             return null;
-        return url.Contains("=") ? url : url + "=w" + size + "-h" + size + "-c-k-nd";
+        return url.Contains("=") ? url : $"{url}=w{size}-h{size}-c-k-nd";
     }
 
     /// <summary><see cref="YouTubeUrl"/> without the wait, for the window's thread: done at once for a code that is
@@ -153,7 +154,7 @@ public static class EmotePictures
                         table[p.Name] = (string)p.Value;
             }
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException || ex is Newtonsoft.Json.JsonException || ex is ArgumentException)
         {
         }
         return table;
@@ -161,7 +162,7 @@ public static class EmotePictures
 
     /// <summary>The picture URL of a Twitch emote by its id, with <c>{theme}</c> for dark or light.</summary>
     private static string TwitchUrl(string id) =>
-        "https://static-cdn.jtvnw.net/emoticons/v2/" + Uri.EscapeDataString(id) + "/default/{theme}/2.0";
+        $"https://static-cdn.jtvnw.net/emoticons/v2/{Uri.EscapeDataString(id)}/default/{{theme}}/2.0";
 
     /// <summary>A 22-px image beside an emote cell, filled in once the picture is known. The name of the extension
     /// a Twitch emote comes from (7TV, BTTV, FFZ) goes to <paramref name="onSource"/>, for a hint.</summary>
@@ -190,7 +191,7 @@ public static class EmotePictures
         {
             Match m = KickCode.Match(code);
             if (m.Success)
-                Load(image, code, "https://files.kick.com/emotes/" + m.Groups[1].Value + "/fullsize");
+                Load(image, code, $"https://files.kick.com/emotes/{m.Groups[1].Value}/fullsize");
             return;
         }
         // YouTube and Twitch look in the game's sources too. While the game has not answered yet, the picture is
@@ -269,6 +270,7 @@ public static class EmotePictures
                 body.CopyTo(bytes);
             return Decode(bytes.ToArray());
         }
+        // On a task of its own, and an image decoder throws many kinds: whatever fails, there is no picture.
         catch (Exception)
         {
             return null;
@@ -330,7 +332,7 @@ public static class EmotePictures
             clientId = (string)o["clientId"];
             token = (string)o["token"];
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is Newtonsoft.Json.JsonException || ex is ArgumentException)
         {
         }
         if (token != null && token.StartsWith("oauth:", StringComparison.OrdinalIgnoreCase))
@@ -345,12 +347,12 @@ public static class EmotePictures
             if (when)
                 asks.Add((source, Task.Run(() => FetchPages(url, source == "twitch" ? clientId : null, token))));
         }
-        Ask(twitch && ofChannel, "twitch", "https://api.twitch.tv/helix/chat/emotes?broadcaster_id=" + id);
-        Ask(twitch && ofChannel, "twitch", "https://api.twitch.tv/helix/chat/emotes/user?user_id=" + id);
+        Ask(twitch && ofChannel, "twitch", $"https://api.twitch.tv/helix/chat/emotes?broadcaster_id={id}");
+        Ask(twitch && ofChannel, "twitch", $"https://api.twitch.tv/helix/chat/emotes/user?user_id={id}");
         Ask(twitch, "twitch", "https://api.twitch.tv/helix/chat/emotes/global");
-        Ask(ofChannel, "7tv", "https://7tv.io/v3/users/twitch/" + id);
-        Ask(ofChannel, "bttv", "https://api.betterttv.net/3/cached/users/twitch/" + id);
-        Ask(ofChannel, "ffz", "https://api.betterttv.net/3/cached/frankerfacez/users/twitch/" + id);
+        Ask(ofChannel, "7tv", $"https://7tv.io/v3/users/twitch/{id}");
+        Ask(ofChannel, "bttv", $"https://api.betterttv.net/3/cached/users/twitch/{id}");
+        Ask(ofChannel, "ffz", $"https://api.betterttv.net/3/cached/frankerfacez/users/twitch/{id}");
         Ask(true, "7tv", "https://7tv.io/v3/emote-sets/global");
         Ask(true, "bttv", "https://api.betterttv.net/3/cached/emotes/global");
         Ask(true, "ffz", "https://api.betterttv.net/3/cached/frankerfacez/emotes/global");
@@ -376,19 +378,23 @@ public static class EmotePictures
             {
                 pages = answer.GetAwaiter().GetResult();
             }
+            // A request on a task of its own hands back whatever it met.
             catch (Exception)
             {
+                // Offline, refused or too slow: the other sources still count.
                 continue;
-            }   // offline, refused or too slow: the other sources still count
+            }
             foreach (string page in pages)
             {
                 try
                 {
                     Read(source, page, pictures);
                 }
-                catch (Exception)
+                catch (Exception ex) when (ex is Newtonsoft.Json.JsonException || ex is ArgumentException || ex is InvalidOperationException
+                    || ex is FormatException)
                 {
-                }         // an answer in a shape this doesn't know adds nothing
+                    // An answer in a shape this doesn't know adds nothing.
+                }
             }
         }
         AddGlobals();
@@ -401,12 +407,12 @@ public static class EmotePictures
         string after = null;
         do
         {
-            string pageUrl = after == null ? url : url + (url.Contains("?") ? "&" : "?") + "after=" + Uri.EscapeDataString(after);
+            string pageUrl = after == null ? url : $"{url}{(url.Contains("?") ? "&" : "?")}after={Uri.EscapeDataString(after)}";
             HttpWebRequest request = Request(pageUrl);
             if (clientId != null)
             {
                 request.Headers["Client-Id"] = clientId;
-                request.Headers["Authorization"] = "Bearer " + token;
+                request.Headers["Authorization"] = $"Bearer {token}";
             }
             string json;
             using (var response = (HttpWebResponse)request.GetResponse())
@@ -439,14 +445,14 @@ public static class EmotePictures
                 foreach (JToken e in set?["emotes"] as JArray ?? [])
                 {
                     bool animated = (bool?)(e["data"] as JObject)?["animated"] == true;
-                    Add((string)e["name"], (string)e["id"], i => "https://cdn.7tv.app/emote/" + i + (animated ? "/2x_static.png" : "/2x.png"), "7TV");
+                    Add((string)e["name"], (string)e["id"], i => $"https://cdn.7tv.app/emote/{i}{(animated ? "/2x_static.png" : "/2x.png")}", "7TV");
                 }
                 break;
             case "bttv":
                 JToken[] lists = answer is JArray ? [answer] : [answer["channelEmotes"], answer["sharedEmotes"]];
                 foreach (JArray list in lists.OfType<JArray>())
                     foreach (JToken e in list)
-                        Add((string)e["code"], (string)e["id"], i => "https://cdn.betterttv.net/emote/" + i + "/2x", "BTTV");
+                        Add((string)e["code"], (string)e["id"], i => $"https://cdn.betterttv.net/emote/{i}/2x", "BTTV");
                 break;
             case "ffz":
                 foreach (JToken e in answer as JArray ?? [])

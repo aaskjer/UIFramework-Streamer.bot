@@ -132,6 +132,7 @@ public sealed class Tour
         {
             _ended?.Invoke();
         }
+        // The shell's callback: whatever it throws, the shade is gone and the window stays usable.
         catch (Exception)
         {
         }
@@ -158,10 +159,11 @@ public sealed class Tour
         {
             stop.Show?.Invoke();
         }
+        // A stop's own callback: whatever it throws, the tour goes on and the shade never traps the window.
         catch (Exception)
         {
         }
-        _count.Text = Text.T("tour.step", _index + 1, _stops.Count) + (stop.Act ? "  ·  " + Text.T("tour.act") : "");
+        _count.Text = Text.T("tour.step", _index + 1, _stops.Count) + (stop.Act ? $"  ·  {Text.T("tour.act")}" : "");
         // A stop to use: clicks go through the hole to the ringed part, the shade keeps the rest; any other stop
         // takes every click itself. The ring follows the part while it grows (an answer under a Try button).
         _canvas.Background = stop.Act ? null : Brushes.Transparent;
@@ -204,6 +206,7 @@ public sealed class Tour
         {
             return stop.Target?.Invoke();
         }
+        // A stop's own callback: whatever it throws, the stop has no part to ring.
         catch (Exception)
         {
             return null;
@@ -226,8 +229,9 @@ public sealed class Tour
         }
         catch (InvalidOperationException)
         {
+            // Not in this window's tree (yet).
             return null;
-        }   // not in this window's tree (yet)
+        }
     }
 
     private void OnKey(object sender, KeyEventArgs e)
@@ -238,7 +242,8 @@ public sealed class Tour
         if (_stops[_index].Act && e.Key != Key.Escape && !_note.IsKeyboardFocusWithin)
             return;
         if (e.Key == Key.System)
-            return;   // Alt+F4 and Alt+Space are the window's, tour or not
+            // Alt+F4 and Alt+Space are the window's, tour or not.
+            return;
         switch (e.Key)
         {
             case Key.Escape:
@@ -260,7 +265,8 @@ public sealed class Tour
                 break;
             case Key.Tab:
             case Key.Space:
-                return;   // between the note's buttons, and pressing one
+                // Between the note's buttons, and pressing one.
+                return;
             default:
                 // Nothing else reaches the window underneath while the tour is up, Ctrl+S and Ctrl+1 included.
                 break;
@@ -284,6 +290,7 @@ public sealed class Tour
         {
             area = Bounds(stop.Area?.Invoke(), 0);
         }
+        // A stop's own callback: whatever it throws, the stop has no bright area.
         catch (Exception)
         {
         }
@@ -347,9 +354,10 @@ public sealed class Tour
             }
             else
             {
+                // A part as big as the window: the note at its foot.
                 left = (width - w) / 2;
                 top = height - h - margin;
-            }   // a part as big as the window: the note at its foot
+            }
         }
         Canvas.SetLeft(_note, Math.Max(margin, Math.Min(left, width - w - margin)));
         Canvas.SetTop(_note, Math.Max(margin, Math.Min(top, height - h - margin)));

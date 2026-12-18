@@ -80,9 +80,9 @@ public static class StandardPages
                 {
                     ctx.Layout.Save();
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
-                    ctx.Log?.Warn(spec.LogPrefix + " " + LayoutFile.FileName + ": " + ex.Message);
+                    ctx.Log?.Warn($"{spec.LogPrefix} {LayoutFile.FileName}: {ex.Message}");
                 }
             };
             names.Children.Add(notices);
@@ -131,7 +131,7 @@ public static class StandardPages
             {
                 if (!spec.About.ShowStreamerBotLink && link.Url.IndexOf("streamer.bot", StringComparison.OrdinalIgnoreCase) >= 0)
                     continue;
-                string url = link.Url.Trim() == "{issues}" ? (spec.RepoUrl != null ? spec.RepoUrl + "/issues" : conventions.FrameworkIssues) : link.Url;
+                string url = link.Url.Trim() == "{issues}" ? (spec.RepoUrl != null ? $"{spec.RepoUrl}/issues" : conventions.FrameworkIssues) : link.Url;
                 Link(Text.T(link.Text), url);
             }
         }
@@ -170,7 +170,7 @@ public static class StandardPages
                 return cached;
             try
             {
-                using Stream stream = typeof(StandardPages).Assembly.GetManifestResourceStream("UIFramework.assets.uiframework-logo-" + (dark ? "dark" : "light") + ".png");
+                using Stream stream = typeof(StandardPages).Assembly.GetManifestResourceStream($"UIFramework.assets.uiframework-logo-{(dark ? "dark" : "light")}.png");
                 if (stream == null)
                     return null;
                 var image = new BitmapImage();
@@ -185,6 +185,7 @@ public static class StandardPages
                     _logoLight = image;
                 return image;
             }
+            // WPF's picture decoder throws many kinds: whatever fails, the window has no logo.
             catch (Exception)
             {
                 return null;
@@ -263,13 +264,13 @@ public static class StandardPages
                 row.Margin = new Thickness(0, 10, 0, 0);
                 page.Children.Add(row);
                 if (trigger.Args.Count > 0)
-                    page.Children.Add(Ui.Note(Text.T("help.args", string.Join(", ", trigger.Args.Select(a => string.IsNullOrEmpty(a.Text) ? a.Name : a.Name + " (" + a.Text + ")")))));
+                    page.Children.Add(Ui.Note(Text.T("help.args", string.Join(", ", trigger.Args.Select(a => string.IsNullOrEmpty(a.Text) ? a.Name : $"{a.Name} ({a.Text})")))));
                 Button fire = Ui.TextButton(Text.T("help.trigger.fire"), false);
                 fire.Tag = FireButtonTag;
                 fire.Margin = new Thickness(0, 6, 0, 0);
                 fire.HorizontalAlignment = HorizontalAlignment.Left;
                 fire.ToolTip = Text.T("help.trigger.fire.tip");
-                AutomationProperties.SetName(fire, Text.T("help.trigger.fire") + ": " + trigger.Name);
+                AutomationProperties.SetName(fire, $"{Text.T("help.trigger.fire")}: {trigger.Name}");
                 Declared declared = trigger;
                 // Asked off the window's thread like every other request (Patient): with the game busy on another
                 // request the window stood still for five seconds. The button is greyed until the answer is there,
@@ -302,7 +303,7 @@ public static class StandardPages
                 row.Margin = new Thickness(0, 10, 0, 0);
                 page.Children.Add(row);
                 foreach ((string Name, string Text) arg in method.Args)
-                    page.Children.Add(Ui.CommandRow("  " + arg.Name, T(arg.Text ?? "")));
+                    page.Children.Add(Ui.CommandRow($"  {arg.Name}", T(arg.Text ?? "")));
             }
         }
     }
@@ -335,9 +336,10 @@ public static class StandardPages
                     {
                         notes = read(ctx) ?? [];
                     }
+                    // A live help line is the project's code: whatever it throws shows in its place.
                     catch (Exception ex)
                     {
-                        notes = ["(" + ex.Message + ")"];
+                        notes = [$"({ex.Message})"];
                     }
                     foreach (string note in notes)
                         live.Children.Add(Ui.Note(note));
@@ -417,7 +419,7 @@ public static class StandardPages
         var touched = new HashSet<TextBox>();
         foreach (MessageDef def in defs)
         {
-            TextBox box = f.TemplateBox(def.Group + ": " + def.Label, def.Key);
+            TextBox box = f.TemplateBox($"{def.Group}: {def.Label}", def.Key);
             box.Visibility = Visibility.Collapsed;
             // A message a Set Argument sets, or one the project locks: read, not typed into.
             if (def.LockNote != null)
@@ -485,7 +487,7 @@ public static class StandardPages
             void Line(CheckBox toggle, string label, string tip)
             {
                 if (toggle != null)
-                    senderHelp.Children.Add(SchemaPage.HelpLine(ctx, Text.T(label) + ": " + Text.T(tip)));
+                    senderHelp.Children.Add(SchemaPage.HelpLine(ctx, $"{Text.T(label)}: {Text.T(tip)}"));
             }
             if (cooldown)
             {
