@@ -677,14 +677,16 @@ public sealed class UiWindow
     /// <summary>A section (by the name its settings declare) shown only while a condition holds, heading and fields
     /// together: "questionSource=igdb", "mode=a|b", "mode!=free && useBot".</summary>
     /// <remarks>title and titleWhen: the heading reads as title while that condition holds ("Free Game Check and Game
-    /// Sale Check" while one switch joins the two). page: only the section of that name on that page.</remarks>
-    public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null)
+    /// Sale Check" while one switch joins the two). page: only the section of that name on that page. keepFields: in
+    /// the customise mode its fields stay in it and no other field joins it; the section still moves as a whole.</remarks>
+    public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null, bool keepFields = false)
     {
         var section = new Newtonsoft.Json.Linq.JObject { ["name"] = name };
         if (showWhen != null) section["showWhen"] = showWhen;
         if (title != null) section["title"] = title;
         if (titleWhen != null) section["titleWhen"] = titleWhen;
         if (page != null) section["page"] = page;
+        if (keepFields) section["keepFields"] = true;
         SectionList.Add(section);
         return this;
     }

@@ -25,8 +25,12 @@ fields stay the user's.
   no heading shows twice. Dropped on a page in the rail, it moves there as *Move to page* moves it: behind the last
   field of its own section there, else to the end of the page, on a line of its own if it sat in a row. About,
   Help, Log, Messages and pages the extension draws itself take no fields; *Move to page* leaves them out too.
-  Right-click: *Rename* (a double click or F2 does the same), *Hide* / *Show*, *Move to page*, *Move up*,
-  *Move down*, *Reset this field*. Values cannot be edited in the mode.
+  Right-click: *Rename* (a double click or F2 does the same), *Hide* / *Show*, *Move to page*, *Move to section*,
+  *Move up*, *Move down*, *Reset this field*. *Move to section* lists the other sections of the field's page (on a
+  page with tabs, of its tab) and puts the field at the end of the one picked; *New section…* asks for a name and
+  starts a section with the field, right under the section it was in. The name of a section the extension
+  declares, as it is shown or as declared, brings that section back, even one whose fields were all moved out of it.
+  Values cannot be edited in the mode.
 - **Sections** have a handle `⋮⋮` at their heading, which moves the heading with every field under it. Dropped on
   the left or right edge of another section, a section goes beside it, the two in columns of the same width (an
   accent edge shows which side); dropped on its top or bottom half, above or below it on a line of its own, and
@@ -37,7 +41,15 @@ fields stay the user's.
   columns (less than about 180 pixels each) shows the sections under each other until there is room again.
   Right-click the heading: *Rename* (a double click or F2 does the same), *Move to page*, *Move up*, *Move down*
   (one line at a time; out of a line it shares first), *Beside the section above*, *On a line of its own*,
-  *Reset this section*. The messages on the Messages page have no sections to move.
+  *Keep its fields in it*, *Reset this section*. The messages on the Messages page have no sections to move.
+- **A section that keeps its fields** has a lock behind its heading. Its fields can be sorted within it, but none
+  leaves it and no other field joins it: not by a drop, a step with Alt+Up or Alt+Down, *Move to page* or *Move to
+  section*. The section itself moves as before, with all its fields, to another place or another page. *Keep its
+  fields in it* in the heading's menu turns it on and off; the extension can declare it on by itself
+  ([Schema.md](Schema.md), *Sections shown on a condition*), and the menu turns that off just the same.
+- **Pages with tabs:** each tab has its own sections. Two sections of the same name on two tabs are two sections:
+  one can stand beside another section while the other stays on a line of its own. A section moves on its own tab
+  only.
 - **Pages** in the rail: dragging sorts the top group. Right-click: *Rename* (or F2, or a double click), *Change icon* (an emoji, or a name
   like `gear`, `dice`, `coins`; a name the window does not know shows a dot), *Hide* / *Show*, *Move up*,
   *Move down*, *Reset this page*. *About* cannot be hidden. *Help* (*How to play* in the games), *Log* and *About*
@@ -179,8 +191,9 @@ is moved there when the window opens; a file the folder has already is not repla
 | `fields.<key>.order`           | the order within the page. On a page with orders, a field that has none (new in an update, or given back by *Reset this field*) goes behind the field the extension declares before it. When that field sits in another section, it goes to the end of its own section instead, or to the end of the page when the page lacks that section |
 | `fields.<key>.row`             | the line the field sits on, beside the fields with the same name; `""` puts it on a line of its own, out of a row the extension declared |
 | `fields.<key>.label`, `.section` | the label, where the layout file keeps it (above), and the section the field was moved into, by the name the extension declares |
-| `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out for a section on a line of its own |
+| `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out for a section on a line of its own. On a page with tabs the sections of each tab stand under `sections.<page>/<tab>`; what a file from before 3.2.0 holds under `sections.<page>` goes to the section of that name on every tab of the page when the customise mode is next turned on |
 | `sections.<page>.<name>.title` | the section's heading, where the layout file keeps the names (above)         |
+| `sections.<page>.<name>.keepFields` | `true`: the section's fields stay in it in the customise mode and no other field joins it; `false`: they move freely where the extension declares otherwise. Left out: as declared |
 | `fields.<key>.hidden`          | `true`: the field is gone, its value stays in the settings file; `false`: a field the extension hides is shown |
 
 A value of the wrong type (`"order": "2"`, `"theme": "dark"`) is read as not set. A file that is not JSON at all
@@ -220,8 +233,8 @@ belongs in `uiframework.layout.json`. Copy the entry over and change it there.
   },
   "sections": {
     "table": {
-      "Shoe":   { "name": "Shoe", "row": "" },
-      "Dealer": { "name": "Dealer", "row": "" }
+      "Shoe":   { "name": "Shoe", "row": "", "keepFields": false },
+      "Dealer": { "name": "Dealer", "row": "", "keepFields": false }
     }
   }
 }
@@ -235,6 +248,8 @@ belongs in `uiframework.layout.json`. Copy the entry over and change it there.
   the extension declares before it.
 - `row` is there for a field the extension puts on a line with others. A section's is empty: it has a line of its
   own.
+- On a page with tabs the sections stand under `<page>/<tab>`, each tab's on its own. `keepFields` says whether a
+  section keeps its fields.
 - A page has a `group` in a window with groups in the rail; `""` is in none, and `groups` lists them.
 - The pages at the foot of the rail have no `order`, and About has no `hidden`.
 - `language` is what a window without a layout file is in; it is left out where the extension names its window's

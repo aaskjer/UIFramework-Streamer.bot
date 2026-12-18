@@ -73,13 +73,15 @@ public static class LayoutDefault
                 field["hidden"] = setting.Hidden;
                 fields[setting.Key] = field;
             }
-            var named = SchemaPage.Runs(onPage).Where(run => run.Id != null).ToList();
-            if (named.Count == 0)
-                continue;
-            var here = new JObject();
-            foreach (SectionRun run in named)
-                here[run.Id] = new JObject { ["name"] = run.Title, ["row"] = run.Row ?? "" };
-            sections[page.Id] = here;
+            // A page with tabs has the sections of each tab under "<page>/<tab>".
+            foreach (SectionRun run in SchemaPage.Runs(onPage).Where(run => run.Id != null))
+            {
+                string key = LayoutFile.SectionsOf(page.Id, run.Tab);
+                var here = sections[key] as JObject;
+                if (here == null)
+                    sections[key] = here = [];
+                here[run.Id] = new JObject { ["name"] = run.Title, ["row"] = run.Row ?? "", ["keepFields"] = run.KeepsFields };
+            }
         }
         root["pages"] = pages;
         if (grouped)

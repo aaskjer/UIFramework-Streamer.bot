@@ -6,6 +6,42 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.2.0] - 2026-12-18
+
+The customise mode puts a field into another section or a new one, and a section can keep its fields while it moves
+as a whole. Two sections of one name on two tabs no longer share their entry in the layout file. The settings action
+stays 1.0.1. The host block's `Section` takes `keepFields`; a project refreshes it only to declare that.
+
+### Added
+
+- **Move to section.** A field's menu in the customise mode lists the other sections of its page (on a page with
+  tabs, of its tab) and puts the field at the end of the one picked. *New section…* asks for a name and starts a
+  section with the field, right under the one it was in. The name of a section the extension declares, as shown or
+  as declared, brings that section back. A section whose fields had all been moved out of it could only be had again
+  by resetting the whole layout or by editing the layout file.
+- **Sections that keep their fields.** *Keep its fields in it* in a heading's menu binds the fields to their section:
+  they can be sorted within it, but none leaves it (by a drop, Alt+Up or Alt+Down, *Move to page*, *Move to
+  section*), and no other field joins it. The section still moves with all its fields, and a lock behind its heading
+  shows the bond. A project declares it with `.Section("SteamGrid DB", keepFields: true)` (in the schema
+  `window.sections: [ { "name", "keepFields": true } ]`); the user turns it off or on per section, kept in the layout
+  file as `keepFields`.
+
+### Fixed
+
+- **A section of the same name on two tabs.** The layout file kept a page's sections by their name alone. With a
+  "Discord" section on two tabs of one page, a section put beside one of them was undone in the same save by the
+  other, which stood alone, so nothing could stand beside Discord. Each tab's sections are kept apart now, under
+  `sections.<page>/<tab>`. What a layout file holds from before goes to the section of that name on each tab when
+  the customise mode is next turned on, so nothing set so far is lost; outside the mode it reads as before.
+- **The edge of a tab in the customise mode.** A step with Alt+Up or Alt+Down, or a drop below a tab's last field,
+  could take a field into a section of another tab, and Move up or Move down took a section past the next tab's
+  sections, where nothing visible changed. Fields and sections now stay within their tab.
+
+### Docs
+
+- `docs/Customize.md`: *Move to section*, *New section…*, sections that keep their fields, the sections of a page
+  with tabs and `keepFields` in the layout file. `docs/Schema.md`: `keepFields` on a section.
+
 ## [3.1.0] - 2026-12-18
 
 The window no longer waits for a large log or for the values of the version before it, links are checked the same

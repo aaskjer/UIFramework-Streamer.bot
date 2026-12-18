@@ -271,6 +271,10 @@ public sealed class Setting
     /// in the layout file): sections naming the same row, one after the other, stand side by side. Filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>
     public string SectionRow;
+    /// <summary>Whether the field's section keeps its fields in the customise mode: the user's layout
+    /// (<c>sections.&lt;page&gt;.&lt;id&gt;.keepFields</c>), else the window's declaration (<c>keepFields</c>). Filled in by
+    /// <see cref="Resolve"/>; not part of the schema.</summary>
+    public bool SectionKeepsFields;
     /// <summary>On a page with tabs: the id of the tab the field sits on, as declared (<c>tab</c>). Left out, a tab that
     /// claims the field or the page's first tab takes it.</summary>
     public string Tab;

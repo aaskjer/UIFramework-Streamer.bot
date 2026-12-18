@@ -32,4 +32,6 @@ public static class Icons
     public const string Eye = "";
     /// <summary>The export and import buttons of the customise bar.</summary>
     public const string Export = "", Import = "";
+    /// <summary>The lock behind the heading of a section that keeps its fields, in the customise mode.</summary>
+    public const string Lock = "";
 }

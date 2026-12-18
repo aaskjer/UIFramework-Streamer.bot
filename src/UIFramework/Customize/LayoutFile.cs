@@ -362,27 +362,44 @@ public sealed class LayoutFile
         Prune("fields", key);
     }
 
+    /// <summary>The key of a page's sections in <c>sections</c>: the page's id, and on a page with tabs the page's and
+    /// the tab's (<c>&lt;page&gt;/&lt;tab&gt;</c>), so that a section of the same name on two tabs is two sections.</summary>
+    public static string SectionsOf(string page, string tab) => string.IsNullOrEmpty(tab) ? page : $"{page}/{tab}";
+
+    private JObject SectionEntry(string key, string id) => ((Root["sections"] as JObject)?[key] as JObject)?[id] as JObject;
+
     /// <summary>What the user changed about a section of a page (<c>sections.&lt;page&gt;.&lt;id&gt;</c>, the id being the
-    /// name the extension declared): the line it shares with other sections (<c>row</c>) and, in a window that
-    /// names its own language, the heading (<c>title</c>). Null where the file says nothing.</summary>
-    public LayoutSection SectionOf(string page, string id)
+    /// name the extension declared): the line it shares with other sections (<c>row</c>), whether its fields stay in
+    /// it (<c>keepFields</c>) and, in a window that names its own language, the heading (<c>title</c>). Null where the
+    /// file says nothing.</summary>
+    public LayoutSection SectionOf(string page, string id) => SectionOf(page, null, id);
+
+    /// <summary>What the user changed about a section on a tab of a page (<c>sections.&lt;page&gt;/&lt;tab&gt;.&lt;id&gt;</c>);
+    /// where the tab's section has no entry, what the file says about the section by its page alone, as a version
+    /// before 3.2.0 wrote it. <paramref name="tab"/> null: a page without tabs.</summary>
+    public LayoutSection SectionOf(string page, string tab, string id)
     {
         if (page == null || id == null)
             return null;
-        var e = ((Root["sections"] as JObject)?[page] as JObject)?[id] as JObject;
+        JObject e = SectionEntry(SectionsOf(page, tab), id) ?? (string.IsNullOrEmpty(tab) ? null : SectionEntry(page, id));
         if (e == null)
             return null;
         string row = Str(e, "row");
-        return new LayoutSection { Row = string.IsNullOrEmpty(row) ? null : row, Title = Str(e, "title") };
+        return new LayoutSection { Row = string.IsNullOrEmpty(row) ? null : row, Title = Str(e, "title"), KeepFields = Bool(e, "keepFields") };
     }
 
     /// <summary>Sets one property of a section's entry; null removes it. The file is not written here.</summary>
-    public void SetSection(string page, string id, string property, JToken value)
+    public void SetSection(string page, string id, string property, JToken value) => SetSection(page, null, id, property, value);
+
+    /// <summary>Sets one property of the entry of a section on a tab (<paramref name="tab"/> null: on a page without
+    /// tabs, or wherever on the page the section is); null removes it. The file is not written here.</summary>
+    public void SetSection(string page, string tab, string id, string property, JToken value)
     {
         if (string.IsNullOrEmpty(page) || string.IsNullOrEmpty(id))
             return;
+        string key = SectionsOf(page, tab);
         var sections = Root["sections"] as JObject;
-        var onPage = sections?[page] as JObject;
+        var onPage = sections?[key] as JObject;
         var e = onPage?[id] as JObject;
         if (Unset(value))
         {
@@ -395,7 +412,7 @@ public sealed class LayoutFile
             if (sections == null)
                 Root["sections"] = sections = [];
             if (onPage == null)
-                sections[page] = onPage = [];
+                sections[key] = onPage = [];
             if (e == null)
                 onPage[id] = e = [];
             e[property] = value;
@@ -403,16 +420,56 @@ public sealed class LayoutFile
         if (!e.HasValues)
             onPage.Remove(id);
         if (!onPage.HasValues)
-            sections.Remove(page);
+            sections.Remove(key);
         if (!sections.HasValues)
             Root.Remove("sections");
     }
 
-    /// <summary>Takes back the row and the heading the user gave a section. The file is not written here.</summary>
-    public void ResetSection(string page, string id)
+    /// <summary>Takes back the row, the heading and the bond to its fields the user gave a section. The file is not
+    /// written here.</summary>
+    public void ResetSection(string page, string id) => ResetSection(page, null, id);
+
+    /// <summary>Takes back what the user gave a section on a tab, and what the file says about it by its page alone.
+    /// The file is not written here.</summary>
+    public void ResetSection(string page, string tab, string id)
     {
-        SetSection(page, id, "row", null);
-        SetSection(page, id, "title", null);
+        string[] properties = ["row", "title", "keepFields"];
+        foreach (string property in properties)
+        {
+            SetSection(page, tab, id, property, null);
+            if (!string.IsNullOrEmpty(tab))
+                SetSection(page, null, id, property, null);
+        }
+    }
+
+    /// <summary>Hands what the file says about a section by its page alone (<c>sections.&lt;page&gt;.&lt;id&gt;</c>, as a
+    /// version before 3.2.0 kept a page's sections whatever tab they were on, or as written by hand) to the section of
+    /// that name on each of <paramref name="tabs"/>. A tab whose section has an entry of its own keeps it. The file is
+    /// not written here.</summary>
+    public void SectionToTabs(string page, string id, IEnumerable<string> tabs)
+    {
+        if (string.IsNullOrEmpty(page) || string.IsNullOrEmpty(id))
+            return;
+        var on = (tabs ?? []).Where(t => !string.IsNullOrEmpty(t)).Distinct(StringComparer.Ordinal).ToList();
+        var sections = Root["sections"] as JObject;
+        var onPage = sections?[page] as JObject;
+        if (on.Count == 0 || !(onPage?[id] is JObject entry))
+            return;
+        foreach (string tab in on)
+        {
+            string key = SectionsOf(page, tab);
+            if (!entry.HasValues || SectionEntry(key, id) != null)
+                continue;
+            var there = sections[key] as JObject;
+            if (there == null)
+                sections[key] = there = [];
+            there[id] = entry.DeepClone();
+        }
+        onPage.Remove(id);
+        if (!onPage.HasValues)
+            sections.Remove(page);
+        if (!sections.HasValues)
+            Root.Remove("sections");
     }
 
     private int SectionCount =>
@@ -469,12 +526,15 @@ public sealed class LayoutPage
     public string Group;
 }
 
-/// <summary>What the user changed about a section, as <see cref="LayoutFile.SectionOf"/> reads it.</summary>
+/// <summary>What the user changed about a section, as <see cref="LayoutFile.SectionOf(string, string, string)"/> reads it.</summary>
 public sealed class LayoutSection
 {
     /// <summary>Row: sections naming the same one, one after the other, stand side by side. Title: the heading,
     /// where the names do not go into a language of the user's own.</summary>
     public string Row, Title;
+    /// <summary>True: the section's fields stay in it in the customise mode, and no other field joins it; false: they
+    /// move freely where the extension binds them. Null leaves it as declared.</summary>
+    public bool? KeepFields;
 }
 
 /// <summary>What the user changed about a group of pages, as <see cref="LayoutFile.Group"/> reads it.</summary>

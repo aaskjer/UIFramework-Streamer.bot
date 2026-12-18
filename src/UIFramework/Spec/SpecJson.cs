@@ -285,6 +285,9 @@ public static class SpecJson
                         Title = Str(section["title"]),
                         When = Str(section["titleWhen"]).Trim()
                     });
+                // Its fields stay in it in the customise mode; on one page where the declaration names it.
+                if (section["keepFields"]?.Type == JTokenType.Boolean && (bool)section["keepFields"])
+                    spec.KeptSections.Add(new KeptSection { Name = name, Page = string.IsNullOrWhiteSpace(page) ? null : page.Trim() });
             }
 
         // The old actions whose values the window takes over: an object with the action's id and its mappings, or

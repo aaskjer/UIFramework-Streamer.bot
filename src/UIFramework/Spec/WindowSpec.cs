@@ -52,6 +52,15 @@ public sealed class WindowSpec
     /// Check" while one switch joins the two).</summary>
     public readonly List<SectionTitle> SectionTitles = [];
 
+    /// <summary>Sections whose fields stay in them in the customise mode (<c>keepFields</c>): no field leaves such a
+    /// section and none joins it, while the section itself still moves as a whole. The user's layout can say
+    /// otherwise for each section.</summary>
+    public readonly List<KeptSection> KeptSections = [];
+
+    /// <summary>The tab a field goes on on a page (by its key and the page's id), as the declaration has it; null on a
+    /// page without tabs. Set by <see cref="Resolve"/>.</summary>
+    internal Func<string, string, string> TabOf;
+
     /// <summary>Fixed sample values for the chat preview, by placeholder. Live ones (points name, amounts)
     /// are added by <see cref="Resolve"/>.</summary>
     public readonly Dictionary<string, string> Samples = new(StringComparer.Ordinal);
@@ -686,6 +695,17 @@ public sealed class SectionTitle
     /// <summary>The section's declared name, the page it is kept to (null: every page), the other heading and the
     /// condition it reads so under.</summary>
     public string Name, Page, Title, When;
+}
+
+/// <summary>A section whose fields stay in it in the customise mode: the section by its declared name, on one page
+/// or (without a page) wherever a section of that name is.</summary>
+public sealed class KeptSection
+{
+    /// <summary>The section's declared name, and the page it is kept to (null: every page).</summary>
+    public string Name, Page;
+
+    /// <summary>Whether this is the section of that name on that page.</summary>
+    public bool Is(string name, string page) => name == Name && (Page == null || Page == page);
 }
 
 /// <summary>One thing a header pill can say: its text, its tone (ok, warn, accent, else muted), its tooltip, and

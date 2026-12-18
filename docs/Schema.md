@@ -304,7 +304,8 @@ through the customise mode or a theme switch).
 - **Which tab a setting is on**: the first tab whose `fields` name it (keys, or patterns like `announce*`; they claim
   the setting for the page too, as a page's own `fields` do), else the tab its `tab:` names, else the page's first.
   A tab nothing ends up on is left out, unless it has a preview button of its own.
-- **Sections** are each tab's own: the same heading on two tabs is two sections, not one split by another.
+- **Sections** are each tab's own: the same heading on two tabs is two sections, not one split by another. The
+  layout file keeps them apart as well (`sections.<page>/<tab>`, docs/Customize.md).
 - **Keys**: Tab reaches the strip on the tab that is open; Left and Right (Home, End) move along it and open the tab
   they land on. **Ctrl+Tab** and **Ctrl+PageDown** open the next tab of the page in front, **Ctrl+Shift+Tab** and
   **Ctrl+PageUp** the one before, from anywhere in the window.
@@ -426,6 +427,17 @@ switch joins them.
 
 `page` keeps it to the section of that name on that page; without it, every section of the name changes. In the
 schema `{ "name", "title", "titleWhen", "page" }`, with a `showWhen` beside it or without.
+
+Fields that belong together can be bound to their section: in the customise mode none of them leaves it and no other
+field joins it, while the section still moves as a whole.
+
+```csharp
+    .Section("SteamGrid DB", keepFields: true)
+```
+
+In the schema `{ "name": "SteamGrid DB", "keepFields": true }`, with `page` to keep it to one page. The user can let
+go of it in the customise mode (docs/Customize.md), and bind a section of their own the same way. A name no setting
+declares is listed under the red "i".
 
 ### Languages
 

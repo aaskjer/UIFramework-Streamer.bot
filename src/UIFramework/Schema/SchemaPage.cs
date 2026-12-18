@@ -20,6 +20,10 @@ public sealed class SectionRun
     public string Title;
     /// <summary>The line of sections the layout names for it, or null.</summary>
     public string Row;
+    /// <summary>On a page with tabs: the tab its fields are on; null on a page without.</summary>
+    public string Tab;
+    /// <summary>Whether its fields stay in it in the customise mode (<see cref="Setting.SectionKeepsFields"/>).</summary>
+    public bool KeepsFields;
     /// <summary>Which line of sections it is on, counted from 0, and how many sections that line holds.</summary>
     public int Line, Columns = 1;
     /// <summary>The fields under the heading, in the page's order.</summary>
@@ -134,28 +138,39 @@ public static class SchemaPage
 
     /// <summary>The sections of a page as it draws them, from its fields in their order: a new one wherever a field
     /// names another section than the one in hand, the fields before the first heading as one without a title.
-    /// Sections whose rows (<see cref="Setting.SectionRow"/>) are the same, one after the other, share a line.</summary>
+    /// Sections whose rows (<see cref="Setting.SectionRow"/>) are the same, one after the other, share a line. On a
+    /// page with tabs each tab's fields make sections of their own, tab after tab, as each tab draws them.</summary>
     public static List<SectionRun> Runs(IEnumerable<Setting> ordered)
     {
         var runs = new List<SectionRun>();
-        string section = null;
-        SectionRun run = null;
-        foreach (Setting setting in ordered)
+        foreach (IGrouping<string, Setting> tab in ordered.GroupBy(s => s.TabId))
         {
-            if (run == null || (setting.Section != null && setting.Section != section))
+            string section = null;
+            SectionRun run = null;
+            foreach (Setting setting in tab)
             {
-                bool headed = setting.Section != null;
-                if (headed)
-                    section = setting.Section;
-                run = new SectionRun { Id = headed ? setting.SectionId ?? setting.Section : null, Title = setting.Section, Row = headed ? setting.SectionRow : null };
-                runs.Add(run);
+                if (run == null || (setting.Section != null && setting.Section != section))
+                {
+                    bool headed = setting.Section != null;
+                    if (headed)
+                        section = setting.Section;
+                    run = new SectionRun
+                    {
+                        Id = headed ? setting.SectionId ?? setting.Section : null,
+                        Title = setting.Section,
+                        Row = headed ? setting.SectionRow : null,
+                        Tab = setting.TabId,
+                        KeepsFields = headed && setting.SectionKeepsFields
+                    };
+                    runs.Add(run);
+                }
+                run.Fields.Add(setting);
             }
-            run.Fields.Add(setting);
         }
         int line = -1;
         for (int i = 0; i < runs.Count; i++)
         {
-            if (i == 0 || string.IsNullOrEmpty(runs[i].Row) || runs[i].Row != runs[i - 1].Row)
+            if (i == 0 || string.IsNullOrEmpty(runs[i].Row) || runs[i].Row != runs[i - 1].Row || runs[i].Tab != runs[i - 1].Tab)
                 line++;
             runs[i].Line = line;
         }
