@@ -119,6 +119,24 @@ public static class Customize
             Commit(ctx, pageId);
         }));
         bool message = setting.Kind == "template" && setting.Page == "messages";
+        // Half the width of its line with nothing beside it; two such fields one after the other share a line. A
+        // field in a row with others has the row's width.
+        if (!message)
+        {
+            bool inRow = SchemaPage.SharesRow(setting.Row);
+            var half = new MenuItem { Header = Text.T("cust.half"), IsCheckable = true, IsChecked = setting.Half && !inRow, IsEnabled = !inRow };
+            if (inRow)
+            {
+                ToolTipService.SetShowOnDisabled(half, true);
+                half.ToolTip = Text.T("cust.half.inRow");
+            }
+            half.Click += (s, e) =>
+            {
+                ctx.Layout.SetField(setting.Key, "half", setting.Half ? null : true);
+                Commit(ctx, pageId);
+            };
+            menu.Items.Add(half);
+        }
         // A field whose section keeps its fields moves within it only; the section moves it along as a whole.
         bool kept = !message && setting.SectionKeepsFields;
         if (message)
@@ -522,7 +540,7 @@ public static class Customize
         if (beside)
         {
             string row = targetSetting.Row;
-            if (!SharesRow(row))
+            if (!SchemaPage.SharesRow(row))
             {
                 row = $"row-{target}";
                 ctx.Layout.SetField(target, "row", row);
@@ -535,7 +553,7 @@ public static class Customize
         onPage.Remove(dragged);
         int at = onPage.IndexOf(target);
         int first = at, last = at;
-        if (!beside && at >= 0 && SharesRow(targetSetting.Row))
+        if (!beside && at >= 0 && SchemaPage.SharesRow(targetSetting.Row))
         {
             // Above or below a field that shares a line with others: above or below that whole line, so the row
             // stays together.
@@ -571,15 +589,10 @@ public static class Customize
         return true;
     }
 
-    /// <summary>A row others can share: named, not the "~key" a field on a line of its own carries.</summary>
-    private static bool SharesRow(string row) => !string.IsNullOrEmpty(row) && !row.StartsWith("~", StringComparison.Ordinal);
-
-    // The kinds the page lines up three to a row (SchemaPage keeps the same list).
-    private static readonly HashSet<string> NumberKinds = ["int", "long", "double", "percent", "duration", "time"];
 
     /// <summary>The line each field of a page sits on, as the page draws them (SchemaPage.Fill): fields naming
-    /// the same row share one, and so do up to three numbers or two switches that follow each other within a
-    /// section. One number per field, in the order given; the fields of one line have the same.</summary>
+    /// the same row share one, and so do up to three numbers, two switches or two fields of half the width that
+    /// follow each other within a section. One number per field, in the order given; the fields of one line have the same.</summary>
     public static List<int> Lines(IList<Setting> fields)
     {
         // The sections come tab by tab; the numbers go back in the order the fields were given.
@@ -591,14 +604,8 @@ public static class Customize
             int count = 0, most = 1;
             foreach (Setting setting in run.Fields)
             {
-                string kind = NumberKinds.Contains(setting.Kind ?? "") ? "number" : setting.Kind == "bool" ? "bool" : "single";
                 // Fewer to a line in a section that stands beside another, as the page draws it.
-                int max = kind == "number" ? SchemaPage.NumbersPerLine(run.Columns) : kind == "bool" ? SchemaPage.SwitchesPerLine(run.Columns) : 1;
-                if (!string.IsNullOrEmpty(setting.Row))
-                {
-                    kind = $"row {setting.Row}";
-                    max = int.MaxValue;
-                }
+                (string kind, int max) = SchemaPage.LineOf(setting, run.Columns);
                 if (lineKind == null || kind == "single" || kind != lineKind || count >= most)
                 {
                     line++;
@@ -732,7 +739,7 @@ public static class Customize
         int after = last == null || last == setting.Key ? -1 : onPage.IndexOf(last);
         onPage.Insert(after >= 0 ? after + 1 : Math.Max(0, Math.Min(was, onPage.Count)), setting.Key);
         ctx.Layout.SetField(setting.Key, "section", id);
-        if (SharesRow(setting.Row))
+        if (SchemaPage.SharesRow(setting.Row))
             ctx.Layout.SetField(setting.Key, "row", "");
         for (int i = 0; i < onPage.Count; i++)
             ctx.Layout.SetField(onPage[i], "order", i * 10);

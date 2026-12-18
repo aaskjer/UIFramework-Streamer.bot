@@ -554,6 +554,8 @@
     "cust.resetLayout.confirm": "Esquecer todas as páginas e campos renomeados, movidos e ocultos, todas as seções movidas e todos os ícones trocados? A ajuda abaixo dos campos volta para as dicas flutuantes; o tema, a cor de destaque e o idioma continuam como estão, assim como os nomes de um idioma seu.",
     "cust.undo": "Desfazer a última alteração (Ctrl+Z)",
     "cust.undo.none": "Nada para desfazer ainda.",
+    "cust.half": "Meia largura",
+    "cust.half.inRow": "Ele divide a linha com outros campos e fica com a largura que sobra.",
     "cust.openFile": "Abrir arquivo",
     "cust.export": "Exportar",
     "cust.export.tip": "Gravar as configurações salvas num arquivo à sua escolha",

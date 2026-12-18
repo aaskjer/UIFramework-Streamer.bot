@@ -220,9 +220,9 @@ is read and written back under the key.
 
 | File | Keys | Pages | Placeholders | Texts | Window texts |
 |---|---|---|---|---|---|
-| `lang/de.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 385 of 385 |
-| `lang/en.json` | 82 | 15 | 16 | 0 | 385 |
-| `lang/es.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 385 of 385 |
-| `lang/fr.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 385 of 385 |
-| `lang/pt-BR.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 385 of 385 |
+| `lang/de.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 387 of 387 |
+| `lang/en.json` | 82 | 15 | 16 | 0 | 387 |
+| `lang/es.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 387 of 387 |
+| `lang/fr.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 387 of 387 |
+| `lang/pt-BR.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 387 of 387 |
 <!-- generated:end -->

@@ -274,6 +274,10 @@ public sealed class Setting
     /// <summary>On such a line: the section stands under the one before it, in that one's column
     /// (<c>sections.&lt;page&gt;.&lt;id&gt;.under</c>). Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     public bool SectionUnder;
+    /// <summary>The user's layout gives the field half the width of its line, with nothing beside it
+    /// (<c>fields.&lt;key&gt;.half</c>); two such fields one after the other share a line. Not for a field that shares
+    /// a row with others. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    public bool Half;
     /// <summary>Whether the field's section keeps its fields in the customise mode: the user's layout
     /// (<c>sections.&lt;page&gt;.&lt;id&gt;.keepFields</c>), else the window's declaration (<c>keepFields</c>). Filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>

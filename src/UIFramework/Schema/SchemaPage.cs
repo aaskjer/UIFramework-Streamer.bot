@@ -210,6 +210,24 @@ public static class SchemaPage
     /// <summary>How many switches share a line: two, one in a section that stands beside another.</summary>
     public static int SwitchesPerLine(int columns) => columns <= 1 ? 2 : 1;
 
+    /// <summary>Whether a row is one fields share: named by the extension or the user, not the "~key" a field on a
+    /// line of its own carries (the layout's <c>""</c>).</summary>
+    public static bool SharesRow(string row) => !string.IsNullOrEmpty(row) && !row.StartsWith("~", StringComparison.Ordinal);
+
+    /// <summary>The kind of line a field sits on and how many fields of that kind one line takes, in a section on a
+    /// line of <paramref name="columns"/> columns: half the width (<see cref="Setting.Half"/>), two to a line; a row,
+    /// all that name it, one after the other, whatever their kind; numbers three, switches two, fewer beside other
+    /// sections; anything else alone.</summary>
+    public static (string Kind, int Most) LineOf(Setting setting, int columns)
+    {
+        if (setting.Half && !SharesRow(setting.Row))
+            return ("half", 2);
+        if (!string.IsNullOrEmpty(setting.Row))
+            return ($"row {setting.Row}", int.MaxValue);
+        string kind = NumberKinds.Contains(setting.Kind ?? "") ? "number" : setting.Kind == "bool" ? "bool" : "single";
+        return (kind, kind == "number" ? NumbersPerLine(columns) : kind == "bool" ? SwitchesPerLine(columns) : 1);
+    }
+
     private static void Fill(PageContext ctx, StackPanel page, List<Setting> settings,
         Func<Setting, FrameworkElement, FrameworkElement> wrap = null, string pageId = null)
     {
@@ -226,13 +244,14 @@ public static class SchemaPage
         {
             if (row.Count == 0)
                 return;
-            // A number on its own keeps a third of the width, as it would beside two others.
-            if (row.Count == 1 && rowKind != "bool" && rowKind != "number")
+            // A number on its own keeps a third of the width, as it would beside two others, and a field of half
+            // the width its half.
+            if (row.Count == 1 && rowKind != "bool" && rowKind != "number" && rowKind != "half")
                 into.Children.Add(row[0]);
             else
             {
                 var cells = row.ToList();
-                while (cells.Count < rowMax && rowKind == "number")
+                while (cells.Count < rowMax && (rowKind == "number" || rowKind == "half"))
                     cells.Add(new TextBlock());
                 // In a named row a button takes the room it needs, and an answer box goes under the whole row.
                 var answers = new List<FrameworkElement>();
@@ -336,15 +355,9 @@ public static class SchemaPage
                     element = wrap(setting, element);
                 sectionFields.Add(element);
 
-                string kind = NumberKinds.Contains(setting.Kind) ? "number" : setting.Kind == "bool" ? "bool" : "single";
-                int max = kind == "number" ? NumbersPerLine(run.Columns) : kind == "bool" ? SwitchesPerLine(run.Columns) : 1;
-                if (!string.IsNullOrEmpty(setting.Row))
-                {
-                    // Settings naming the same row, one after the other, share it whatever their kind.
-                    kind = $"row {setting.Row}";
-                    max = int.MaxValue;
+                (string kind, int max) = LineOf(setting, run.Columns);
+                if (kind.StartsWith("row ", StringComparison.Ordinal))
                     InRow(element);
-                }
                 if (kind == "single" || (rowKind != null && rowKind != kind) || row.Count >= rowMax)
                     Flush();
                 rowKind = kind;

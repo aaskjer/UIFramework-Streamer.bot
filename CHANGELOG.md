@@ -8,10 +8,10 @@ to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
 ## [3.2.0] - 2026-12-18
 
-The customise mode takes back its last change, puts a field into another section or a new one, stands sections one
-under the other beside a taller one, and a section can keep its fields while it moves as a whole. Two sections of one
-name on two tabs no longer share their entry in the layout file. The settings action stays 1.0.1. The host block's
-`Section` takes `keepFields`; a project refreshes it only to declare that.
+The customise mode takes back its last change, puts a field into another section or a new one, gives a field half
+its line, stands sections one under the other beside a taller one, and a section can keep its fields while it moves
+as a whole. Two sections of one name on two tabs no longer share their entry in the layout file. The settings
+action stays 1.0.1. The host block's `Section` takes `keepFields`; a project refreshes it only to declare that.
 
 ### Added
 
@@ -34,6 +34,8 @@ name on two tabs no longer share their entry in the layout file. The settings ac
   the top or bottom half of another goes above or under it in its column, instead of onto a line of its own above or
   below the whole line. Beside a tall section, two short ones can stand one under the other. The layout file keeps it
   as `under` with the section; *Move up*, *Move down* and *On a line of its own* still take a section out of the line.
+- **Half width.** *Half width* in a field's menu gives the field half its line in the customise mode, with no
+  other field beside it; two such fields one after the other share a line. Kept in the layout file as `half`.
 
 ### Fixed
 
@@ -48,8 +50,9 @@ name on two tabs no longer share their entry in the layout file. The settings ac
 
 ### Docs
 
-- `docs/Customize.md`: undo, *Move to section*, *New section…*, sections one under the other in a column, sections
-  that keep their fields, the sections of a page with tabs, and `under` and `keepFields` in the layout file. `docs/Schema.md`: `keepFields` on a section.
+- `docs/Customize.md`: undo, *Move to section*, *New section…*, *Half width*, sections one under the other in a
+  column, sections that keep their fields, the sections of a page with tabs, and `half`, `under` and `keepFields` in
+  the layout file. `docs/Schema.md`: `keepFields` on a section.
 
 ## [3.1.0] - 2026-12-18
 

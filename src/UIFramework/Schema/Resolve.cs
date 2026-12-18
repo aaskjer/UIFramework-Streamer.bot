@@ -132,6 +132,7 @@ public static class Resolve
                 setting.Section = mine.Section != null ? lang.Section(mine.Section) : setting.Section;
                 if (mine.Hidden.HasValue)
                     setting.Hidden = mine.Hidden.Value;
+                setting.Half = mine.Half;
                 if (mine.Order.HasValue)
                 {
                     setting.Order = mine.Order.Value;

@@ -554,6 +554,8 @@
     "cust.resetLayout.confirm": "¿Olvidar todas las páginas y campos renombrados, movidos u ocultos, todas las secciones movidas y todos los iconos cambiados? La ayuda bajo los campos vuelve a las descripciones emergentes; el tema, el color de acento y el idioma se mantienen, igual que los nombres de un idioma propio.",
     "cust.undo": "Deshacer el último cambio (Ctrl+Z)",
     "cust.undo.none": "Todavía no hay nada que deshacer.",
+    "cust.half": "Media anchura",
+    "cust.half.inRow": "Comparte su línea con otros campos y toma el ancho que le dejan.",
     "cust.openFile": "Abrir archivo",
     "cust.export": "Exportar",
     "cust.export.tip": "Escribir los ajustes guardados en un archivo de tu elección",

@@ -554,6 +554,8 @@
     "cust.resetLayout.confirm": "Oublier tous les renommages, déplacements et masquages de pages et de champs, les déplacements de sections ainsi que les icônes modifiées ? L'aide sous les champs revient dans les infobulles ; le thème, la couleur d'accentuation et la langue sont conservés, tout comme les noms d'une langue à vous.",
     "cust.undo": "Annuler la dernière modification (Ctrl+Z)",
     "cust.undo.none": "Rien à annuler pour l'instant.",
+    "cust.half": "Demi-largeur",
+    "cust.half.inRow": "Il partage sa ligne avec d'autres champs et prend la largeur qu'ils lui laissent.",
     "cust.openFile": "Ouvrir le fichier",
     "cust.export": "Exporter",
     "cust.export.tip": "Écrire les paramètres enregistrés dans le fichier de votre choix",

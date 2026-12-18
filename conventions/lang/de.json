@@ -554,6 +554,8 @@
     "cust.resetLayout.confirm": "Alle umbenannten, verschobenen und ausgeblendeten Seiten und Felder, alle verschobenen Abschnitte sowie alle geänderten Symbole zurücksetzen? Die Hilfe unter den Feldern wandert zurück in die Tooltips; Design, Akzentfarbe und Sprache bleiben, ebenso die Namen in einer eigenen Sprache.",
     "cust.undo": "Letzte Änderung rückgängig (Strg+Z)",
     "cust.undo.none": "Noch nichts rückgängig zu machen.",
+    "cust.half": "Halbe Breite",
+    "cust.half.inRow": "Es teilt seine Zeile mit anderen Feldern und nimmt die Breite, die sie ihm lassen.",
     "cust.openFile": "Datei öffnen",
     "cust.export": "Exportieren",
     "cust.export.tip": "Die gespeicherten Einstellungen in eine Datei deiner Wahl schreiben",

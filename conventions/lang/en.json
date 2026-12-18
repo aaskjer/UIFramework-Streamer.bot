@@ -412,6 +412,8 @@
     "cust.resetLayout.confirm": "Forget every renamed, moved and hidden page and field, every moved section and every changed icon? The help under the fields moves back into the tooltips; the theme, the accent colour and the language stay, and so do the names in a language of your own.",
     "cust.undo": "Undo the last change (Ctrl+Z)",
     "cust.undo.none": "Nothing to undo yet.",
+    "cust.half": "Half width",
+    "cust.half.inRow": "It shares its line with other fields: it takes the width they leave it.",
     "cust.openFile": "Open file",
     "cust.export": "Export",
     "cust.export.tip": "Write the saved settings to a file of your choosing",

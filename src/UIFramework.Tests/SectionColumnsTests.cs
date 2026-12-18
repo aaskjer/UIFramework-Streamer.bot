@@ -186,5 +186,64 @@ namespace UIFramework.Tests
                 Assert.True(column.LastChildFill);
             }
         });
+
+        // ---- Half width ----------------------------------------------------------------------------------------
+
+        [Fact]
+        public void Half_width_gives_a_field_half_its_line_and_two_share_one() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            ContextMenu Menu(string key) =>
+                ((Border)Customize.Wrap(Context(spec), spec.ResolvedSettings.First(s => s.Key == key), new TextBlock(), "p")).ContextMenu;
+            MenuItem Half(string key) => Menu(key).Items.OfType<MenuItem>().First(i => (string)i.Header == Text.T("cust.half"));
+            Assert.False(Half("a1").IsChecked);
+
+            Half("a1").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Again(spec, schema);
+            Assert.True((bool)spec.Layout.Root["fields"]["a1"]["half"]);
+            Assert.True(Half("a1").IsChecked);
+            var fields = spec.ResolvedSettings.Where(s => s.Page == "p").OrderBy(s => s.Order).ToList();
+            List<int> lines = Customize.Lines(fields);
+            // a1 alone on its line, a2 and a3 below it each on one of their own.
+            Assert.Equal(3, lines.Take(3).Distinct().Count());
+
+            Half("a2").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Again(spec, schema);
+            fields = spec.ResolvedSettings.Where(s => s.Page == "p").OrderBy(s => s.Order).ToList();
+            lines = Customize.Lines(fields);
+            Assert.Equal(lines[0], lines[1]);
+            Assert.NotEqual(lines[1], lines[2]);
+
+            // Drawn: a1 in a line of two cells with an empty one beside it once a2 is full width again.
+            Half("a2").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Again(spec, schema);
+            Assert.Null(spec.Layout.Root["fields"]["a2"]?["half"]);
+            spec.Customizing = false;
+            Entry.Prepare(spec, schema);
+            var page = (ScrollViewer)SchemaPage.Build(Context(spec), spec.ResolvedSettings.Where(s => s.Page == "p").ToList(), "p");
+            FieldRow line = Assert.Single(All<FieldRow>((DependencyObject)page.Content));
+            Assert.Equal(2, line.Children.Count);
+            Assert.Contains(line.Children.OfType<TextBlock>(), t => string.IsNullOrEmpty(t.Text));
+        });
+
+        [Fact]
+        public void A_field_in_a_row_has_the_rows_width_and_no_half() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            spec.Layout.SetField("a1", "row", "pair");
+            spec.Layout.SetField("a2", "row", "pair");
+            spec.Layout.SetField("a1", "half", true);
+            Again(spec, schema);
+            Setting a1 = spec.ResolvedSettings.First(s => s.Key == "a1");
+            Assert.Equal("row pair", SchemaPage.LineOf(a1, 1).Kind);
+            MenuItem half = ((Border)Customize.Wrap(Context(spec), a1, new TextBlock(), "p")).ContextMenu.Items.OfType<MenuItem>().First(i => (string)i.Header == Text.T("cust.half"));
+            Assert.False(half.IsEnabled);
+            Assert.False(half.IsChecked);
+
+            // On a line of its own ("" in the layout) it is half again.
+            spec.Layout.SetField("a1", "row", "");
+            Again(spec, schema);
+            Assert.Equal("half", SchemaPage.LineOf(spec.ResolvedSettings.First(s => s.Key == "a1"), 1).Kind);
+        });
     }
 }
