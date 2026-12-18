@@ -196,7 +196,7 @@ public sealed class Shell
     /// pool does not hand out.</summary>
     private void RunLoop(Action pump)
     {
-        Task<string> update = Task.Run(() => Web.LatestRelease(_spec.GitHubRepo, _spec.Version, _log, _spec.LogPrefix));
+        Task<ReleaseTag> update = Task.Run(() => Web.LatestReleaseOf(_spec.GitHubRepo, _spec.Version, LoaderSettings.StableOnly, _log, _spec.LogPrefix));
         var thread = new Thread(() =>
         {
             try
@@ -260,7 +260,7 @@ public sealed class Shell
         (loaded.FromBackup ? Text.T("dialog.damaged.backup", fileName) : Text.T("dialog.damaged.defaults")) +
         (loaded.NotKept == null ? Text.T("dialog.damaged.kept", fileName) : Text.T("dialog.damaged.notKept", fileName, loaded.NotKept));
 
-    private void ShowWindow(Task<string> update)
+    private void ShowWindow(Task<ReleaseTag> update)
     {
         // A mistake in one handler (a click, a timer) is logged and the window stays, with what the user typed.
         Dispatcher.CurrentDispatcher.UnhandledException += (s, e) =>
@@ -680,12 +680,14 @@ public sealed class Shell
             // do the pills.
             parts.OnActions(DrawPills);
             actionsChanged = parts.RaiseActions;
-            void ShowUpdate(string latestTag)
+            // The release with its kind: "v3.7.0 (pre-release)" or "v3.7.0 (stable)".
+            void ShowUpdate(ReleaseTag latest)
             {
-                if (string.IsNullOrEmpty(latestTag))
+                if (string.IsNullOrEmpty(latest?.Tag))
                     return;
-                window.Title = _spec.Title + Text.T("title.settings") + Text.T("title.update", latestTag);
-                Border updatePill = Ui.Pill(Text.T("pill.update", latestTag), Theme.Danger, Colors.White, () => Web.OpenUrl(_spec.ReleasesUrl, _log, _spec.LogPrefix));
+                string named = Text.T(latest.Prerelease ? "update.prerelease" : "update.stable", latest.Tag);
+                window.Title = _spec.Title + Text.T("title.settings") + Text.T("title.update", named);
+                Border updatePill = Ui.Pill(Text.T("pill.update", named), Theme.Danger, Colors.White, () => Web.OpenUrl(_spec.ReleasesUrl, _log, _spec.LogPrefix));
                 updatePill.ToolTip = Text.T("pill.update.tip");
                 pills.Children.Insert(0, updatePill);
             }
@@ -697,7 +699,10 @@ public sealed class Shell
                 if (running != null && available != null && available > running)
                 {
                     (Color Background, Color Foreground) colours = Ui.PillColours(PillStyle.Accent);
-                    Border frameworkPill = Ui.Pill(Text.T("pill.framework", available), colours.Background, colours.Foreground,
+                    // With its kind where the last check of latest.json tells it.
+                    bool? prerelease = UpdateNotices.FrameworkPrerelease(available);
+                    string named = prerelease == null ? available.ToString() : Text.T(prerelease.Value ? "update.prerelease" : "update.stable", available);
+                    Border frameworkPill = Ui.Pill(Text.T("pill.framework", named), colours.Background, colours.Foreground,
                         () => Web.OpenUrl("https://github.com/aaskjer/UIFramework-Streamer.bot/releases", _log, _spec.LogPrefix));
                     frameworkPill.ToolTip = Text.T("pill.framework.tip", running);
                     pills.Children.Add(frameworkPill);

@@ -180,6 +180,77 @@ namespace UIFramework.Tests
             }
         }
 
+        // ---- stable releases only (stub 1.1.0, latest.json from UIFramework 3.4.0) ----
+
+        private static string WithKind(string latest, bool prerelease, string stable = null)
+        {
+            var json = JObject.Parse(latest);
+            json["prerelease"] = prerelease;
+            if (stable != null) json["stable"] = JObject.Parse(stable);
+            return json.ToString(Formatting.None);
+        }
+
+        [Fact]
+        public void TheUpdateDialogNamesThePreReleaseAndHowToGetStableOnesOnly()
+        {
+            using (var streamerbot = new ProbeStreamerbot("2.0.0"))
+            {
+                File.WriteAllText(Path.Combine(streamerbot.Root, "UIFramework", "loader.json"), "{ }");
+                var probe = Probe(streamerbot, null, WithKind(Latest(streamerbot, "2.3.0"), true, Latest(streamerbot, "2.2.0")));
+                probe.Answers(2);                                                           // Cancel: not now
+                Assert.True(probe.Run());
+                string question = Assert.Single(probe.Asked);
+                Assert.StartsWith("A newer version of UIFramework for streamer.bot is available: 2.3.0, a pre-release (installed: 2.0.0).", question);
+                Assert.Contains("switch on \"Stable releases only\" on the About page", question);
+                Assert.Contains(probe.Log, line => line.Contains("2.3.0, a pre-release, is available, asking."));
+            }
+        }
+
+        [Fact]
+        public void StableReleasesOnlyOfferTheNewestStableOne()
+        {
+            using (var streamerbot = new ProbeStreamerbot("2.0.0"))
+            {
+                string loader = Path.Combine(streamerbot.Root, "UIFramework", "loader.json");
+                File.WriteAllText(loader, @"{ ""stableOnly"": true }");
+                var probe = Probe(streamerbot, null, WithKind(Latest(streamerbot, "2.3.0"), true, Latest(streamerbot, "2.2.0")));
+                probe.Answers(2);
+                Assert.True(probe.Run());
+                string question = Assert.Single(probe.Asked);
+                Assert.StartsWith("A newer version of UIFramework for streamer.bot is available: 2.2.0, a stable release (installed: 2.0.0).", question);
+                Assert.DoesNotContain("Stable releases only", question);
+                Assert.Contains("No: skip version 2.2.0", question);
+
+                // A latest.json from before 3.4.0 names no stable release: nothing is offered, and the log says why.
+                probe.Latest(Latest(streamerbot, "2.3.0"));
+                Assert.True(probe.Run());
+                Assert.Single(probe.Asked);
+                Assert.Contains(probe.Log, line => line.Contains("stable releases only (stableOnly in UIFramework\\loader.json), and latest.json names no stable release."));
+                Assert.Equal(2, probe.Shown);
+                Assert.Equal(0, probe.Fetched);
+            }
+        }
+
+        [Fact]
+        public void AWindowThatNeedsANewerOneThanTheStableReleaseIsOfferedThePreRelease()
+        {
+            using (var streamerbot = new ProbeStreamerbot("2.0.0"))
+            {
+                File.WriteAllText(Path.Combine(streamerbot.Root, "UIFramework", "loader.json"), @"{ ""autoUpdate"": false, ""stableOnly"": true }");
+                // The stable release is new enough: it is the one offered.
+                var probe = Probe(streamerbot, "2.1.0", WithKind(Latest(streamerbot, "2.3.0"), true, Latest(streamerbot, "2.2.0")));
+                probe.Answers(IdNo);
+                Assert.False(probe.Run());
+                Assert.Contains("Version 2.2.0, a stable release, is available.", Assert.Single(probe.Asked));
+
+                // It is not: the window needs the pre-release, so that one is offered, named as such.
+                probe.Requires("2.3.0");
+                probe.Answers(IdNo);
+                Assert.False(probe.Run());
+                Assert.Contains("Version 2.3.0, a pre-release, is available.", probe.Asked[1]);
+            }
+        }
+
         [Fact]
         public void DeclinedTheWindowStaysClosed()
         {

@@ -1042,7 +1042,7 @@
             else CPH.SendMessage(text, bot, true);
         }
 
-        internal const string StubVersion = "1.0.1";
+        internal const string StubVersion = "1.1.0";
 
         internal static System.Type FrameworkType()
         {

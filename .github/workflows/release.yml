@@ -1,6 +1,7 @@
 # On a tag vX.Y.Z: build the DLL, run the tests and CI's other checks, publish the tag's release with UIFramework.dll and the version's
 # section of CHANGELOG.md as its notes (stable only for a round X.0.0; every other version is a pre-release), and write latest.json
-# (version, url, sha256, minHostStub) back to main, which is what the loader in every host reads: 1.x.y goes to lib/v1 and
+# (version, url, sha256, minHostStub, prerelease, and the newest stable release under "stable") back to main, which is what the
+# loader in every host reads: 1.x.y goes to lib/v1 and
 # 2.x.y to lib/v2, the lines of the settings actions before 1.0.0, and everything from 3.0.0 on to lib/v3, a 4.x too.
 # From there on a release's minHostStub alone says which settings action may take it.
 name: Release
@@ -141,11 +142,43 @@ jobs:
 
       - name: Write ${{ steps.v.outputs.latest }}
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           $version = '${{ steps.v.outputs.version }}'
           $path = '${{ steps.v.outputs.latest }}'
+          $prerelease = '${{ steps.v.outputs.prerelease }}' -eq 'true'
+          $here = [ordered]@{
+            version     = $version
+            url         = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/UIFramework.dll"
+            sha256      = '${{ steps.h.outputs.sha }}'
+            minHostStub = '${{ steps.v.outputs.stub }}'
+          }
+          # The newest stable release this file's line names (3.4.0 and on; "stable only" in the loader takes it): this
+          # one when it is stable, else the one the file names, else the newest stable release on GitHub that the line
+          # covers and that is not newer than this one, its hash and its settings action read from its DLL.
+          function Entry($e) { [ordered]@{ version = $e.version; url = $e.url; sha256 = $e.sha256; minHostStub = $e.minHostStub } }
+          function Newest-Stable {
+            $line = [Math]::Min([int]$version.Split('.')[0], 3)
+            $releases = gh release list --limit 100 --json tagName,isPrerelease,isDraft | ConvertFrom-Json
+            $found = $releases |
+              Where-Object { -not $_.isPrerelease -and -not $_.isDraft -and $_.tagName -match '^v\d+\.\d+\.\d+$' } |
+              ForEach-Object { [pscustomobject]@{ Tag = $_.tagName; Version = [version]$_.tagName.TrimStart('v') } } |
+              Where-Object { [Math]::Min($_.Version.Major, 3) -eq $line -and $_.Version -le [version]$version } |
+              Sort-Object Version -Descending | Select-Object -First 1
+            if (-not $found) { return $null }
+            gh release download $found.Tag --pattern UIFramework.dll --output stable.dll --clobber
+            if ($LASTEXITCODE -ne 0) { $global:LASTEXITCODE = 0; return $null }
+            $product = (Get-Item stable.dll).VersionInfo.ProductVersion
+            [ordered]@{
+              version     = $found.Version.ToString()
+              url         = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$($found.Tag)/UIFramework.dll"
+              sha256      = (Get-FileHash stable.dll -Algorithm SHA256).Hash.ToLower()
+              minHostStub = $(if ($product -match '\+stub\.([0-9.]+)') { $Matches[1] } else { '0.1.0' })
+            }
+          }
           for ($try = 1; $try -le 3; $try++) {
             git fetch origin main --quiet
             git checkout -B main origin/main --quiet
@@ -153,16 +186,29 @@ jobs:
             # newer stub), and an older tag released late never takes latest.json back below what is out already. A
             # folder that is not there yet is made here.
             $current = if (Test-Path $path) { Get-Content $path -Raw | ConvertFrom-Json } else { $null }
+            if (-not $here.minHostStub) { $here.minHostStub = $(if ($current -and $current.minHostStub) { $current.minHostStub } else { '0.1.0' }) }
+            $stable = if (-not $prerelease) { $here } elseif ($current -and $current.stable -and $current.stable.version) { Entry $current.stable } else { Newest-Stable }
             if ($current -and $current.version -and [version]$current.version -gt [version]$version) {
-              Write-Host "latest.json names $($current.version), newer than $version; left as it is."
-              exit 0
+              # An older stable release published late changes the file's "stable" entry only.
+              if ($prerelease -or ($current.stable -and [version]$current.stable.version -ge [version]$version)) {
+                Write-Host "latest.json names $($current.version), newer than $version; left as it is."
+                exit 0
+              }
+              $latest = [ordered]@{
+                version = $current.version; url = $current.url; sha256 = $current.sha256; minHostStub = $current.minHostStub
+                prerelease = $(if ($null -ne $current.prerelease) { [bool]$current.prerelease } else { $current.version -notmatch '^[1-9][0-9]*\.0\.0$' }); stable = $here; note = $current.note
+              }
             }
-            $latest = [ordered]@{
-              version     = $version
-              url         = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/UIFramework.dll"
-              sha256      = '${{ steps.h.outputs.sha }}'
-              minHostStub = $(if ('${{ steps.v.outputs.stub }}') { '${{ steps.v.outputs.stub }}' } elseif ($current -and $current.minHostStub) { $current.minHostStub } else { '0.1.0' })
-              note        = 'Read by the loader in every host''s settings action. Written by .github/workflows/release.yml on a tag vX.Y.Z.'
+            else {
+              $latest = [ordered]@{
+                version     = $here.version
+                url         = $here.url
+                sha256      = $here.sha256
+                minHostStub = $here.minHostStub
+                prerelease  = $prerelease
+                stable      = $stable
+                note        = 'Read by the loader in every host''s settings action. Written by .github/workflows/release.yml on a tag vX.Y.Z.'
+              }
             }
             $json = ($latest | ConvertTo-Json) + "`n"
             New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null

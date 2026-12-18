@@ -594,7 +594,7 @@ public class CPHInline
     private const string FrameworkName = "UIFramework for streamer.bot";
     // This stub's own version: a release whose latest.json names a higher minHostStub needs a newer settings action
     // and is not offered to this one, and an installed DLL that asks for a newer one is passed over (0.2.1 and on).
-    private const string StubVersion = "1.0.1";
+    private const string StubVersion = "1.1.0";
     // Where this stub reads latest.json: lib/v3, which names every release from 3.0.0 on, a later major version too.
     // What it may take of them is said by the release's minHostStub alone (above). Up to 2.x each major line had a
     // file of its own (lib/v1, lib/v2), which the settings actions of those lines go on reading.
@@ -923,7 +923,8 @@ public class CPHInline
                 throw new TimeoutException("another download of UIFramework.dll is still running; try again in a minute.");
             try
             {
-                latest = latest ?? FetchLatest();
+                // A first install with stable releases only takes the stable one where latest.json names one.
+                latest = latest ?? Offered(FetchLatest(), StableOnly()) ?? _latestSeen;
                 // Nothing unchecked: the version becomes a folder name only when it is a version number, the DLL comes
                 // over HTTPS only, and a release without a hash is not installed at all.
                 string version = ReleaseVersion(latest);
@@ -1020,6 +1021,35 @@ public class CPHInline
 
     private static bool AutoUpdateEnabled() => !SwitchedOff(ReadLoader()["autoUpdate"]) && !SwitchedOff(ReadLayout()["autoUpdate"]);
 
+    // "stableOnly": true in loader.json (the switch on every About page from UIFramework 3.4.0 on): only stable
+    // releases are offered, for every game (1.1.0 and on).
+    private static bool StableOnly() { var token = ReadLoader()["stableOnly"]; return token != null && token.Type == JTokenType.Boolean && (bool)token; }
+
+    /// <summary>The release to offer from latest.json: the newest, or with <see cref="StableOnly"/> the newest stable
+    /// one latest.json names under "stable" (from UIFramework 3.4.0 on), marked as such; null when it names none.</summary>
+    private static JObject Offered(JObject latest, bool stableOnly)
+    {
+        if (!stableOnly) return latest;
+        var stable = latest["stable"] as JObject;
+        if (stable == null || string.IsNullOrWhiteSpace((string)stable["version"]) || string.IsNullOrWhiteSpace((string)stable["url"])) return null;
+        var offered = (JObject)stable.DeepClone();
+        offered["prerelease"] = false;
+        return offered;
+    }
+
+    /// <summary>Whether a release is a pre-release, as latest.json says (from UIFramework 3.4.0 on); null where it
+    /// does not say.</summary>
+    private static bool? Prerelease(JObject release)
+    {
+        var token = release?["prerelease"];
+        return token != null && token.Type == JTokenType.Boolean ? (bool)token : (bool?)null;
+    }
+
+    // How a dialog names the kind of a release, behind its version: ", a pre-release", ", a stable release", or nothing;
+    // with a comma after it where the sentence goes on.
+    private static string KindWords(bool? prerelease, bool goesOn = false) =>
+        prerelease == null ? "" : (prerelease.Value ? ", a pre-release" : ", a stable release") + (goesOn ? "," : "");
+
     // "No" in the update dialog: that version is not offered again, to any game.
     private static bool Skipped(Version version)
     {
@@ -1077,14 +1107,15 @@ public class CPHInline
 
     /// <summary>What the update dialog asks. running: the version this Streamer.bot has loaded already (a game loads
     /// it at the start for its update notice, or a settings window was open), null when none is: only then can the
-    /// new one be used at once.</summary>
-    private static string UpdateQuestion(string newest, string have, string running) =>
-        "A newer version of " + FrameworkName + " is available: " + newest + " (installed: " + have + ").\n\n" +
+    /// new one be used at once. prerelease: whether latest.json calls it a pre-release, null where it does not say.</summary>
+    private static string UpdateQuestion(string newest, string have, string running, bool? prerelease) =>
+        "A newer version of " + FrameworkName + " is available: " + newest + KindWords(prerelease) + " (installed: " + have + ").\n\n" +
         "Yes: download it now" + (running != null
             ? ". It takes effect once Streamer.bot is restarted: version " + running + " is running here already and stays in use until then."
             : " and open the settings with it. Streamer.bot needs no restart.") + "\n" +
         "No: skip version " + newest + "; the next release is offered again.\n" +
-        "Cancel: not now, ask again next time.";
+        "Cancel: not now, ask again next time." +
+        (prerelease == true ? "\n\nTo be offered stable releases only, switch on \"Stable releases only\" on the About page of any settings window." : "");
 
     /// <summary>What is said after a download that cannot be used yet.</summary>
     private static string RestartHint(string newest, string running) =>
@@ -1107,6 +1138,14 @@ public class CPHInline
         catch (Exception ex)
         {
             CPH.LogWarn(LogPrefix + " UIFramework " + have + " installed; the release check failed: " + ex.Message);
+            return installed;
+        }
+        // Stable releases only: the one latest.json names under "stable"; a latest.json before UIFramework 3.4.0 names none.
+        bool stableOnly = StableOnly();
+        latest = Offered(latest, stableOnly);
+        if (latest == null)
+        {
+            CPH.LogInfo(LogPrefix + " UIFramework " + have + " installed; stable releases only (stableOnly in UIFramework\\loader.json), and latest.json names no stable release.");
             return installed;
         }
         Version newest;
@@ -1134,7 +1173,7 @@ public class CPHInline
             NoteLayout("frameworkAvailable", null);
             return installed;
         }
-        CPH.LogInfo(LogPrefix + " UIFramework " + have + " installed; " + newest + " is available, asking.");
+        CPH.LogInfo(LogPrefix + " UIFramework " + have + " installed; " + newest + KindWords(Prerelease(latest), true) + " is available, asking.");
 
         // The version running in this Streamer.bot already, if any: it stays in use until Streamer.bot restarts.
         bool loaded;
@@ -1145,7 +1184,7 @@ public class CPHInline
             loaded = _show != null || assembly != null;
             if (loaded) running = assembly != null ? VersionOf(assembly) : have.ToString();
         }
-        var answer = Ask(UpdateQuestion(newest.ToString(), have.ToString(), running), MbYesNoCancel, MbIconInformation);
+        var answer = Ask(UpdateQuestion(newest.ToString(), have.ToString(), running, Prerelease(latest)), MbYesNoCancel, MbIconInformation);
         // Closing the dialog (its X, Esc) is Cancel: "not now". Skipping a version for good takes a choice of its own.
         if (answer == IdNo)
         {
@@ -1255,8 +1294,13 @@ public class CPHInline
         Version newest;
         try
         {
-            // Not asked for twice in one run: a first install just before this has it already.
+            // Not asked for twice in one run: a first install just before this has it already. Stable releases only:
+            // the stable one where it is new enough and fits this settings action; the window needs it, so the newest
+            // is offered otherwise, pre-release or not.
             latest = _latestSeen ?? FetchLatest();
+            var stable = StableOnly() ? Offered(latest, true) : null;
+            if (stable != null && NeedsNewerStub(stable) == null && Full(ParseVersion(ReleaseVersion(stable))) >= required)
+                latest = stable;
             newest = Full(ParseVersion(ReleaseVersion(latest)));
         }
         catch (Exception ex)
@@ -1270,7 +1314,7 @@ public class CPHInline
         if (newest < required)
             return Closed(need + ", and the newest release is " + Shown(newest) + ".\n\nThe settings window stays closed until a newer one is out.");
         CPH.LogInfo(LogPrefix + " The window needs UIFramework " + Shown(required) + " or newer; " + Shown(newest) + " is available, asking.");
-        var answer = Ask(need + ". Version " + Shown(newest) + " is available.\n\n" +
+        var answer = Ask(need + ". Version " + Shown(newest) + KindWords(Prerelease(latest), true) + " is available.\n\n" +
             "Yes: download it now" + (runs != null
                 ? ". The settings open with it once Streamer.bot is restarted: version " + running + " is running here already and stays in use until then."
                 : " and open the settings with it. Streamer.bot needs no restart.") + "\n" +

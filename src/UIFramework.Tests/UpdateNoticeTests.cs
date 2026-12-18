@@ -74,16 +74,16 @@ namespace UIFramework.Tests
             Assert.Empty(Trivia());                        // a second game starts with Streamer.bot; still waiting
             _now = _now.AddSeconds(20);
             var notice = Trivia();
-            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0, UIFramework v1.3.0. Details are in Streamer.bot's log." }, Chat(notice));
+            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0 (pre-release), UIFramework v1.3.0. Details are in Streamer.bot's log." }, Chat(notice));
             // In the log each update has its link, after the words of the chat line, so a search for them finds both.
             Assert.Equal(new[]
             {
-                "🔔 Updates are out: Hangman Game v13.2.0 (this Streamer.bot runs v13.1.1): https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0",
-                "🔔 Updates are out: UIFramework v1.3.0 (installed: v1.2.0; open the settings of any extension to update it): https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
+                "🔔 Updates are out: Hangman Game v13.2.0 (pre-release) - this Streamer.bot runs v13.1.1: https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0",
+                "🔔 Updates are out: UIFramework v1.3.0 - installed: v1.2.0; open the settings of any extension to update it: https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
             }, notice["log"].Select(l => (string)l).ToArray());
             var toast = (JObject)notice["toast"].Single();
             Assert.Equal("Updates for Streamer.bot", (string)toast["title"]);
-            Assert.Equal("Hangman Game v13.2.0, UIFramework v1.3.0. Details are in Streamer.bot's log.", (string)toast["text"]);
+            Assert.Equal("Hangman Game v13.2.0 (pre-release), UIFramework v1.3.0. Details are in Streamer.bot's log.", (string)toast["text"]);
             Assert.False((bool)toast["always"]);           // by default only while no broadcaster account is connected
             Assert.Null(Hangman());                        // said: nothing more in this run
             Assert.Null(Trivia());
@@ -95,22 +95,94 @@ namespace UIFramework.Tests
         }
 
         [Fact]
+        public void Each_update_is_named_a_pre_release_or_a_stable_release()
+        {
+            UpdateNotices.Fetch = url => url == UpdateNotices.FrameworkLatestUrl
+                ? "{ \"version\": \"1.3.0\", \"prerelease\": true, \"stable\": { \"version\": \"1.2.5\" } }"
+                : url.Contains("aaskjer/Hangman-Game") ? "[ { \"tag_name\": \"v13.2.0\", \"prerelease\": true }, { \"tag_name\": \"v13.0.0\", \"prerelease\": false } ]"
+                : "[ { \"tag_name\": \"v9.2.0\", \"prerelease\": false } ]";
+            Hangman();
+            _now = _now.AddSeconds(30);
+            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0 (pre-release), Trivia Game v9.2.0 (stable), UIFramework v1.3.0 (pre-release). Details are in Streamer.bot's log." }, Chat(Trivia()));
+            Assert.True(UpdateNotices.FrameworkPrerelease(new Version(1, 3, 0)));
+            Assert.False(UpdateNotices.FrameworkPrerelease(new Version(1, 2, 5)));
+            Assert.Null(UpdateNotices.FrameworkPrerelease(new Version(1, 2, 9)));
+        }
+
+        [Fact]
+        public void Stable_releases_only_name_the_newest_stable_ones_and_leave_the_rest_out()
+        {
+            UpdateNotices.Fetch = url => url == UpdateNotices.FrameworkLatestUrl
+                ? "{ \"version\": \"1.3.0\", \"prerelease\": true, \"stable\": { \"version\": \"1.2.5\", \"minHostStub\": \"0.1.0\" } }"
+                : url.Contains("aaskjer/Hangman-Game") ? "[ { \"tag_name\": \"v13.2.0\", \"prerelease\": true }, { \"tag_name\": \"v13.0.0\", \"prerelease\": false } ]"
+                : "[ { \"tag_name\": \"v9.3.0\", \"prerelease\": true }, { \"tag_name\": \"v9.2.0\", \"prerelease\": false } ]";
+            Assert.True(LoaderSettings.SetStableOnly(true));
+            Hangman();
+            _now = _now.AddSeconds(30);
+            // Hangman's newest stable release is older than the one running: it is left out.
+            Assert.Equal(new[] { "🔔 Updates are out: Trivia Game v9.2.0 (stable), UIFramework v1.2.5 (stable). Details are in Streamer.bot's log." }, Chat(Trivia()));
+        }
+
+        [Fact]
+        public void The_switch_for_stable_releases_only_keeps_what_else_loader_json_holds()
+        {
+            Assert.False(LoaderSettings.StableOnly);
+            File.WriteAllText(LoaderSettings.FilePath, "{ \"skipVersion\": \"1.3.0\" }");
+            Assert.True(LoaderSettings.SetStableOnly(true));
+            Assert.True(LoaderSettings.StableOnly);
+            Assert.Equal("1.3.0", (string)JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["skipVersion"]);
+            Assert.True(LoaderSettings.SetStableOnly(false));
+            Assert.False(LoaderSettings.StableOnly);
+            Assert.Null(JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["stableOnly"]);
+
+            // One that cannot be read is not written over.
+            File.WriteAllText(LoaderSettings.FilePath, "{ \"skipV");
+            Assert.False(LoaderSettings.SetStableOnly(true));
+            Assert.Equal("{ \"skipV", File.ReadAllText(LoaderSettings.FilePath));
+            Assert.False(LoaderSettings.StableOnly);
+        }
+
+        [Fact]
+        public void A_check_from_before_the_kinds_is_asked_again()
+        {
+            File.WriteAllText(Path.Combine(_folder, "updates.json"), new JObject
+            {
+                ["checks"] = new JObject { ["framework"] = new JObject { ["at"] = _now.ToString("o"), ["version"] = "1.3.0" } }
+            }.ToString());
+            Hangman();
+            Assert.Contains(UpdateNotices.FrameworkLatestUrl, _fetched);
+        }
+
+        [Fact]
+        public void The_newest_release_and_the_newest_stable_one_are_told_apart()
+        {
+            const string releases = "[ { \"tag_name\": \"v3.5.0\", \"draft\": true }, { \"tag_name\": \"v3.4.0\", \"prerelease\": true }, { \"tag_name\": \"v3.0.1\", \"prerelease\": false }, { \"tag_name\": \"v2.0.0\" } ]";
+            ReleaseTag newest = Web.NewestRelease(releases), stable = Web.NewestRelease(releases, true);
+            Assert.Equal("v3.4.0", newest.Tag);
+            Assert.True(newest.Prerelease);
+            Assert.Equal("v3.0.1", stable.Tag);
+            Assert.False(stable.Prerelease);
+            Assert.Equal("v3.4.0", Web.NewestTag(releases));
+            Assert.Null(Web.NewestRelease("[ { \"tag_name\": \"v1.0.0\", \"prerelease\": true } ]", true));
+        }
+
+        [Fact]
         public void Each_game_says_it_its_own_way_and_games_with_the_same_texts_share_a_message()
         {
             Hangman("{ \"chat\": true, \"chatText\": \"Hangman news: {updates} ({count})\", \"toast\": true, \"toastAlways\": true, \"toastTitle\": \"Hangman\", \"toastText\": \"{updates}\" }");
             _now = _now.AddSeconds(30);
             var notice = Trivia("{ \"chat\": false, \"toast\": false }");
             // Trivia delivers: UIFramework goes with its texts, which say no chat and no toast; Hangman's own update its way.
-            Assert.Equal(new[] { "Hangman news: Hangman Game v13.2.0 (1)" }, Chat(notice));
+            Assert.Equal(new[] { "Hangman news: Hangman Game v13.2.0 (pre-release) (1)" }, Chat(notice));
             // Each line in the log starts with the words its own notice uses; without chat or toast, the framework's.
             Assert.Equal(new[]
             {
-                "Hangman news: Hangman Game v13.2.0 (this Streamer.bot runs v13.1.1): https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0",
-                "🔔 Updates are out: UIFramework v1.3.0 (installed: v1.2.0; open the settings of any extension to update it): https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
+                "Hangman news: Hangman Game v13.2.0 (pre-release) - this Streamer.bot runs v13.1.1: https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0",
+                "🔔 Updates are out: UIFramework v1.3.0 - installed: v1.2.0; open the settings of any extension to update it: https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
             }, notice["log"].Select(l => (string)l).ToArray());
             var toast = (JObject)notice["toast"].Single();
             Assert.Equal("Hangman", (string)toast["title"]);
-            Assert.Equal("Hangman Game v13.2.0", (string)toast["text"]);
+            Assert.Equal("Hangman Game v13.2.0 (pre-release)", (string)toast["text"]);
             Assert.True((bool)toast["always"]);
         }
 
@@ -161,7 +233,7 @@ namespace UIFramework.Tests
             Assert.Equal(new[]
             {
                 "🔔 Updates verfügbar: Trivia Game (neu importieren) - its settings action is v0.2.0, UIFramework v1.3.0 needs v0.3.0: https://github.com/aaskjer/Trivia-Game/releases/tag/v9.1.0",
-                "🔔 Updates verfügbar: UIFramework v1.3.0 (installed: v1.2.0; open the settings of any extension to update it): https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
+                "🔔 Updates verfügbar: UIFramework v1.3.0 - installed: v1.2.0; open the settings of any extension to update it: https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
             }, notice["log"].Select(l => (string)l).ToArray());
         }
 
@@ -205,7 +277,7 @@ namespace UIFramework.Tests
             var cph = Started(new FakeCph { Twitch = new object(), Kick = new object() }, Settings("demo"));
             Assert.Equal(new[] { "twitch 🔔 Updates are out: UIFramework v1.3.0. Details are in Streamer.bot's log.", "kick 🔔 Updates are out: UIFramework v1.3.0. Details are in Streamer.bot's log." }, cph.Sent);
             Assert.Empty(cph.Toasts);                      // a broadcaster account is connected: no toast
-            Assert.Contains(cph.Log, l => l.Contains("Update: 🔔 Updates are out: UIFramework v1.3.0 (installed: v1.2.0;") && l.EndsWith("/releases/tag/v1.3.0"));
+            Assert.Contains(cph.Log, l => l.Contains("Update: 🔔 Updates are out: UIFramework v1.3.0 - installed: v1.2.0;") && l.EndsWith("/releases/tag/v1.3.0"));
         }
 
         [Fact]

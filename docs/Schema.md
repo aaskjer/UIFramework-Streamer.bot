@@ -744,8 +744,8 @@ backup of the user's list is gone.
 ## Update notice
 
 Streamers who do not open the settings every day still hear of updates: once per Streamer.bot start, one notice
-names what is new, for example *🔔 Updates are out: Hangman Game v13.2.0, UIFramework v1.4.0. Details are in
-Streamer.bot's log.* The log has one line per update with its link. Each starts as the notice that names it does
+names what is new, for example *🔔 Updates are out: Hangman Game v13.2.0 (pre-release), UIFramework v3.4.0
+(stable). Details are in Streamer.bot's log.* The log has one line per update with its link. Each starts as the notice that names it does
 (the words before `{updates}` in the project's `chatText`, in its language, then the update), so a search for the
 chat line's words finds the lines beside Streamer.bot's copy of the message.
 
@@ -758,7 +758,10 @@ chat line's words finds the lines beside Streamer.bot's copy of the message.
   skipped that version or with the release check off (`skipVersion` or `"autoUpdate": false` in
   `UIFramework\loader.json`, or in the `uiframework.layout.json` of every project of the run; see
   [Loader.md](Loader.md)); and *import it again* for a project whose settings action is older than that release
-  needs (`minHostStub`; the window notes the settings action's version when it opens).
+  needs (`minHostStub`; the window notes the settings action's version when it opens). Each update says whether it
+  is a pre-release or a stable release. With *Stable releases only* on an About page (`"stableOnly": true` in
+  `UIFramework\loader.json`) the notice names each one's newest stable release and leaves out one that has none
+  newer than it runs.
 - **When:** about 20 seconds after the first project starts, so every project that starts with Streamer.bot is in
   it, and once GitHub's answers are there (asked in the background at most twice a day, kept in
   `<Streamer.bot>\UIFramework\updates.json` for every project). Then nothing more until Streamer.bot starts again.
