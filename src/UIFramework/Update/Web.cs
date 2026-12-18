@@ -83,7 +83,12 @@ public static class Web
     /// <summary>Asks GitHub for the newest release and returns its tag only when it is genuinely newer than
     /// the running version. Comparing the strings instead would announce an "update" for every tag that is
     /// merely different, an older one included.</summary>
-    public static string LatestRelease(string gitHubRepo, string currentVersion, IHostLog log, string prefix)
+    public static string LatestRelease(string gitHubRepo, string currentVersion, IHostLog log, string prefix) =>
+        LatestReleaseOf(gitHubRepo, currentVersion, false, log, prefix)?.Tag;
+
+    /// <summary>As <see cref="LatestRelease"/>, with whether the release is a pre-release; with
+    /// <paramref name="stableOnly"/> the newest stable release only (<see cref="LoaderSettings.StableOnly"/>).</summary>
+    public static ReleaseTag LatestReleaseOf(string gitHubRepo, string currentVersion, bool stableOnly, IHostLog log, string prefix)
     {
         if (string.IsNullOrWhiteSpace(gitHubRepo))
             return null;
@@ -93,11 +98,11 @@ public static class Web
             client.DefaultRequestHeaders.Add("User-Agent", "StreamerbotVersionChecker/1.0");
             client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
             string json = client.GetStringAsync(ReleasesUrl(gitHubRepo)).GetAwaiter().GetResult();
-            string latestTag = NewestTag(json);
-            if (!IsNewerVersion(latestTag, currentVersion))
+            ReleaseTag latest = NewestRelease(json, stableOnly);
+            if (latest == null || !IsNewerVersion(latest.Tag, currentVersion))
                 return null;
-            log?.Info($"{prefix} Update available {latestTag}");
-            return latestTag;
+            log?.Info($"{prefix} Update available {latest.Tag}" + (latest.Prerelease ? " (pre-release)" : " (stable)"));
+            return latest;
         }
         catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException || ex is InvalidOperationException
             || ex is FormatException || ex is ArgumentException || ex is Newtonsoft.Json.JsonException)
@@ -113,19 +118,24 @@ public static class Web
 
     /// <summary>The highest version among the published releases of a <see cref="ReleasesUrl"/> answer, pre-releases
     /// included, drafts left out; null when there is none.</summary>
-    public static string NewestTag(string releasesJson)
+    public static string NewestTag(string releasesJson) => NewestRelease(releasesJson)?.Tag;
+
+    /// <summary>The newest published release of a <see cref="ReleasesUrl"/> answer and whether it is a pre-release;
+    /// with <paramref name="stableOnly"/> the newest that is none. Drafts are left out; null when there is none.</summary>
+    public static ReleaseTag NewestRelease(string releasesJson, bool stableOnly = false)
     {
-        string best = null;
+        ReleaseTag best = null;
         Version bestVersion = null;
         foreach (JObject release in JArray.Parse(releasesJson).OfType<JObject>())
         {
-            if ((bool?)release["draft"] == true)
+            bool prerelease = (bool?)release["prerelease"] == true;
+            if ((bool?)release["draft"] == true || (stableOnly && prerelease))
                 continue;
             string tag = (string)release["tag_name"];
             Version version = ParseVersion(tag);
             if (version != null && (bestVersion == null || version > bestVersion))
             {
-                best = tag;
+                best = new ReleaseTag { Tag = tag, Prerelease = prerelease };
                 bestVersion = version;
             }
         }
@@ -155,4 +165,13 @@ public static class Web
             return null;
         return new Version(parsed.Major, parsed.Minor, Math.Max(0, parsed.Build), Math.Max(0, parsed.Revision));
     }
+}
+
+/// <summary>A release by its tag, and whether GitHub marks it a pre-release.</summary>
+public sealed class ReleaseTag
+{
+    /// <summary>The release's tag ("v3.4.0").</summary>
+    public string Tag;
+    /// <summary>True for a pre-release, false for a stable release.</summary>
+    public bool Prerelease;
 }

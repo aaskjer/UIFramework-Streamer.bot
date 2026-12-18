@@ -86,6 +86,28 @@ public static class StandardPages
                 }
             };
             names.Children.Add(notices);
+            // Stable releases only, for every extension in this Streamer.bot: kept beside the shared DLL (loader.json).
+            var stable = new CheckBox
+            {
+                Content = Text.T("about.stableOnly"),
+                IsChecked = LoaderSettings.StableOnly,
+                ToolTip = Text.T("about.stableOnly.tip"),
+                Template = Ui.SwitchTemplate(),
+                Foreground = Theme.SubFg,
+                FontSize = 12,
+                Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            AutomationProperties.SetName(stable, Text.T("about.stableOnly"));
+            stable.Click += (s, e) =>
+            {
+                if (LoaderSettings.SetStableOnly(stable.IsChecked == true))
+                    return;
+                ctx.Log?.Warn($"{spec.LogPrefix} {LoaderSettings.FilePath} could not be read or written; stable releases only stays {(LoaderSettings.StableOnly ? "on" : "off")}.");
+                stable.IsChecked = LoaderSettings.StableOnly;
+            };
+            names.Children.Add(stable);
         }
         if (!string.IsNullOrWhiteSpace(spec.About.Credits))
             names.Children.Add(new TextBlock

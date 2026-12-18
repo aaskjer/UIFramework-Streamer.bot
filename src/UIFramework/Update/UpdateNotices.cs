@@ -130,9 +130,14 @@ public static class UpdateNotices
                     return "";
 
                 JObject checks = Obj(state, "checks");
+                // Stable releases only (loader.json): the newest stable one of UIFramework and of each game, none
+                // where there is none.
+                bool stableOnly = LoaderSettings.StableOnly;
                 var framework = checks["framework"] as JObject;
-                Version latest = Web.ParseVersion((string)framework?["version"]);
-                Version needs = Web.ParseVersion((string)framework?["minHostStub"]);
+                JObject offered = stableOnly ? framework?["stable"] as JObject : framework;
+                Version latest = Web.ParseVersion((string)offered?["version"]);
+                Version needs = Web.ParseVersion((string)offered?["minHostStub"]);
+                bool? frameworkPrerelease = stableOnly ? false : (bool?)(framework?["prerelease"] as JValue);
                 Version installed = NewestInstalled();
                 // The language the game fixes for its window (InLanguage), as its window told it, else the user's.
                 Lang lang = Conventions.Load((string)((state["languages"] as JObject)?[host ?? ""] as JValue) ?? layout?.Language ?? "en").Lang;
@@ -144,10 +149,12 @@ public static class UpdateNotices
                 foreach (JObject game in games.Properties().Select(p => p.Value).OfType<JObject>().Where(g => (bool?)g["wants"] != false))
                 {
                     string name = (string)game["title"] ?? "?", running = (string)game["version"], repo = (string)game["releases"];
-                    string tag = string.IsNullOrWhiteSpace(repo) ? null : (string)(checks[$"game:{repo}"] as JObject)?["tag"];
+                    JObject check = string.IsNullOrWhiteSpace(repo) ? null : checks[$"game:{repo}"] as JObject;
+                    string tag = (string)check?[stableOnly ? "stableTag" : "tag"];
+                    bool? prerelease = stableOnly ? false : (bool?)(check?["prerelease"] as JValue);
                     if (tag != null && Web.IsNewerVersion(tag, running))
                     {
-                        items.Add((game, $"{name} {tag}", $" (this Streamer.bot runs {running}): {ReleaseUrl(repo, tag)}"));
+                        items.Add((game, Kind(lang, $"{name} {tag}", prerelease), $" - this Streamer.bot runs {running}: {ReleaseUrl(repo, tag)}"));
                     }
                     Version stub = Web.ParseVersion((string)Obj(state, "stubs")[(string)game["host"] ?? ""]);
                     if (latest != null && needs != null && stub != null && needs > stub)
@@ -158,8 +165,8 @@ public static class UpdateNotices
                 }
                 if (latest != null && installed != null && latest > installed && Offered(latest, games))
                 {
-                    items.Add((me, $"UIFramework {Tag(latest)}",
-                        $" (installed: {Tag(installed)}; open the settings of any extension to update it): {ReleaseUrl(FrameworkRepo, Tag(latest))}"));
+                    items.Add((me, Kind(lang, $"UIFramework {Tag(latest)}", frameworkPrerelease),
+                        $" - installed: {Tag(installed)}; open the settings of any extension to update it: {ReleaseUrl(FrameworkRepo, Tag(latest))}"));
                 }
 
                 run["notified"] = true;
@@ -371,16 +378,7 @@ public static class UpdateNotices
     /// line that sent the streamer to settings which did not offer it.</summary>
     private static bool Offered(Version latest, JObject games)
     {
-        JObject loader;
-        string path = Path.Combine(Folder, "loader.json");
-        try
-        {
-            loader = File.Exists(path) ? JObject.Parse(File.ReadAllText(path)) : [];
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
-        {
-            loader = [];
-        }
+        JObject loader = LoaderSettings.Read() ?? [];
         if (SwitchedOff(loader["autoUpdate"]) || Skips(loader["skipVersion"], latest))
             return false;
         return games.Properties().Select(p => p.Value).OfType<JObject>().Any(g => !SwitchedOff(g["autoUpdate"]) && !Skips(g["skipVersion"], latest));
@@ -501,7 +499,8 @@ public static class UpdateNotices
 
     private static bool Stale(JObject check)
     {
-        if (check == null)
+        // An answer from before 3.4.0 does not tell a pre-release from a stable release: it is asked again.
+        if (check == null || (check["failed"] == null && check["kinds"] == null))
             return true;
         return Now() - Time(check["at"]) >= (check["failed"] != null ? RetryAfterFailure : CheckEvery);
     }
@@ -509,19 +508,56 @@ public static class UpdateNotices
     private static DateTime Time(JToken value) =>
         DateTime.TryParse((string)value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime at) ? at.ToUniversalTime() : DateTime.MinValue;
 
+    // latest.json names the newest release, whether it is a pre-release, and the newest stable one (from 3.4.0 on).
     private static JObject CheckFramework()
     {
         var latest = JObject.Parse(Fetch(FrameworkLatestUrl));
-        return new JObject { ["version"] = (string)latest["version"], ["minHostStub"] = (string)latest["minHostStub"] };
+        var answer = new JObject { ["version"] = (string)latest["version"], ["minHostStub"] = (string)latest["minHostStub"], ["kinds"] = true };
+        if (latest["prerelease"] is JValue { Type: JTokenType.Boolean } prerelease)
+            answer["prerelease"] = prerelease;
+        if (latest["stable"] is JObject stable)
+            answer["stable"] = new JObject { ["version"] = (string)stable["version"], ["minHostStub"] = (string)stable["minHostStub"] };
+        return answer;
     }
 
     private static JObject CheckGame(string releases)
     {
-        string tag = Web.NewestTag(Fetch(Web.ReleasesUrl(releases)));
-        if (tag == null)
+        string json = Fetch(Web.ReleasesUrl(releases));
+        ReleaseTag newest = Web.NewestRelease(json), stable = Web.NewestRelease(json, true);
+        if (newest == null)
             throw new InvalidOperationException($"{releases} has no published release.");
-        return new JObject { ["tag"] = tag };
+        var answer = new JObject { ["tag"] = newest.Tag, ["prerelease"] = newest.Prerelease, ["kinds"] = true };
+        if (stable != null)
+            answer["stableTag"] = stable.Tag;
+        return answer;
     }
+
+    /// <summary>Whether UIFramework's release of that version is a pre-release, as the last check of
+    /// <c>latest.json</c> says; null where it does not know.</summary>
+    public static bool? FrameworkPrerelease(Version version)
+    {
+        try
+        {
+            version = Web.ParseVersion(version?.ToString());
+            if (version == null || !File.Exists(StatePath))
+                return null;
+            JObject framework = Obj(Obj(Read(), "checks"), "framework");
+            if (Equals(Web.ParseVersion((string)framework["version"]), version) && framework["prerelease"] is JValue { Type: JTokenType.Boolean } prerelease)
+                return (bool)prerelease;
+            if (Equals(Web.ParseVersion((string)(framework["stable"] as JObject)?["version"]), version))
+                return false;
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>An update as the notice names it: "Hangman Game v13.2.0" with "(pre-release)" or "(stable)" behind
+    /// it, in the notice's language; as it is where the kind is not known.</summary>
+    private static string Kind(Lang lang, string update, bool? prerelease) =>
+        prerelease == null ? update : Format(lang, prerelease.Value ? "update.prerelease" : "update.stable", update);
 
     private static string FetchFromWeb(string url)
     {

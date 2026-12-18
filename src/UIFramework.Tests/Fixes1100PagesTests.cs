@@ -375,7 +375,7 @@ namespace UIFramework.Tests
         {
             if (loader != null) File.WriteAllText(Path.Combine(_folder, "loader.json"), loader);
             var chat = Run(Hangman);
-            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0" + (named ? ", UIFramework v1.3.0" : "") + ". Details are in Streamer.bot's log." }, chat);
+            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0 (stable)" + (named ? ", UIFramework v1.3.0" : "") + ". Details are in Streamer.bot's log." }, chat);
         }
 
         [Fact]
@@ -384,7 +384,7 @@ namespace UIFramework.Tests
             Settings("hangman", "{ \"autoUpdate\": false }");
             Settings("trivia", "{ \"skipVersion\": \"1.3.0\" }");
             // Neither game's settings would offer it: nothing to say, Hangman's own release aside.
-            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0. Details are in Streamer.bot's log." }, Run(Trivia, Hangman));
+            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0 (stable). Details are in Streamer.bot's log." }, Run(Trivia, Hangman));
             // A third game of the run would: it is named, whichever game delivers the notice.
             Assert.Contains("UIFramework v1.3.0", Run(() => Due("demo", "Demo Game", "v1.0.0", null), Trivia, Hangman).Single());
             // Nothing declined anywhere: the notice is as it always was.
@@ -398,7 +398,7 @@ namespace UIFramework.Tests
             // The game fixes German for its window; its layout file still names the Spanish of an earlier version.
             Settings("hangman", "{ \"language\": \"es\" }");
             UpdateNotices.Register("hangman", "Hangman Game", "v13.1.1", "aaskjer/Hangman-Game", Settings("hangman"), "0.3.2", null, "de");
-            Assert.Equal(new[] { "🔔 Updates verfügbar: Hangman Game v13.2.0, UIFramework v1.3.0. Details stehen im Log von Streamer.bot." }, Run(Hangman));
+            Assert.Equal(new[] { "🔔 Updates verfügbar: Hangman Game v13.2.0 (stabil), UIFramework v1.3.0. Details stehen im Log von Streamer.bot." }, Run(Hangman));
             // Kept for the starts that follow, where only the game's Init() asks.
             Assert.StartsWith("🔔 Updates verfügbar", Run(Hangman).Single());
             // A window that fixes no language any more: the layout file's again.

@@ -341,6 +341,10 @@ This is what to tell a streamer who imports your extension, or link them here:
 - **Updates:** when a newer framework release is out, the window asks before it downloads anything. *No* skips
   that version for every extension, and the update notice at the start no longer names it. *Cancel* (or closing
   the dialog) means "not now" and shows the version as a pill in the window's header until it is taken.
+- **Stable releases only:** the switch *Stable releases only* on any About page (`"stableOnly": true` in
+  `<Streamer.bot>\UIFramework\loader.json`) holds for every extension: the update dialog, the window's update pill
+  and the update notice at the start name only stable releases. Without it they name each release's kind, a
+  pre-release or a stable release. A window that needs a newer UIFramework still offers the pre-release it needs.
 - **Turning the update check off:** `{ "autoUpdate": false }` in `<Streamer.bot>\UIFramework\loader.json` turns it
   off for every extension, and the update notice at the start then leaves UIFramework's releases out. For one
   extension alone, `"autoUpdate": false` goes into its `uiframework.layout.json`, in the folder `UIFramework` next

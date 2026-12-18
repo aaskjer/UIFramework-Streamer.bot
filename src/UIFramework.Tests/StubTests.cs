@@ -687,13 +687,13 @@ namespace UIFramework.Tests
             string Text(string name, params object[] args) => (string)typeof(StubUnderTest).GetMethod(name, Any).Invoke(null, args);
 
             // Nothing loaded yet: the new version opens the window at once.
-            string free = Text("UpdateQuestion", "1.9.1", "1.9.0", null);
+            string free = Text("UpdateQuestion", "1.9.1", "1.9.0", null, null);
             Assert.Contains("1.9.1 (installed: 1.9.0)", free);
             Assert.Contains("needs no restart", free);
             Assert.DoesNotContain("is restarted", free);
 
             // A version is running: the dialog names it and the restart, and so does the note after the download.
-            string busy = Text("UpdateQuestion", "1.9.1", "1.9.0", "1.8.4");
+            string busy = Text("UpdateQuestion", "1.9.1", "1.9.0", "1.8.4", null);
             Assert.Contains("once Streamer.bot is restarted", busy);
             Assert.Contains("version 1.8.4 is running", busy);
             Assert.DoesNotContain("needs no restart", busy);

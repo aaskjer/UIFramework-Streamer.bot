@@ -55,6 +55,15 @@ off or a version skipped in one project's layout file stays so for that project;
 UIFramework out only when every project of the run says so. A `loader.json` that cannot be read counts as empty and
 is not written over (stub 0.3.2; the log says so): *No* then keeps the skip in the project's layout file.
 
+**Pre-release or stable:** the dialog names the kind of the release it offers (*3.4.0, a pre-release*), and a
+pre-release's dialog says where to get stable releases only (stub 1.1.0, from what `latest.json` says since
+UIFramework 3.4.0). `"stableOnly": true` in `loader.json` (the switch *Stable releases only* on every About page)
+offers only the stable release `latest.json` names under `stable`, the first download too; with a `latest.json`
+that names none, nothing is offered and the log says why. A window that needs a newer UIFramework than that one
+(`requires`) is offered the newest release, named as a pre-release. The switch holds for the window's own update
+pill and the update notice at the start too: they name the newest stable release of each extension and leave out
+one that has none newer. A stub before 1.1.0 does not read it and offers every release.
+
 **Where `latest.json` comes from:** first through the GitHub API (`contents/lib/v3/latest.json`, uncached, 60
 calls per hour and IP). When the API refuses (its rate limit) or answers with something that is no `latest.json`
 (a network's sign-in page), the stub falls back to raw.githubusercontent.com, whose CDN serves the file up to five
@@ -90,7 +99,7 @@ equal to the stub's): only one UIFramework runs in a Streamer.bot, and once the 
 project's own window could not open until a restart (an older host block took the newest DLL). This catches damage,
 not someone who can write to the Streamer.bot folder: a DLL put in by hand has no hash file and is loaded as it is.
 
-A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 1.0.1 now) is not
+A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 1.1.0 now) is not
 offered to that stub; the project has to ship the newer settings action first. The same holds for a DLL that is
 there already, installed by another project. A DLL names the stub it needs in its product version
 (`1.8.4+stub.0.1.0`, from `MinHostStub` in `UIFramework.csproj`); a stub from 0.2.1 on reads that without loading
@@ -181,7 +190,11 @@ process alive (stub 1.0.1; before, one the stub waited on did).
 `UIFramework.dll` and write `latest.json` on `main` (`lib/v1/` for 1.x.y, `lib/v2/` for 2.x.y, `lib/v3/` for
 everything from 3.0.0 on). `minHostStub` is `MinHostStub` from the tag's `UIFramework.csproj` (raise it there when
 a release needs a newer stub; the DLL then carries it too). An older tag released late never takes `latest.json`
-back: after a 4.0.0, a 3.x is published but not offered.
+back: after a 4.0.0, a 3.x is published but not offered. From 3.4.0 on `latest.json` also says `prerelease` and
+names the newest stable release of its line under `stable` (`version`, `url`, `sha256`, `minHostStub`): a stable
+tag names itself there, a pre-release keeps what the file names, and where it names none the workflow takes the
+newest stable release from GitHub's releases, with the hash and the stub from its DLL. A stable tag released after
+a newer pre-release changes `stable` only.
 
 **A new major version:** from 3.0.0 on it starts no line of its own. The stub goes on reading `lib/v3/latest.json`
 (`FrameworkLine` in `stub/Stub.cs`, `"v3"` for good), the workflow writes a 4.x there, and the DLL reads it there

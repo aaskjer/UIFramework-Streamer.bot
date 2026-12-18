@@ -6,6 +6,38 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.4.0] - 2026-12-18
+
+Updates say whether they are a pre-release or a stable release, and a switch offers stable releases only. The
+settings action is 1.1.0 now; `MinHostStub` stays 0.1.0, so a project on an older one goes on as it is (every
+release offered, its kind not named) and takes the new one with its next update. The host block carries the new
+number only, so refreshing it is optional.
+
+### Added
+
+- **Stable releases only.** A switch on every About page, kept for every extension in `UIFramework\loader.json`
+  (`"stableOnly": true`): the window's update pill, the update notice at the start and the settings action's update
+  dialog (1.1.0) name only stable releases, of UIFramework and of each extension. A window that needs a newer
+  UIFramework than the newest stable one still offers the pre-release it needs, and says it is one.
+- **`latest.json` names the kind** (`prerelease`) and the newest stable release of its line (`stable`, with its
+  `version`, `url`, `sha256` and `minHostStub`). The release workflow writes both; where the file names no stable
+  release yet, it takes the newest one from GitHub's releases (3.0.1 for `lib/v3`).
+
+### Changed
+
+- **Updates name their kind.** The window's title and pill (*Update v3.7.0 (pre-release)*), the UIFramework pill,
+  each update in the notice at the start (*Hangman Game v13.2.0 (pre-release), UIFramework v3.4.0 (stable)*) and
+  the settings action's update dialog (*3.4.0, a pre-release*). A pre-release's dialog says where to switch to
+  stable releases only.
+- The notice's lines in the log put their own words after a dash (*- this Streamer.bot runs v13.1.1: \<link\>*), as
+  the re-import line does, instead of a second pair of brackets.
+- What `updates.json` kept from before 3.4.0 does not know the kinds: it is asked for again once.
+
+### Docs
+
+- `docs/Loader.md`: `stableOnly` in `loader.json`, `prerelease` and `stable` in `latest.json`. `docs/Schema.md` and
+  `docs/Getting-Started.md`: the kind in the update notice and the switch.
+
 ## [3.3.0] - 2026-12-18
 
 A project can put sections side by side. The settings action stays 1.0.1. The host block's `Section` takes `tab` and
