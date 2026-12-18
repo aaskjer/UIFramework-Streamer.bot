@@ -78,7 +78,7 @@ namespace UIFramework
             dock.Children.Add(tag);
             dock.Children.Add(element);
 
-            var box = new Border
+            var box = new NamedFrame
             {
                 Tag = setting.Key,
                 Child = dock,
@@ -93,6 +93,7 @@ namespace UIFramework
                 Cursor = Cursors.Hand,
                 ToolTip = setting.Key
             };
+            System.Windows.Automation.AutomationProperties.SetName(box, string.IsNullOrWhiteSpace(setting.Label) ? setting.Key : setting.Label);
 
             var menu = new ContextMenu();
             // Also by a double click and by F2.
@@ -736,7 +737,7 @@ namespace UIFramework
             line.Children.Add(grip);
             line.Children.Add(title);
             // The heading keeps its height: the frame's padding is taken off the gap above and below it.
-            var box = new Border
+            var box = new NamedFrame
             {
                 Child = line,
                 Margin = new Thickness(0, Math.Max(0, margin.Top - 3), 0, Math.Max(0, margin.Bottom - 3)),

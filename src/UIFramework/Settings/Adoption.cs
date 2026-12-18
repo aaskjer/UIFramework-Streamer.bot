@@ -117,12 +117,8 @@ namespace UIFramework
                     Dictionary<string, JObject> actions;
                     try
                     {
-                        string json = place.Read();
-                        // The file holds every action with its compiled code: it is read as JSON only when it names one
-                        // of the actions still looked for.
-                        var wanted = new HashSet<string>(ids.Where((id, i) => found[i] == null && json != null && json.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0), StringComparer.OrdinalIgnoreCase);
-                        if (wanted.Count == 0) continue;
-                        actions = Actions(json, wanted);
+                        actions = Lookup(place, ids.Where((id, i) => found[i] == null));
+                        if (actions.Count == 0) continue;
                     }
                     catch (Exception ex)
                     {
@@ -170,10 +166,59 @@ namespace UIFramework
         private sealed class Place
         {
             public string Name;
+            /// <summary>The file: data\actions.json or the backup's zip.</summary>
+            public string Path;
             public bool Backup;
             public DateTime Date;
             /// <summary>The actions.json there as text, or null when there is none.</summary>
             public Func<string> Read;
+        }
+
+        /// <summary>What one file was found to hold for the actions looked for, while it stays as it was.</summary>
+        private sealed class Looked
+        {
+            public long Length;
+            public DateTime Written, ReadAt;
+            /// <summary>Per action id: the action, or null when the file does not hold it.</summary>
+            public readonly Dictionary<string, JObject> Actions = new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Until the first save the window looks for the old values at every open, through Streamer.bot's actions and its
+        // last backups: half a second to more than one on an install with many actions. What a file held is kept
+        // for as long as Streamer.bot runs and the file is not written again.
+        private static readonly Dictionary<string, Looked> Looks = new Dictionary<string, Looked>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The actions of a place among the ids, read again only when its file changed. A file written just
+        /// before it was read is read again next time: its time may not tell a later write from that one.</summary>
+        private static Dictionary<string, JObject> Lookup(Place place, IEnumerable<string> ids)
+        {
+            var wanted = ids.ToList();
+            var info = new FileInfo(place.Path);
+            if (!info.Exists) return new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
+            long length = info.Length;
+            DateTime written = info.LastWriteTimeUtc, now = DateTime.UtcNow;
+            Looked looked;
+            lock (Looks)
+                Looks.TryGetValue(place.Path, out looked);
+            bool same = looked != null && looked.Length == length && looked.Written == written && written < looked.ReadAt.AddSeconds(-2);
+            if (!same || !wanted.All(looked.Actions.ContainsKey))
+            {
+                string json = place.Read();
+                // The file holds every action with its compiled code: it is read as JSON only when it names one of the
+                // actions looked for.
+                var named = new HashSet<string>(wanted.Where(id => json != null && json.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0), StringComparer.OrdinalIgnoreCase);
+                var actions = named.Count == 0 ? new Dictionary<string, JObject>() : Actions(json, named);
+                var fresh = same ? looked : new Looked { Length = length, Written = written, ReadAt = now };
+                foreach (var id in wanted)
+                    fresh.Actions[id] = actions.TryGetValue(id, out var action) ? action : null;
+                lock (Looks)
+                    Looks[place.Path] = looked = fresh;
+            }
+            var found = new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
+            foreach (var id in wanted)
+                if (looked.Actions.TryGetValue(id, out var action) && action != null)
+                    found[id] = (JObject)action.DeepClone();
+            return found;
         }
 
         /// <summary>How many backups are looked at, from the newest back. The one that still has the old action is
@@ -184,14 +229,14 @@ namespace UIFramework
         private static List<Place> Places(string folder)
         {
             string live = Path.Combine(folder ?? "", "data", "actions.json");
-            var places = new List<Place> { new Place { Name = @"data\actions.json", Read = () => File.Exists(live) ? JsonText.ReadFile(live) : null } };
+            var places = new List<Place> { new Place { Name = @"data\actions.json", Path = live, Read = () => File.Exists(live) ? JsonText.ReadFile(live) : null } };
             string backups = Path.Combine(folder ?? "", "backup");
             if (Directory.Exists(backups))
                 foreach (var zip in Directory.GetFiles(backups, "backup-*.zip").Select(path => (Path: path, Date: BackupDate(path)))
                     .OrderByDescending(z => z.Date).ThenByDescending(z => System.IO.Path.GetFileName(z.Path), StringComparer.OrdinalIgnoreCase).Take(BackupsLookedAt))
                 {
                     string path = zip.Path;
-                    places.Add(new Place { Name = @"backup\" + Path.GetFileName(path), Backup = true, Date = zip.Date, Read = () => FromZip(path) });
+                    places.Add(new Place { Name = @"backup\" + Path.GetFileName(path), Path = path, Backup = true, Date = zip.Date, Read = () => FromZip(path) });
                 }
             return places;
         }

@@ -292,7 +292,7 @@ namespace UIFramework
 
             StreamerBotLog.Reader reader = null;
             string shownDay = null;
-            bool filling = false;
+            bool filling = false, reading = false;
 
             void ApplyFilter()
             {
@@ -307,7 +307,7 @@ namespace UIFramework
                     return query.Length == 0 || x.Blob.Contains(query);
                 };
                 view.Refresh();
-                empty.Text = shownDay == null ? Text.T("sblog.noDay") : entries.Count == 0 ? Text.T("sblog.nothing") : Text.T("log.noMatch");
+                empty.Text = shownDay == null ? Text.T("sblog.noDay") : reading ? Text.T("log.reading") : entries.Count == 0 ? Text.T("sblog.nothing") : Text.T("log.noMatch");
                 empty.Visibility = view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
             }
 
@@ -343,21 +343,36 @@ namespace UIFramework
                 capped.Visibility = entries.Count >= StreamerBotLog.MaxRows ? Visibility.Visible : Visibility.Collapsed;
             }
 
+            // A day's file is read on another thread: with verbose logging it is large, and every open and rebuild read
+            // it, shown or not. One that is there in a moment is shown at once; a later pick of a day drops an earlier
+            // read still on its way.
+            int asked = 0;
             void Load(string day)
             {
+                int mine = ++asked;
                 shownDay = day;
                 entries.Clear();
                 details.Text = "";
-                reader = day == null ? null : new StreamerBotLog.Reader(StreamerBotLog.FileOf(folder, day), spec.Match);
-                var read = new List<SbLogLine>();
-                try { reader?.ReadNew(read); }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    ctx.Log?.Warn(ctx.Spec.LogPrefix + " Streamer.bot's log could not be read: " + ex.Message);
-                }
-                Add(read);
-                FillFilters();
+                reader = null;
+                var file = day == null ? null : new StreamerBotLog.Reader(StreamerBotLog.FileOf(folder, day), spec.Match);
+                reading = file != null;
                 ApplyFilter();
+                Patient.Ask(() =>
+                {
+                    var read = new List<SbLogLine>();
+                    file?.ReadNew(read);
+                    return read;
+                }, (read, failed) =>
+                {
+                    if (mine != asked) return;
+                    reading = false;
+                    reader = file;
+                    if (failed != null)
+                        ctx.Log?.Warn(ctx.Spec.LogPrefix + " Streamer.bot's log could not be read: " + failed.Message);
+                    Add(read ?? new List<SbLogLine>());
+                    FillFilters();
+                    ApplyFilter();
+                });
             }
 
             void FillDays(string keep)

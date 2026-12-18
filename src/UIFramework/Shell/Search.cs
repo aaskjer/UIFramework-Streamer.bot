@@ -200,10 +200,11 @@ namespace UIFramework
                 _box.SelectAll();
                 return;
             }
+            // What fails here, and where a result goes, reaches the window's handler as a click's failure does: it is
+            // logged and shown under the red "i". The bar stays closed then.
+            _all = _entries?.Invoke() ?? new List<SearchEntry>();
             IsOpen = true;
             _focusBefore = Keyboard.FocusedElement;
-            try { _all = _entries?.Invoke() ?? new List<SearchEntry>(); }
-            catch (Exception) { _all = new List<SearchEntry>(); }
             Place();
             _layers.Children.Add(_catcher);
             _layers.Children.Add(_panel);
@@ -236,7 +237,7 @@ namespace UIFramework
             if (_shown.Count == 0) return;
             var entry = _shown[Math.Max(0, Math.Min(_selected, _shown.Count - 1))];
             Close(false);
-            try { entry.Go?.Invoke(); } catch (Exception) { }
+            entry.Go?.Invoke();
         }
 
         /// <summary>Moves the selection by <paramref name="step"/> rows, stopping at either end.</summary>

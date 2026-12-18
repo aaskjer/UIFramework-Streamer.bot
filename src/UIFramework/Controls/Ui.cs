@@ -658,6 +658,12 @@ namespace UIFramework
             EventManager.RegisterClassHandler(typeof(FrameworkElement), ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler(OnToolTipOpening));
         }
 
+        /// <summary>Lets go of a window <see cref="WrapToolTips"/> took, as its closing does: for one that was never shown.</summary>
+        internal static void UnwrapToolTips(Window window)
+        {
+            lock (TipWindows) TipWindows.Remove(window);
+        }
+
         private static void OnToolTipOpening(object sender, ToolTipEventArgs e)
         {
             if (!(sender is FrameworkElement element) || !(element.ToolTip is string text) || !Owns(element))

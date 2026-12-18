@@ -110,6 +110,28 @@ namespace UIFramework.Tests
         }
 
         [Fact]
+        public void AFileThatDidNotChangeIsNotReadAgainAtTheNextOpen()
+        {
+            // Until the first save every open looks again: half a second to more than one through a large install.
+            Live(AnAction(OldAction, SetArg("stake", "25")));
+            string live = Path.Combine(_root, "data", "actions.json");
+            File.SetLastWriteTimeUtc(live, DateTime.UtcNow.AddMinutes(-5));
+            Assert.Equal(25, (int)Adoption.Read(Spec(Old(OldAction)), _root, null).Values["stake"]);
+            // Held shut by another program now: what it held a moment ago still counts, the file being as it was.
+            using (new FileStream(live, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Equal(25, (int)Adoption.Read(Spec(Old(OldAction)), _root, null).Values["stake"]);
+            // Written again: read again.
+            Live(AnAction(OldAction, SetArg("stake", "30")));
+            File.SetLastWriteTimeUtc(live, DateTime.UtcNow.AddMinutes(-4));
+            Assert.Equal(30, (int)Adoption.Read(Spec(Old(OldAction)), _root, null).Values["stake"]);
+            // Written just now: its time could not tell a write in the same moment from this one, so it is read each time.
+            Live(AnAction(OldAction, SetArg("stake", "35")));
+            Assert.Equal(35, (int)Adoption.Read(Spec(Old(OldAction)), _root, null).Values["stake"]);
+            using (new FileStream(live, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Null(Adoption.Read(Spec(Old(OldAction)), _root, null));
+        }
+
+        [Fact]
         public void ABackupWithoutActionsOrADamagedOneIsPassedOver()
         {
             Backup("backup-20261107-11482408412-1.0.7.zip");                                        // settings.json only, as a first start writes it
@@ -450,6 +472,49 @@ namespace UIFramework.Tests
                 Assert.Equal("30", w.On(() => w.Box("stake").Text));
                 Assert.True(w.On(() => w.Shows(Text.T("status.clean"))));
             }
+        }
+
+        [Fact]
+        public void ValuesThatComeAfterTheWindowOpenedGoIntoTheFieldsTheUserLeftAlone()
+        {
+            // Through Streamer.bot's actions and its backups the read takes a second and more: the window does not wait.
+            Live(AnAction(OldAction, SetArg("stake", "25"), SetArg("coinName", "Zorkmids")));
+            Adoption.Folder = _root;
+            var log = new Held();
+            try
+            {
+                using (var w = new Opened(SchemaJson(Old(OldAction)), log))
+                {
+                    // Open on the defaults while the read is on its way, and the user types.
+                    Assert.Equal("10", w.On(() => w.Box("stake").Text));
+                    w.On(() => w.Box("coinName").Text = "Coins");
+                    log.Go.Set();
+                    var watch = Stopwatch.StartNew();
+                    while (w.On(() => w.Box("stake").Text) != "25" && watch.ElapsedMilliseconds < 10000)
+                        Thread.Sleep(20);
+
+                    Assert.Equal("25", w.On(() => w.Box("stake").Text));
+                    Assert.Equal("Coins", w.On(() => w.Box("coinName").Text));   // what they typed stays
+                    Assert.True(w.On(() => w.Shows(Text.T("adopt.actions.one"))), "the status does not say what was taken over");
+                    Assert.False(File.Exists(w.SettingsPath));
+                }
+            }
+            finally { log.Go.Set(); }
+            Assert.Contains(log.All, l => l.Contains("1 of 2 shown in the window"));
+        }
+
+        /// <summary>A log whose line of what was found waits until the test lets it go: the read is still on its way.</summary>
+        private sealed class Held : IHostLog
+        {
+            public readonly ManualResetEventSlim Go = new ManualResetEventSlim();
+            public readonly List<string> All = new List<string>();
+            public void Info(string message)
+            {
+                if (message.Contains("found for the action")) Go.Wait(15000);
+                lock (All) All.Add("info " + message);
+            }
+            public void Warn(string message) { lock (All) All.Add("warn " + message); }
+            public void Error(string message) { lock (All) All.Add("error " + message); }
         }
 
         [Fact]

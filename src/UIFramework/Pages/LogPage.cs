@@ -85,14 +85,19 @@ namespace UIFramework
         public static UIElement Build(PageContext ctx)
         {
             var spec = ctx.Spec.Log;
-            IEnumerable<LogEntry> read;
-            try { read = ctx.Hooks.ReadLog(); }
-            catch (Exception ex)
+            // The log is read on another thread: a project's whole log folder took the window's thread with it at every
+            // open and after every round. A log that is there in a moment is shown at once, as before, and a host
+            // without a log (null) leaves the page out; a slower one comes in when it is read.
+            List<LogEntry> first = null;
+            bool firstIn = false, noLog = false;
+            Action<List<LogEntry>> fill = null;
+            Read(ctx, read =>
             {
-                ctx.Log.Warn(ctx.Spec.LogPrefix + " Log could not be read: " + ex.Message);
-                read = Enumerable.Empty<LogEntry>();
-            }
-            if (read == null)
+                if (read == null) noLog = true;
+                if (fill != null) fill(read ?? new List<LogEntry>());
+                else { first = read; firstIn = true; }
+            });
+            if (noLog && fill == null)
                 return null;
 
             string AllDates = Text.T("log.allDays");
@@ -101,8 +106,10 @@ namespace UIFramework
             Func<string, string> outcome = r => OutcomeOf(spec, r);
 
             var root = new DockPanel { Margin = new Thickness(16, 12, 16, 12) };
-            var entries = new ObservableCollection<LogEntry>(NewestFirst(read));
+            var entries = new ObservableCollection<LogEntry>(first ?? new List<LogEntry>());
             var view = CollectionViewSource.GetDefaultView(entries);
+            // Until the first read is in, the table says so instead of "nothing yet".
+            bool reading = !firstIn;
 
             var search = new TextBox { ToolTip = Text.T("log.search.tip") };
             Ui.StyleInput(search);
@@ -250,7 +257,8 @@ namespace UIFramework
                     return true;
                 };
                 view.Refresh();
-                empty.Text = entries.Count == 0 ? (spec.EmptyText != null ? ctx.Worded(spec.EmptyText) : Text.T("log.nothingYet")) : Text.T("log.noMatch");
+                empty.Text = reading ? Text.T("log.reading")
+                    : entries.Count == 0 ? (spec.EmptyText != null ? ctx.Worded(spec.EmptyText) : Text.T("log.nothingYet")) : Text.T("log.noMatch");
                 empty.Visibility = view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
             }
 
@@ -281,8 +289,16 @@ namespace UIFramework
             results.SelectionChanged += (sender, e) => ApplyFilter();
             platforms.SelectionChanged += (sender, e) => ApplyFilter();
             dates.SelectionChanged += (sender, e) => ApplyFilter();
+            // The newest read wins: one that comes in after a later one was asked for is dropped.
+            int asked = 0;
             void Reload()
             {
+                int mine = ++asked;
+                Read(ctx, reloaded => { if (mine == asked) Show(reloaded ?? new List<LogEntry>()); });
+            }
+            void Show(List<LogEntry> reloaded)
+            {
+                reading = false;
                 string keepDay = dates.SelectedItem as string;
                 string keepResult = results.SelectedItem as string;
                 // The log is read again by itself while a round runs in chat: the picked entry, found again by its
@@ -294,13 +310,10 @@ namespace UIFramework
                 var viewer = grid.Template?.FindName("DG_ScrollViewer", grid) as ScrollViewer;
                 int top = viewer != null && viewer.CanContentScroll ? (int)viewer.VerticalOffset : 0;
                 string topRaw = top > 0 && top < grid.Items.Count ? (grid.Items[top] as LogEntry)?.Raw : null;
-                IEnumerable<LogEntry> reloaded;
-                try { reloaded = ctx.Hooks.ReadLog() ?? Enumerable.Empty<LogEntry>(); }
-                catch (Exception ex) { ctx.Log.Warn(ctx.Spec.LogPrefix + " Log could not be read: " + ex.Message); reloaded = Enumerable.Empty<LogEntry>(); }
                 // Not inside view.DeferRefresh(): the grid reads the view with every line that comes in, and a view
                 // whose refresh is deferred throws on that.
                 entries.Clear();
-                foreach (var item in NewestFirst(reloaded))
+                foreach (var item in reloaded)
                     entries.Add(item);
                 FillDates(keepDay);
                 FillResults(keepResult);
@@ -319,8 +332,24 @@ namespace UIFramework
             FillDates(null);
             FillResults(null);
             ApplyFilter();
+            // The first read, when it is still on its way.
+            fill = read => { if (asked == 0) Show(read); };
             return root;
         }
+
+        /// <summary>Reads the log on another thread and hands <paramref name="then"/> the entries, newest first, on the
+        /// window's thread: at once when the read is quick, else when it is done. Null: the host has no log. A read
+        /// that fails is logged and handed over as no entries.</summary>
+        private static void Read(PageContext ctx, Action<List<LogEntry>> then) =>
+            Patient.Ask(() => { var read = ctx.Hooks.ReadLog(); return read == null ? null : NewestFirst(read).ToList(); }, (read, failed) =>
+            {
+                if (failed != null)
+                {
+                    ctx.Log.Warn(ctx.Spec.LogPrefix + " Log could not be read: " + failed.Message);
+                    read = new List<LogEntry>();
+                }
+                then(read);
+            });
 
         /// <summary>Reads the log again whenever a file in its folder changes, so a round played in chat shows
         /// up without the reload button.</summary>
@@ -345,11 +374,20 @@ namespace UIFramework
                 catch (Exception ex) { ctx.Log?.Warn(ctx.Spec.LogPrefix + " " + what + " could not be read again: " + ex.Message); }
             };
             var dispatcher = page.Dispatcher;
-            void Changed(object sender, System.IO.FileSystemEventArgs e) => dispatcher.BeginInvoke(new Action(() =>
+            // The watcher calls this on a thread of its own, where nothing catches what escapes: that would take
+            // Streamer.bot down with it. All it does is hand the change to the window's thread.
+            void Changed(object sender, System.IO.FileSystemEventArgs e)
             {
-                if (fromLastWrite) settle.Stop();
-                if (!settle.IsEnabled) settle.Start();
-            }));
+                try
+                {
+                    dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (fromLastWrite) settle.Stop();
+                        if (!settle.IsEnabled) settle.Start();
+                    }));
+                }
+                catch (Exception) { }
+            }
             bool Start()
             {
                 if (!System.IO.Directory.Exists(folder))

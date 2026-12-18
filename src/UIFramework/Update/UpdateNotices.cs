@@ -210,6 +210,10 @@ namespace UIFramework
                     return answer.ToString(Formatting.None);
                 }
             }
+            catch (IOException)
+            {
+                return "";   // the shared file is held: asked again in a few seconds
+            }
             catch (Exception)
             {
                 return null;
@@ -458,12 +462,14 @@ namespace UIFramework
 
         // ---- The shared file ---------------------------------------------------------------------------------------
 
+        /// <summary>The shared state. One that does not parse starts afresh; one that cannot be read (another program
+        /// holds it) throws, so nothing is written over what every project keeps there.</summary>
         private static JObject Read()
         {
-            try
-            {
-                return File.Exists(StatePath) ? JsonText.Object(File.ReadAllText(StatePath)) : new JObject();
-            }
+            if (!File.Exists(StatePath))
+                return new JObject();
+            string json = JsonText.ReadFile(StatePath);
+            try { return JsonText.Object(json); }
             catch (Exception) { return new JObject(); }
         }
 

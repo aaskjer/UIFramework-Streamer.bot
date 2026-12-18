@@ -6,6 +6,52 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.1.0] - 2026-12-18
+
+The window no longer waits for a large log or for the values of the version before it, links are checked the same
+way everywhere, and errors that went unseen are logged. The settings action stays 1.0.1, and the host block needs
+no refresh.
+
+### Changed
+
+- **Read beside the window.** The Log page, Streamer.bot's log page and the old values (`window.adopt`) were read on
+  the window's thread: a large log, or a Streamer.bot folder with many backups, held the window at every open, here
+  up to 1.5 seconds. They are read on another thread now. What is there in a moment shows at once, as before. A
+  slower log says "Reading the log…" until it is in; old values that come later go into the fields the user has not
+  changed in the meantime. What a file held is remembered while the file stays as it was, so the next open before the
+  first save does not read it again.
+- **Links are checked.** A link the project declares (About, Help, its logo, a help text's) goes through the check a
+  project's answer goes through (`Opener`): a web address, a file or a folder opens; a program or another kind of
+  address does not, and the log says so. The list of what Windows would run, mount or install is longer (`.ps1xml`,
+  `.msu`, `.iso`, `.rdp`, `.py` and more). A path on another computer (`\\server\share`, `//server/share`, a `file:`
+  address with a host) is refused before anything looks for it: looking alone signs the user in to that computer.
+- **Screen readers in the customise mode.** A field's frame and a section heading, which the keyboard reaches there,
+  are groups named by the field's label and the heading's title. A screen reader said nothing on them before.
+- **Emote pictures** are decoded at the size they are shown. A lookup or a picture whose answer stops halfway gives up
+  after 5 seconds; the picture is tried again the next time it is shown.
+
+### Fixed
+
+- **A list saved while the project wrote it.** When the swap of a save failed because the project was writing the
+  list file, the next try wrote what the window had merged before, and the project's new rows were lost. Each try
+  merges with the file as it is then.
+- **The shared update state** (`updates.json`) was written over with an empty one when another program held it, and
+  releases the user had put off or skipped were offered again. A held file is left alone and read again a few
+  seconds later; only one that does not parse starts afresh.
+- **A damaged settings file whose copy could not be made.** The dialog said the file was kept as `.broken` even when
+  the copy failed (a full disk, a read-only `.broken`). It says so now, and the log has a line, for a damaged list
+  file as well.
+- **Errors that went unseen.** A search result that failed, and the building of the search's entries, swallowed
+  their error; it reaches the window's handler now, which logs it and shows it under the red "i". The log folder's
+  watcher no longer lets an error escape its thread. A window whose build failed is no longer kept in the list of
+  windows whose tooltips the framework wraps, and the processes the framework starts for a link or a folder are
+  disposed.
+
+### Docs
+
+- `docs/Schema.md`: a project that reads a list file while the window saves it waits and looks again, as
+  `UiSettings.Load` does, and never writes a default file in its place.
+
 ## [3.0.4] - 2026-12-18
 
 A dialog of the settings action no longer keeps Streamer.bot running after it closed. The settings action is

@@ -248,21 +248,43 @@ namespace UIFramework
                 return null;
             try
             {
-                byte[] bytes;
-                using (var client = new WebClient())
-                    bytes = client.DownloadData(uri);
-                using (var ms = new MemoryStream(bytes))
+                using (var bytes = new MemoryStream())
                 {
-                    var bmp = new BitmapImage();
-                    bmp.BeginInit();
-                    bmp.StreamSource = ms;
-                    bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.EndInit();
-                    bmp.Freeze();
-                    return bmp;
+                    using (var response = (HttpWebResponse)Request(uri.AbsoluteUri).GetResponse())
+                    using (var body = response.GetResponseStream())
+                        body.CopyTo(bytes);
+                    return Decode(bytes.ToArray());
                 }
             }
             catch (Exception) { return null; }
+        }
+
+        /// <summary>The picture, decoded no larger than <see cref="Picture"/> shows it (22 px, twice that for a screen
+        /// scaled up): each one stays in memory for as long as Streamer.bot runs.</summary>
+        private static ImageSource Decode(byte[] bytes)
+        {
+            using (var ms = new MemoryStream(bytes))
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.StreamSource = ms;
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.DecodePixelWidth = 44;
+                bmp.EndInit();
+                bmp.Freeze();
+                return bmp;
+            }
+        }
+
+        /// <summary>A request with five seconds to answer and five between two reads of the answer: a server that
+        /// stops halfway held a lookup, and every Twitch emote's picture with it, for the default five minutes.</summary>
+        private static HttpWebRequest Request(string url)
+        {
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.Timeout = 5000;
+            request.ReadWriteTimeout = 5000;
+            request.UserAgent = "UIFrameworkForStreamerbot/1.0";
+            return request;
         }
 
         /// <summary>Emote name to picture URL (with <c>{theme}</c> for Twitch's own) and the extension it comes from.
@@ -350,9 +372,7 @@ namespace UIFramework
             do
             {
                 string pageUrl = after == null ? url : url + (url.Contains("?") ? "&" : "?") + "after=" + Uri.EscapeDataString(after);
-                var request = (HttpWebRequest)WebRequest.Create(pageUrl);
-                request.Timeout = 5000;
-                request.UserAgent = "UIFrameworkForStreamerbot/1.0";
+                var request = Request(pageUrl);
                 if (clientId != null)
                 {
                     request.Headers["Client-Id"] = clientId;
