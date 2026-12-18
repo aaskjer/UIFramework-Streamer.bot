@@ -335,6 +335,7 @@
     "log.line.tip": "The whole line behind the entry selected above.",
     "log.noMatch": "No entries match.",
     "log.nothingYet": "Nothing logged yet.",
+    "log.reading": "Reading the log…",
     "sblog.level": "Level",
     "sblog.source": "Source",
     "sblog.text": "Line",

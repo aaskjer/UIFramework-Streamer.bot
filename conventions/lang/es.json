@@ -477,6 +477,7 @@
     "log.line.tip": "La línea completa de la entrada seleccionada arriba.",
     "log.noMatch": "Ninguna entrada coincide.",
     "log.nothingYet": "Aún no hay nada registrado.",
+    "log.reading": "Leyendo el registro…",
     "sblog.level": "Nivel",
     "sblog.source": "Origen",
     "sblog.text": "Línea",

@@ -282,9 +282,25 @@ namespace UIFramework
             var watching = new CancellationTokenSource();
             Action actionsChanged = null;
             // What the version before this window kept in its action (window.adopt), read once per open. Every build puts
-            // it into the fields until a settings file is written.
-            var adopted = neverSaved && _spec.Adopt.Count > 0 ? Adoption.Read(_spec, Adoption.Folder, _log) : null;
+            // it into the fields until a settings file is written. Read on another thread: through Streamer.bot's actions
+            // and its last backups it took the window a second and more to appear. Values there in a moment are in the
+            // first build, as before; later ones go into the fields when they come, but not into one the user changed.
+            Adopted adopted = null;
             bool adoptedLogged = false;
+            Action<Adopted> adoptedLate = null;
+            if (neverSaved && _spec.Adopt.Count > 0)
+            {
+                // What the read needs, apart from the spec: a rebuild resolves the settings again, in place.
+                var asked = new WindowSpec { LogPrefix = _spec.LogPrefix };
+                asked.Adopt.AddRange(_spec.Adopt);
+                asked.AdoptExcept.AddRange(_spec.AdoptExcept);
+                asked.ResolvedSettings.AddRange(_spec.ResolvedSettings);
+                Patient.Ask(() => Adoption.Read(asked, Adoption.Folder, _log), (read, failed) =>
+                {
+                    if (adoptedLate != null) adoptedLate(read);
+                    else adopted = read;
+                });
+            }
 
             var window = new Window
             {
@@ -763,9 +779,12 @@ namespace UIFramework
             // The old version's values, over the baseline as well and as an answer's `set` arrives: unsaved, for the
             // user to look at and save. Not in the customise mode, whose values are frozen, and no more once a
             // settings file is there (saved, reset or imported).
-            if (adopted != null && !customizing && !File.Exists(_spec.SettingsPath))
+            void Adopt(bool late)
             {
-                var taken = adopted.Values.Properties().Where(value => LiveValues.Set(parts, value.Name, value.Value)).Select(value => value.Name).ToList();
+                if (adopted == null || customizing || File.Exists(_spec.SettingsPath)) return;
+                // Come after the window opened: a field the user changed meanwhile keeps what they typed.
+                var changed = late ? FieldBinding.ChangedKeys(pageHost, baseline) : new HashSet<string>();
+                var taken = adopted.Values.Properties().Where(value => !changed.Contains(value.Name) && LiveValues.Set(parts, value.Name, value.Value)).Select(value => value.Name).ToList();
                 if (taken.Count > 0)
                     SetStatus(adopted.Note(taken, out string why), Theme.UnsavedText, why);
                 // The count only: a value may be a webhook or a token.
@@ -773,6 +792,12 @@ namespace UIFramework
                     _log.Info(_spec.LogPrefix + " Old values: " + taken.Count + " of " + adopted.Values.Count + " shown in the window, unsaved until the user saves.");
                 adoptedLogged = true;
             }
+            Adopt(false);
+            adoptedLate = read =>
+            {
+                adopted = read;
+                Adopt(true);
+            };
 
             var btnTheme = layout.Rainbow
                 ? Ui.IconButton("🌈", null, Text.T("tip.theme"))

@@ -477,6 +477,7 @@
     "log.line.tip": "Die ganze Zeile hinter dem oben gewählten Eintrag.",
     "log.noMatch": "Keine passenden Einträge.",
     "log.nothingYet": "Noch nichts protokolliert.",
+    "log.reading": "Das Protokoll wird gelesen…",
     "sblog.level": "Stufe",
     "sblog.source": "Quelle",
     "sblog.text": "Zeile",

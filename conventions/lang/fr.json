@@ -477,6 +477,7 @@
     "log.line.tip": "La ligne complète de l'entrée sélectionnée ci-dessus.",
     "log.noMatch": "Aucune entrée ne correspond.",
     "log.nothingYet": "Le journal est encore vide.",
+    "log.reading": "Lecture du journal…",
     "sblog.level": "Niveau",
     "sblog.source": "Origine",
     "sblog.text": "Ligne",
