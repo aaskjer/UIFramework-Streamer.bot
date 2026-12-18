@@ -132,6 +132,7 @@ public static class Resolve
                 setting.Section = mine.Section != null ? lang.Section(mine.Section) : setting.Section;
                 if (mine.Hidden.HasValue)
                     setting.Hidden = mine.Hidden.Value;
+                setting.Half = mine.Half;
                 if (mine.Order.HasValue)
                 {
                     setting.Order = mine.Order.Value;
@@ -354,6 +355,7 @@ public static class Resolve
             return named != null && tabs.Any(t => t.Id == named) ? named : tabs[0].Id;
         }
         CheckSplitSections(spec, asDeclared, claimedByWindow, TabOf);
+        spec.TabOf = TabOf;
 
         foreach (Setting setting in settings.OrderBy(s => s.Order))
         {
@@ -551,12 +553,21 @@ public static class Resolve
             spec.Pages.Add(pageSpec);
         }
 
-        // 6. The user's layout for the sections, by the page each field ended up on: the line a section shares
-        // with others, and a heading of the user's where the names go into no language of their own.
+        // 6. The user's layout for the sections, by the page and the tab each field ended up on: the line a section
+        // shares with others and its column there, whether its fields stay in it, and a heading of the user's where the names go into no
+        // language of their own. In the customise mode, where every field has its tab and the file is written, what
+        // the file says about a section of a page with tabs by the page alone goes to the section of that name on each
+        // tab, so that two sections of one name on two tabs are kept apart from then on.
+        if (customizing && layout != null)
+            foreach (IGrouping<(string Page, string Id), Setting> named in settings.Where(s => s.SectionId != null && s.TabId != null && s.Page != null)
+                .GroupBy(s => (s.Page, s.SectionId)))
+                layout.SectionToTabs(named.Key.Page, named.Key.Id, named.Select(s => s.TabId));
         foreach (Setting setting in settings)
         {
-            LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.SectionId);
+            LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
             setting.SectionRow = its?.Row;
+            setting.SectionUnder = its?.Under == true;
+            setting.SectionKeepsFields = setting.SectionId != null && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page)));
             if (its?.Title != null)
                 setting.Section = its.Title;
         }
@@ -853,6 +864,8 @@ public static class Resolve
             if (!declaredSections.Contains(section.Key))
                 spec.Problems.Add($"The section '{section.Key}' has a condition, but no setting is in a section of that name.");
         }
+        foreach (KeptSection kept in spec.KeptSections.Where(k => !declaredSections.Contains(k.Name)))
+            spec.Problems.Add($"The section '{kept.Name}' keeps its fields, but no setting is in a section of that name.");
         foreach (SectionTitle title in spec.SectionTitles)
         {
             CheckCondition(spec, byKey, $"The section '{title.Name}'", $"is titled '{title.Title}' when", title.When);

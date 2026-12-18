@@ -450,6 +450,9 @@ public sealed class Shell
             if (_spec.Locked)
                 _spec.Customizing = false;
             bool customizing = _spec.Customizing && _spec.Schema != null;
+            // The customise mode's undo lasts while the mode is on.
+            if (!customizing)
+                _spec.History = null;
 
             // ---- Pages ----
             var pages = new List<(PageSpec Spec, UIElement Page)>();
@@ -957,6 +960,7 @@ public sealed class Shell
 
             // A layout change or the mode switch: the content is rebuilt in place on the given page.
             ctx.Reopen = Rebuild;
+            ctx.PageInFront = () => currentPage().Id;
 
             Button btnCustomize = Ui.IconButton(Icons.Edit, Icons.Font, customizing ? Text.T("tip.customise.leave") : Text.T("tip.customise"));
             btnCustomize.Margin = new Thickness(6, 0, 0, 0);
@@ -1270,7 +1274,8 @@ public sealed class Shell
                 Rebuild(null);
             };
 
-            // Ctrl+S saves, Ctrl+F searches, Ctrl+1 to Ctrl+9 jump to the first nine pages in the rail's order.
+            // Ctrl+S saves, Ctrl+F searches, Ctrl+1 to Ctrl+9 jump to the first nine pages in the rail's order, Ctrl+Z
+            // takes back the customise mode's last change.
             if (keyHandler != null)
                 window.PreviewKeyDown -= keyHandler;
             keyHandler = (s, e) =>
@@ -1288,6 +1293,13 @@ public sealed class Shell
                 else if (e.Key == Key.F)
                 {
                     search?.Open();
+                    e.Handled = true;
+                }
+                // Not in a text box, which takes back its own typing; Ctrl+Shift+Z is no undo.
+                else if (e.Key == Key.Z && customizing && (Keyboard.Modifiers & ModifierKeys.Shift) == 0
+                    && Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
+                {
+                    Customize.Undo(ctx);
                     e.Handled = true;
                 }
                 else if (e.Key >= Key.D1 && e.Key <= Key.D9 && e.Key - Key.D1 < pages.Count)

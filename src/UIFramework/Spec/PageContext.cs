@@ -54,6 +54,9 @@ public sealed class PageContext
     /// <summary>Rebuilds the window's content in place on the given page (null: the current one), after a layout change.</summary>
     public Action<string> Reopen { get; internal set; }
 
+    /// <summary>The page in front, by its id: where the customise mode's undo takes the window back to.</summary>
+    internal Func<string> PageInFront;
+
     /// <summary>The settings as the window shows them right now, unsaved and transient values included; the
     /// loaded settings until the window is wired.</summary>
     public Func<JObject> LiveSettings { get; internal set; }

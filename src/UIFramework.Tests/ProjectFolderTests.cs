@@ -186,7 +186,7 @@ namespace UIFramework.Tests
 
             var sections = (JObject)declared["sections"];
             Assert.Equal(new[] { "Shoe", "Hints" }, ((JObject)sections["game"]).Properties().Select(p => p.Name).ToArray());
-            Assert.Equal(@"{""name"":""More"",""row"":""""}", sections["extra"]["More"].ToString(Newtonsoft.Json.Formatting.None));
+            Assert.Equal(@"{""name"":""More"",""row"":"""",""keepFields"":false}", sections["extra"]["More"].ToString(Newtonsoft.Json.Formatting.None));
 
             // What a layout file reads as a name is not in it: nothing copied over pins one.
             string text = LayoutDefault.Text(declared);
@@ -318,7 +318,7 @@ namespace UIFramework.Tests
             // The braces of a list stand in one column.
             Assert.Contains(lines, l => l == @"    ""top"":    { ""name"": ""Top"", ""page"": ""game"", ""order"": 0, ""hidden"": false },");
             Assert.Contains(lines, l => l == @"    ""minBet"": { ""name"": """ + (string)declared["fields"]["minBet"]["name"] + @""", ""page"": ""game"", ""section"": ""Shoe"", ""order"": 10, ""hidden"": false },");
-            Assert.Contains(lines, l => l == @"      ""Shoe"":  { ""name"": ""Shoe"", ""row"": """" },");
+            Assert.Contains(lines, l => l == @"      ""Shoe"":  { ""name"": ""Shoe"", ""row"": """", ""keepFields"": false },");
 
             string path = Path.Combine(folder, LayoutDefault.FileName);
             Assert.Null(LayoutDefault.Write(folder, declared));

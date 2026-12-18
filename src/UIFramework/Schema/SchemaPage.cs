@@ -20,7 +20,15 @@ public sealed class SectionRun
     public string Title;
     /// <summary>The line of sections the layout names for it, or null.</summary>
     public string Row;
-    /// <summary>Which line of sections it is on, counted from 0, and how many sections that line holds.</summary>
+    /// <summary>On a line of sections side by side: it stands under the section before it, in that one's column.
+    /// Never for the first section of a line, nor on a line of one column.</summary>
+    public bool Under;
+    /// <summary>On a page with tabs: the tab its fields are on; null on a page without.</summary>
+    public string Tab;
+    /// <summary>Whether its fields stay in it in the customise mode (<see cref="Setting.SectionKeepsFields"/>).</summary>
+    public bool KeepsFields;
+    /// <summary>Which line of sections it is on, counted from 0, and how many columns that line has: one for each
+    /// section there, but those under another.</summary>
     public int Line, Columns = 1;
     /// <summary>The fields under the heading, in the page's order.</summary>
     public readonly List<Setting> Fields = [];
@@ -134,33 +142,65 @@ public static class SchemaPage
 
     /// <summary>The sections of a page as it draws them, from its fields in their order: a new one wherever a field
     /// names another section than the one in hand, the fields before the first heading as one without a title.
-    /// Sections whose rows (<see cref="Setting.SectionRow"/>) are the same, one after the other, share a line.</summary>
+    /// Sections whose rows (<see cref="Setting.SectionRow"/>) are the same, one after the other, share a line. On a
+    /// page with tabs each tab's fields make sections of their own, tab after tab, as each tab draws them.</summary>
     public static List<SectionRun> Runs(IEnumerable<Setting> ordered)
     {
         var runs = new List<SectionRun>();
-        string section = null;
-        SectionRun run = null;
-        foreach (Setting setting in ordered)
+        foreach (IGrouping<string, Setting> tab in ordered.GroupBy(s => s.TabId))
         {
-            if (run == null || (setting.Section != null && setting.Section != section))
+            string section = null;
+            SectionRun run = null;
+            foreach (Setting setting in tab)
             {
-                bool headed = setting.Section != null;
-                if (headed)
-                    section = setting.Section;
-                run = new SectionRun { Id = headed ? setting.SectionId ?? setting.Section : null, Title = setting.Section, Row = headed ? setting.SectionRow : null };
-                runs.Add(run);
+                if (run == null || (setting.Section != null && setting.Section != section))
+                {
+                    bool headed = setting.Section != null;
+                    if (headed)
+                        section = setting.Section;
+                    run = new SectionRun
+                    {
+                        Id = headed ? setting.SectionId ?? setting.Section : null,
+                        Title = setting.Section,
+                        Row = headed ? setting.SectionRow : null,
+                        Under = headed && setting.SectionUnder,
+                        Tab = setting.TabId,
+                        KeepsFields = headed && setting.SectionKeepsFields
+                    };
+                    runs.Add(run);
+                }
+                run.Fields.Add(setting);
             }
-            run.Fields.Add(setting);
         }
-        int line = -1;
+        // A section under another one is on that one's line; the first of a line is under none.
+        var lines = new List<List<SectionRun>>();
         for (int i = 0; i < runs.Count; i++)
         {
-            if (i == 0 || string.IsNullOrEmpty(runs[i].Row) || runs[i].Row != runs[i - 1].Row)
-                line++;
-            runs[i].Line = line;
+            if (i == 0 || string.IsNullOrEmpty(runs[i].Row) || runs[i].Row != runs[i - 1].Row || runs[i].Tab != runs[i - 1].Tab)
+            {
+                runs[i].Under = false;
+                lines.Add([]);
+            }
+            lines[lines.Count - 1].Add(runs[i]);
         }
-        foreach (SectionRun one in runs)
-            one.Columns = runs.Count(r => r.Line == one.Line);
+        // A line of one column is sections one under the other: each is a line of its own.
+        int line = -1;
+        foreach (List<SectionRun> shared in lines)
+        {
+            int columns = shared.Count(r => !r.Under);
+            foreach (SectionRun run in shared)
+            {
+                if (columns < 2)
+                {
+                    run.Under = false;
+                    line++;
+                }
+                else if (run == shared[0])
+                    line++;
+                run.Line = line;
+                run.Columns = Math.Max(1, columns);
+            }
+        }
         return runs;
     }
 
@@ -169,6 +209,24 @@ public static class SchemaPage
 
     /// <summary>How many switches share a line: two, one in a section that stands beside another.</summary>
     public static int SwitchesPerLine(int columns) => columns <= 1 ? 2 : 1;
+
+    /// <summary>Whether a row is one fields share: named by the extension or the user, not the "~key" a field on a
+    /// line of its own carries (the layout's <c>""</c>).</summary>
+    public static bool SharesRow(string row) => !string.IsNullOrEmpty(row) && !row.StartsWith("~", StringComparison.Ordinal);
+
+    /// <summary>The kind of line a field sits on and how many fields of that kind one line takes, in a section on a
+    /// line of <paramref name="columns"/> columns: half the width (<see cref="Setting.Half"/>), two to a line; a row,
+    /// all that name it, one after the other, whatever their kind; numbers three, switches two, fewer beside other
+    /// sections; anything else alone.</summary>
+    public static (string Kind, int Most) LineOf(Setting setting, int columns)
+    {
+        if (setting.Half && !SharesRow(setting.Row))
+            return ("half", 2);
+        if (!string.IsNullOrEmpty(setting.Row))
+            return ($"row {setting.Row}", int.MaxValue);
+        string kind = NumberKinds.Contains(setting.Kind ?? "") ? "number" : setting.Kind == "bool" ? "bool" : "single";
+        return (kind, kind == "number" ? NumbersPerLine(columns) : kind == "bool" ? SwitchesPerLine(columns) : 1);
+    }
 
     private static void Fill(PageContext ctx, StackPanel page, List<Setting> settings,
         Func<Setting, FrameworkElement, FrameworkElement> wrap = null, string pageId = null)
@@ -186,13 +244,14 @@ public static class SchemaPage
         {
             if (row.Count == 0)
                 return;
-            // A number on its own keeps a third of the width, as it would beside two others.
-            if (row.Count == 1 && rowKind != "bool" && rowKind != "number")
+            // A number on its own keeps a third of the width, as it would beside two others, and a field of half
+            // the width its half.
+            if (row.Count == 1 && rowKind != "bool" && rowKind != "number" && rowKind != "half")
                 into.Children.Add(row[0]);
             else
             {
                 var cells = row.ToList();
-                while (cells.Count < rowMax && rowKind == "number")
+                while (cells.Count < rowMax && (rowKind == "number" || rowKind == "half"))
                     cells.Add(new TextBlock());
                 // In a named row a button takes the room it needs, and an answer box goes under the whole row.
                 var answers = new List<FrameworkElement>();
@@ -245,7 +304,8 @@ public static class SchemaPage
             VisibilityWatch.ShowWhileAnyVisible(heading, sectionFields.ToList());
         }
 
-        // The sections of the line in hand, when they stand side by side, and whether that line is the page's first.
+        // The sections of the line in hand, when they stand side by side (a column holding those under one another),
+        // and whether that line is the page's first.
         var beside = new List<FrameworkElement>();
         int sectionLine = -1;
         bool top = false;
@@ -273,7 +333,7 @@ public static class SchemaPage
             if (run.Title != null)
             {
                 Setting first = run.Fields[0];
-                TextBlock title = Ui.Section(run.Title, top);
+                TextBlock title = Ui.Section(run.Title, top && !run.Under);
                 heading = framed ? Customize.WrapHeading(ctx, run, title, pageId) : title;
                 into.Children.Add(heading);
                 // A heading that reads otherwise while a condition holds (.Section(name, title:, titleWhen:)).
@@ -295,15 +355,9 @@ public static class SchemaPage
                     element = wrap(setting, element);
                 sectionFields.Add(element);
 
-                string kind = NumberKinds.Contains(setting.Kind) ? "number" : setting.Kind == "bool" ? "bool" : "single";
-                int max = kind == "number" ? NumbersPerLine(run.Columns) : kind == "bool" ? SwitchesPerLine(run.Columns) : 1;
-                if (!string.IsNullOrEmpty(setting.Row))
-                {
-                    // Settings naming the same row, one after the other, share it whatever their kind.
-                    kind = $"row {setting.Row}";
-                    max = int.MaxValue;
+                (string kind, int max) = LineOf(setting, run.Columns);
+                if (kind.StartsWith("row ", StringComparison.Ordinal))
                     InRow(element);
-                }
                 if (kind == "single" || (rowKind != null && rowKind != kind) || row.Count >= rowMax)
                     Flush();
                 rowKind = kind;
@@ -317,12 +371,33 @@ public static class SchemaPage
             if (!own)
                 continue;
             FrameworkElement cell = framed ? Customize.WrapSection(ctx, run, into) : into;
-            if (run.Columns > 1)
+            if (run.Columns > 1 && run.Under && beside.Count > 0)
+                InColumn(beside, cell);
+            else if (run.Columns > 1)
                 beside.Add(cell);
             else
                 page.Children.Add(cell);
         }
         EndLine();
+    }
+
+    /// <summary>What a column of sections one under the other is marked with, for the customise mode to find them.</summary>
+    public const string ColumnTag = "uiframework.column";
+
+    /// <summary>Puts a section under the last column of a line: the column becomes a panel of sections one under the
+    /// other, the last of them as tall as the rest of the line, so a drop below it lands on it.</summary>
+    private static void InColumn(List<FrameworkElement> beside, FrameworkElement cell)
+    {
+        FrameworkElement last = beside[beside.Count - 1];
+        if (last is not DockPanel column || !Equals(column.Tag, ColumnTag))
+        {
+            column = new DockPanel { Tag = ColumnTag, LastChildFill = true };
+            beside[beside.Count - 1] = column;
+            DockPanel.SetDock(last, Dock.Top);
+            column.Children.Add(last);
+        }
+        DockPanel.SetDock(cell, Dock.Top);
+        column.Children.Add(cell);
     }
 
     /// <summary>A button or a switch beside labelled fields sits on their baseline. With a help line under it, the
