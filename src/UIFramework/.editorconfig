@@ -34,7 +34,10 @@ dotnet_diagnostic.IDE0065.severity = warning
 dotnet_diagnostic.IDE0007.severity = warning
 dotnet_diagnostic.IDE0008.severity = warning
 dotnet_diagnostic.IDE0090.severity = warning
-dotnet_diagnostic.IDE0028.severity = warning
+# A suggestion only: from SDK 10.0.405 on it also asks for collection expressions with arguments
+# ([with(StringComparer.Ordinal)]), which an older SDK cannot compile; as a warning, CI's -warnaserror would hang
+# on the SDK version.
+dotnet_diagnostic.IDE0028.severity = suggestion
 dotnet_diagnostic.IDE0300.severity = warning
 dotnet_diagnostic.IDE0301.severity = warning
 dotnet_diagnostic.IDE0302.severity = warning
