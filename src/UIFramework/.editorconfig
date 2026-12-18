@@ -1,0 +1,45 @@
+# The DLL: built with the newest C# (LangVersion latest), so it takes Microsoft's conventions whole. The build checks
+# them (EnforceCodeStyleInBuild in UIFramework.csproj); `dotnet format` fixes most of what it finds.
+
+[*.cs]
+dotnet_diagnostic.IDE0055.severity = warning
+
+# A file-scoped namespace.
+csharp_style_namespace_declarations = file_scoped:warning
+
+# var where the type is plain from the right-hand side (new, a cast), the type written out everywhere else.
+csharp_style_var_for_built_in_types = false:warning
+csharp_style_var_when_type_is_apparent = true:warning
+csharp_style_var_elsewhere = false:warning
+
+# new() where the type is written on the left.
+csharp_style_implicit_object_creation_when_type_is_apparent = true:warning
+
+# Collection expressions and initializers. A chain that ends in ToList() or ToArray() stays as it is: it reads in
+# the order it runs (IDE0305).
+dotnet_style_prefer_collection_expression = when_types_loosely_match:warning
+dotnet_style_collection_initializer = true:warning
+dotnet_style_object_initializer = true:warning
+dotnet_diagnostic.IDE0305.severity = none
+
+# A using declaration where the block would end with the method anyway.
+csharp_prefer_simple_using_statement = true:warning
+
+# A method group where a lambda only passes its arguments on.
+csharp_style_prefer_method_group_conversion = true:warning
+
+# The build reads the severities from here, not from the options above.
+dotnet_diagnostic.IDE0161.severity = warning
+dotnet_diagnostic.IDE0065.severity = warning
+dotnet_diagnostic.IDE0007.severity = warning
+dotnet_diagnostic.IDE0008.severity = warning
+dotnet_diagnostic.IDE0090.severity = warning
+dotnet_diagnostic.IDE0028.severity = warning
+dotnet_diagnostic.IDE0300.severity = warning
+dotnet_diagnostic.IDE0301.severity = warning
+dotnet_diagnostic.IDE0302.severity = warning
+dotnet_diagnostic.IDE0303.severity = warning
+dotnet_diagnostic.IDE0304.severity = warning
+dotnet_diagnostic.IDE0017.severity = warning
+dotnet_diagnostic.IDE0063.severity = warning
+dotnet_diagnostic.IDE0200.severity = warning

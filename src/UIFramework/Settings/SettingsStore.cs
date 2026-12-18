@@ -257,7 +257,7 @@ namespace UIFramework
             return value.DeepClone();
         }
 
-        /// <summary>Writes the settings to the file, indented, as <see cref="WriteAllTextAtomic"/> does; makes its folder
+        /// <summary>Writes the settings to the file, indented, as <see cref="WriteAllTextAtomic(string, string)"/> does; makes its folder
         /// first.</summary>
         public void Save(JObject settings)
         {
