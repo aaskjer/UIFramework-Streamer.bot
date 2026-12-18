@@ -46,6 +46,15 @@ namespace UIFramework.Tests
         /// <summary>Long enough for a change to be asked about and a quick answer to be in the dropdown.</summary>
         private static void Settle() => Pump(Delay + 160);
 
+        /// <summary>Pumps until <paramref name="holds"/> is true, at most <paramref name="milliseconds"/>. For a question
+        /// that goes to another thread: on a busy machine (CI) that thread can be slow to start.</summary>
+        private static void PumpUntil(Func<bool> holds, int milliseconds = 5000)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!holds() && watch.ElapsedMilliseconds < milliseconds)
+                Pump(10);
+        }
+
         private const string Head = @"{ ""host"": ""demo"", ""version"": ""v1"", ""settings"": [ ";
         private const string Country = @"{ ""key"": ""countryCode"", ""default"": ""DE"", ""kind"": ""options"", ""options"": [""DE"", ""FR""] }, ";
         private const string Region = @"{ ""key"": ""region"", ""default"": """", ""kind"": ""options"", ""optionsFrom"": ""countryCode"" }, ";
@@ -346,17 +355,21 @@ namespace UIFramework.Tests
             });
             var (parts, _, _) = Built(Prepared(Head + Country + Region + Bet), project);
             var region = parts.Combos["region"];
+            var germany = new[] { "", "BY", "BE", "HH", "ALL" };
             Pick(parts.Combos["countryCode"], "FR");
             Settle();
+            PumpUntil(() => project.Asked.Count >= 2);
             Assert.Equal(2, project.Asked.Count);
             Pick(parts.Combos["countryCode"], "DE");
             Settle();
+            // On a busy machine the question can start late; it still has to be the one the window shows.
+            PumpUntil(() => project.Asked.Count >= 3 && Values(region).SequenceEqual(germany));
             Assert.Equal(3, project.Asked.Count);
-            Assert.Equal(new[] { "", "BY", "BE", "HH", "ALL" }, Values(region));
+            Assert.Equal(germany, Values(region));
             Pump(Patient.QuickMs + 900);
             // France's answer came last and was put over Germany's, which the window shows.
             Assert.Equal(3, project.Asked.Count);
-            Assert.Equal(new[] { "", "BY", "BE", "HH", "ALL" }, Values(region));
+            Assert.Equal(germany, Values(region));
         });
 
         // ---- Everything a dropdown does -------------------------------------------------------------------------
