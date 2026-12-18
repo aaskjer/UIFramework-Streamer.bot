@@ -34,6 +34,7 @@ namespace UIFramework
         private readonly object _host;
         private readonly MethodInfo _log, _onSaved, _test, _readTable, _readLog, _emoteSources, _validate, _groups, _options, _getGlobal, _setGlobal, _actionStates, _setAction;
 
+        /// <summary>Looks up once which of these methods <paramref name="host"/> has, by name and parameters.</summary>
         public ReflectionHost(object host)
         {
             _host = host ?? throw new ArgumentNullException(nameof(host));
@@ -63,8 +64,11 @@ namespace UIFramework
             catch (Exception) { return null; }
         }
 
+        /// <summary>The host's <c>Log</c> with "info"; dropped where it has none or it fails.</summary>
         public void Info(string message) => Log("info", message);
+        /// <summary>The host's <c>Log</c> with "warn"; dropped where it has none or it fails.</summary>
         public void Warn(string message) => Log("warn", message);
+        /// <summary>The host's <c>Log</c> with "error"; dropped where it has none or it fails.</summary>
         public void Error(string message) => Log("error", message);
 
         private void Log(string level, string message)
@@ -73,20 +77,27 @@ namespace UIFramework
             try { _log.Invoke(_host, new object[] { level, message }); } catch (Exception) { }
         }
 
+        /// <summary>Hands the settings to the host's <c>OnSaved</c> as JSON, where it has one;
+        /// what that throws comes through.</summary>
         public void OnSaved(JObject settings)
         {
             if (_onSaved == null) return;
             _onSaved.Invoke(_host, new object[] { settings.ToString(Newtonsoft.Json.Formatting.None) });
         }
 
+        /// <summary>The host's <c>Test</c> with the settings as JSON, or null where it has none;
+        /// what that throws comes through.</summary>
         public string Test(string name, JObject settings)
         {
             if (_test == null) return null;
             return _test.Invoke(_host, new object[] { name, settings.ToString(Newtonsoft.Json.Formatting.None) }) as string;
         }
 
+        /// <summary>Null: a settings action builds no page of its own.</summary>
         public FrameworkElement BuildPage(string pageId, PageContext context) => null;
 
+        /// <summary>The host's <c>ReadLogLines</c> as entries, blank lines left out; null where it has none or gives
+        /// none. What it throws comes through.</summary>
         public IEnumerable<LogEntry> ReadLog()
         {
             if (_readLog == null) return null;
@@ -95,25 +106,30 @@ namespace UIFramework
             return lines.Cast<object>().Select(l => l?.ToString()).Where(l => !string.IsNullOrWhiteSpace(l)).Select(LogEntry.Parse).ToList();
         }
 
+        /// <summary>The host's <c>ReadTable</c>, or null where it has none; what that throws comes through.</summary>
         public string ReadTable(string key)
         {
             if (_readTable == null) return null;
             return _readTable.Invoke(_host, new object[] { key }) as string;
         }
 
+        /// <summary>The host's <c>Validate</c> with the settings as JSON, or null where it has none;
+        /// what that throws comes through.</summary>
         public string Validate(JObject settings)
         {
             if (_validate == null) return null;
             return _validate.Invoke(_host, new object[] { settings.ToString(Newtonsoft.Json.Formatting.None) }) as string;
         }
 
+        /// <summary>The host's <c>EmoteSources</c>, or null where it has none or it fails.</summary>
         public string EmoteSources()
         {
             if (_emoteSources == null) return null;
             try { return _emoteSources.Invoke(_host, null) as string; } catch (Exception) { return null; }
         }
 
-        // A settings action before stub 0.3.2 has no Groups: the group fields then suggest nothing, as before.
+        /// <summary>The host's <c>Groups</c>, or null where it has none or it fails. A settings action before stub 0.3.2
+        /// has no Groups: the group fields then suggest nothing, as before.</summary>
         public string Groups()
         {
             if (_groups == null) return null;
@@ -122,6 +138,8 @@ namespace UIFramework
 
         // A settings action before stub 0.3.3 has neither Options nor the globals: a dropdown that asks for its options
         // then has none, and a setting kept in a global is shown locked.
+        /// <summary>The host's <c>Options</c> with the settings as JSON (an empty object for none), or null where it has
+        /// none or it fails.</summary>
         public string Options(string key, JObject settings)
         {
             if (_options == null) return null;
@@ -129,14 +147,18 @@ namespace UIFramework
             catch (Exception) { return null; }
         }
 
+        /// <summary>Whether the host has both <c>GetGlobal</c> and <c>SetGlobal</c>.</summary>
         public bool HasGlobals => _getGlobal != null && _setGlobal != null;
 
+        /// <summary>The host's <c>GetGlobal</c>, or null where it has none or it fails.</summary>
         public string GetGlobal(string name)
         {
             if (_getGlobal == null) return null;
             try { return _getGlobal.Invoke(_host, new object[] { name }) as string; } catch (Exception) { return null; }
         }
 
+        /// <summary>Hands the value (null as "") to the host's <c>SetGlobal</c>;
+        /// false where it has none or it threw.</summary>
         public bool SetGlobal(string name, string value)
         {
             if (_setGlobal == null) return false;
@@ -144,12 +166,14 @@ namespace UIFramework
         }
 
         // A settings action before stub 0.3.5 knows neither: every watched action then counts as enabled.
+        /// <summary>The host's <c>ActionStates</c> (null ids as ""), or null where it has none or it fails.</summary>
         public string ActionStates(string ids)
         {
             if (_actionStates == null) return null;
             try { return _actionStates.Invoke(_host, new object[] { ids ?? "" }) as string; } catch (Exception) { return null; }
         }
 
+        /// <summary>Hands the switch to the host's <c>SetAction</c>; false where it has none or it threw.</summary>
         public bool SetAction(string id, bool enabled)
         {
             if (_setAction == null) return false;

@@ -12,6 +12,7 @@ namespace UIFramework
     /// nothing here throws, and a request that is not answered within six seconds is Unknown.</summary>
     public static class Live
     {
+        /// <summary>The three answers, as the host block's UiLive reads them back.</summary>
         public const string IsLive = "Live", IsOffline = "Offline", IsUnknown = "Unknown";
 
         /// <summary>The fetch behind the two questions: the body of a successful answer or null. Tests put their own in.</summary>

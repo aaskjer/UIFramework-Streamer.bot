@@ -11,10 +11,15 @@ namespace UIFramework
     /// </summary>
     public sealed class WindowParts
     {
+        /// <summary>The text boxes, including the hidden ones that hold a field's value as text.</summary>
         public readonly Dictionary<string, TextBox> Boxes = new Dictionary<string, TextBox>(StringComparer.Ordinal);
+        /// <summary>The switches.</summary>
         public readonly Dictionary<string, CheckBox> Switches = new Dictionary<string, CheckBox>(StringComparer.Ordinal);
+        /// <summary>The dropdowns.</summary>
         public readonly Dictionary<string, ComboBox> Combos = new Dictionary<string, ComboBox>(StringComparer.Ordinal);
+        /// <summary>The option sliders.</summary>
         public readonly Dictionary<string, OptionSlider> Sliders = new Dictionary<string, OptionSlider>(StringComparer.Ordinal);
+        /// <summary>The list editors.</summary>
         public readonly Dictionary<string, ListEditor> Lists = new Dictionary<string, ListEditor>(StringComparer.Ordinal);
         /// <summary>The choices of every <c>multi</c> setting, shown or not: a condition on one asks whether a value is
         /// ticked, also when the field is hidden and the saved text is read. The field itself is in <see cref="Boxes"/>,
@@ -30,6 +35,7 @@ namespace UIFramework
         /// <summary>Runs whenever a watched action is enabled, disabled, deleted or back.</summary>
         public void OnActions(Action changed) => _actionListeners.Add(changed);
 
+        /// <summary>Runs every <see cref="OnActions"/> listener: the watched actions changed.</summary>
         public void RaiseActions()
         {
             foreach (var changed in _actionListeners.ToArray())
@@ -48,6 +54,7 @@ namespace UIFramework
             list.Add(refresh);
         }
 
+        /// <summary>Runs the page's <see cref="OnShow"/> refreshers.</summary>
         public void Refresh(string pageId)
         {
             if (_refreshers.TryGetValue(pageId, out var list))
@@ -58,6 +65,7 @@ namespace UIFramework
         /// <summary>A chip list commits its typed-but-unentered name here, so Save never loses one.</summary>
         public void AddNameCommit(Action commit) => _nameCommits.Add(commit);
 
+        /// <summary>Enters every chip list's typed name; runs before a save and before changes are counted.</summary>
         public void CommitNames()
         {
             foreach (var commit in _nameCommits)

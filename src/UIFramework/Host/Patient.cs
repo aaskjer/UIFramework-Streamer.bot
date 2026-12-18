@@ -20,6 +20,7 @@ namespace UIFramework
         /// <summary>How long the window's thread waits itself before it lets go, in milliseconds.</summary>
         public static int QuickMs = 200;
 
+        /// <summary>Whether an answer is the <see cref="NoAnswer"/> marker, with or without a reason after it.</summary>
         public static bool IsNoAnswer(string answer) => answer != null && answer.StartsWith(NoAnswer, StringComparison.Ordinal);
 
         /// <summary>Why the game did not answer, from the marker's tail; "" when it says nothing.</summary>

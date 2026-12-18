@@ -28,8 +28,11 @@ namespace UIFramework
         /// <summary>Runs after <see cref="Add"/>, on the thread that added.</summary>
         public event Action Changed;
 
+        /// <summary>The schema's problems as they stand now.</summary>
         public IReadOnlyList<string> Declared => _declared() ?? new string[0];
+        /// <summary>What failed while the window was open, oldest first, with the time it was added; the last 100.</summary>
         public IReadOnlyList<(DateTime At, string Text)> Occurred => _occurred;
+        /// <summary>How many problems there are, declared and occurred together.</summary>
         public int Count => Declared.Count + _occurred.Count;
 
         /// <summary>Something that failed while the window was open. The same text twice in a row counts once.</summary>

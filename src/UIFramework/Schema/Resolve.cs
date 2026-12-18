@@ -18,6 +18,9 @@ namespace UIFramework
         // happened, who made it.
         private static readonly string[] TrailingPages = { "help", "log", "sblog", "about" };
 
+        /// <summary>Fills <paramref name="spec"/> from the schema: each setting completed by the conventions (null:
+        /// <see cref="Conventions.Default"/>) and placed by the user's layout (null: none), then the defaults, the alias
+        /// maps, the Messages page's entries, the pages and the problems found on the way.</summary>
         public static void Apply(WindowSpec spec, Schema schema, Conventions conventions, LayoutFile layout = null)
         {
             conventions = conventions ?? Conventions.Default;

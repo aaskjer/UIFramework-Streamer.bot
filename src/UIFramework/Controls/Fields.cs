@@ -24,6 +24,9 @@ namespace UIFramework
         private readonly JObject _defaults;
         private readonly Action<string> _openUrl;
 
+        /// <summary>Fields that start from <paramref name="settings"/>, or from <paramref name="defaults"/> for a key it
+        /// lacks, and register with <paramref name="parts"/>; <paramref name="openUrl"/> opens a link's address (null:
+        /// links do nothing).</summary>
         public Fields(WindowParts parts, JObject settings, JObject defaults, Action<string> openUrl)
         {
             _parts = parts;
@@ -34,10 +37,14 @@ namespace UIFramework
 
         // ---- Reading values ----------------------------------------------------------------------------
 
+        /// <summary>A setting's stored value, or its default when the file has none.</summary>
         public JToken Token(string key) => _settings[key] ?? _defaults[key];
 
+        /// <summary>A setting as a switch reads it: true only for a JSON true, never for the text "true".</summary>
         public bool Bool(string key) => Token(key)?.Type == JTokenType.Boolean && (bool)Token(key);
 
+        /// <summary>A setting as a whole number: a fraction rounded, a number beyond a long's range at its limit,
+        /// anything that is no number 0.</summary>
         public long Long(string key)
         {
             if (FieldBinding.TryLong(Token(key), out long exact)) return exact;
@@ -47,12 +54,14 @@ namespace UIFramework
             return (long)Math.Round(d);
         }
 
+        /// <summary><see cref="Long"/> held to the range of an int.</summary>
         public int Int(string key)
         {
             long l = Long(key);
             return l > int.MaxValue ? int.MaxValue : l < int.MinValue ? int.MinValue : (int)l;
         }
 
+        /// <summary>A setting as a number; 0 for anything that is no number.</summary>
         public double Double(string key) => FieldBinding.TryNumber(Token(key), out double d) ? d : 0;
 
         /// <summary>The value a number box starts from: the stored one, or the default when the file holds something
@@ -64,10 +73,14 @@ namespace UIFramework
             return _defaults[key];
         }
 
+        /// <summary>A setting as text, a number with a point on every Windows; "" for none.</summary>
         public string String(string key) => FieldBinding.Invariant(Token(key));
 
         // ---- Boxes ---------------------------------------------------------------------------------------
 
+        /// <summary>A setting's box without a label, holding the stored value as <paramref name="kind"/> shows it (for a
+        /// number, the default where the file holds no number); <paramref name="label"/> is its name for a screen
+        /// reader.</summary>
         public TextBox SettingBox(string label, string key, string tooltip, FieldKind kind = FieldKind.String)
         {
             var tag = new FieldTag(key, kind);
@@ -79,6 +92,8 @@ namespace UIFramework
             return box;
         }
 
+        /// <summary>A box for a whole number: digits only, a minus where the setting allows negatives. With
+        /// <paramref name="unlimitedAtZero"/>, 0 stands for no limit (<see cref="FieldTag.UnlimitedAtZero"/>).</summary>
         public TextBox IntBox(string label, string key, string tooltip, bool unlimitedAtZero = false)
         {
             var box = SettingBox(label, key, tooltip, FieldKind.Int);
@@ -101,6 +116,8 @@ namespace UIFramework
             return box;
         }
 
+        /// <summary>A box for a decimal number: digits and a decimal mark, a minus where the setting allows
+        /// negatives.</summary>
         public TextBox DoubleBox(string label, string key, string tooltip)
         {
             var box = SettingBox(label, key, tooltip, FieldKind.Double);
@@ -137,6 +154,7 @@ namespace UIFramework
             });
         }
 
+        /// <summary><see cref="IntBox"/> with its label above it.</summary>
         public FrameworkElement IntField(string label, string key, string tooltip, bool unlimitedAtZero = false) =>
             Ui.Labeled(label, IntBox(label, key, tooltip, unlimitedAtZero));
 
@@ -166,9 +184,11 @@ namespace UIFramework
             }
         }
 
+        /// <summary><see cref="LongBox"/> with its label above it.</summary>
         public FrameworkElement LongField(string label, string key, string tooltip, bool unlimitedAtZero = false) =>
             Ui.Labeled(label, LongBox(label, key, tooltip, unlimitedAtZero));
 
+        /// <summary><see cref="DoubleBox"/> with its label above it.</summary>
         public FrameworkElement DoubleField(string label, string key, string tooltip) =>
             Ui.Labeled(label, DoubleBox(label, key, tooltip));
 
@@ -210,6 +230,9 @@ namespace UIFramework
         }
 
         /// <summary>A plain text setting, saved as typed: spaces at either end stay (see <see cref="FieldTag.KeepSpaces"/>).</summary>
+        /// <param name="label">The label above the box, and its name for a screen reader.</param>
+        /// <param name="key">The setting's key.</param>
+        /// <param name="tooltip">The help shown over the box; null for none.</param>
         /// <param name="hint">Grey text inside the box while it is empty ("not set"); null for none.</param>
         public FrameworkElement TextField(string label, string key, string tooltip, string hint = null)
         {
@@ -222,6 +245,9 @@ namespace UIFramework
         /// which carries the tag, so saving, resetting, change tracking and <c>set</c> work on it unchanged; a
         /// PasswordBox in front of it mirrors it both ways, and the eye button swaps the two. Both sit in one cell, so
         /// the field is as wide revealed as it is masked.</summary>
+        /// <param name="label">The label above the field, and its name for a screen reader.</param>
+        /// <param name="key">The setting's key.</param>
+        /// <param name="tooltip">The help shown over the field; null for none.</param>
         /// <param name="hint">Grey text inside the field while it is empty, masked or revealed; null for none.</param>
         public FrameworkElement MaskedField(string label, string key, string tooltip, string hint = null)
         {
@@ -305,6 +331,8 @@ namespace UIFramework
 
         // ---- Combos --------------------------------------------------------------------------------------
 
+        /// <summary>An empty dropdown in the theme's look that carries a setting's tag; the wheel scrolls the page while
+        /// it is closed. The caller fills it and registers it.</summary>
         public ComboBox NewCombo(string key, FieldKind kind, string tooltip)
         {
             var combo = new ComboBox
@@ -321,6 +349,8 @@ namespace UIFramework
             return Ui.WheelToPage(combo);
         }
 
+        /// <summary>A dropdown of text options without a label, the stored one selected (case ignored). A stored value
+        /// none of them has is kept as an entry of its own; none stored selects the first.</summary>
         public ComboBox StringCombo(string label, string key, (string Value, string Label)[] options, string tooltip)
         {
             var combo = NewCombo(key, FieldKind.String, tooltip);
@@ -346,6 +376,7 @@ namespace UIFramework
             return item;
         }
 
+        /// <summary><see cref="StringCombo"/> with its label above it.</summary>
         public FrameworkElement StringComboField(string label, string key, (string Value, string Label)[] options, string tooltip) =>
             Ui.Labeled(label, StringCombo(label, key, options, tooltip));
 
@@ -430,6 +461,8 @@ namespace UIFramework
             return Ui.Labeled(label, combo);
         }
 
+        /// <summary>A dropdown of whole-number options with its label above it, the stored one selected. A stored number
+        /// none of them has is kept as an entry of its own; anything else selects the first.</summary>
         public FrameworkElement IntCombo(string label, string key, (int Value, string Label)[] options, string tooltip)
         {
             var combo = NewCombo(key, FieldKind.Int, tooltip);
@@ -444,6 +477,8 @@ namespace UIFramework
             return Ui.Labeled(label, combo);
         }
 
+        /// <summary>A dropdown of decimal options with its label above it, the stored one selected (to within 0.001). A
+        /// stored number none of them has is kept as an entry of its own; anything else selects the first.</summary>
         public FrameworkElement DoubleCombo(string label, string key, (double Value, string Label)[] options, string tooltip)
         {
             var combo = NewCombo(key, FieldKind.Double, tooltip);
@@ -552,6 +587,7 @@ namespace UIFramework
             return panel;
         }
 
+        /// <summary>A setting's switch, its label beside it wrapping where the line is too short.</summary>
         public CheckBox Toggle(string label, string key, string tooltip)
         {
             var toggle = new CheckBox
@@ -573,6 +609,8 @@ namespace UIFramework
             return toggle;
         }
 
+        /// <summary>Marks a switch as one for Twitch only: a pill behind its label, and the words in its name for a
+        /// screen reader.</summary>
         public static void TwitchOnly(CheckBox toggle)
         {
             var label = new StackPanel { Orientation = Orientation.Horizontal };
@@ -584,14 +622,20 @@ namespace UIFramework
 
         // ---- Name lists ----------------------------------------------------------------------------------
 
+        /// <summary>The names of a comma-separated list, trimmed, empty ones left out.</summary>
         public static List<string> SplitNames(string list) =>
             (list ?? "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
 
+        /// <summary>Whether the names hold the name, case ignored.</summary>
         public static bool ContainsName(List<string> names, string name) =>
             names.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>A comma-separated setting shown as removable chips. The real value lives in a hidden box
         /// carrying the tag, so saving, resetting and change tracking all work on it unchanged.</summary>
+        /// <param name="label">The box's name for a screen reader; the field shows no label of its own.</param>
+        /// <param name="key">The setting's key.</param>
+        /// <param name="hint">Grey text inside the box while it is empty.</param>
+        /// <param name="tooltip">The help shown over the box; null for none.</param>
         /// <param name="suggest">Names to offer under the box (a grouplist's Streamer.bot groups): called once, when the
         /// box first gets the cursor, with where the names go, at once or when they are there. Null: none, and the
         /// field is a plain name list.</param>
@@ -859,6 +903,7 @@ namespace UIFramework
             }
         }
 
+        /// <summary>A name as a chip, as a name list shows it, with a cross that calls <paramref name="remove"/>.</summary>
         public static Border NameChip(string name, Action remove)
         {
             var x = new Button
@@ -1037,6 +1082,9 @@ namespace UIFramework
         /// <summary>A colour picker of these fields is open and still writing into its box.</summary>
         public bool PickerOpen => _picker.IsOpen;
 
+        /// <param name="label">The label above the row; the swatch and the picker button are named after it.</param>
+        /// <param name="key">The setting's key.</param>
+        /// <param name="tooltip">The help shown over the box, before a line on how to set a colour; null for none.</param>
         /// <param name="labelled">false: the row alone (box, swatch, picker), for a caller that labels it inline.</param>
         /// <param name="swatchOf">What the swatch shows for the box's text, for a field that reads its colour another
         /// way than <see cref="Colours.ParseHexBrush"/> (the accent takes solid colours only).</param>
@@ -1083,6 +1131,7 @@ namespace UIFramework
 
         // ---- Links and live reads ----------------------------------------------------------------------
 
+        /// <summary>A link on a line of its own, opened as the window opens links (<see cref="Ui.LinkLine"/>).</summary>
         public TextBlock LinkLine(string text, string url) => Ui.LinkLine(text, url, _openUrl);
 
         /// <summary>Reads a number straight off the live control, so a preview or a summary shows what the
@@ -1102,8 +1151,13 @@ namespace UIFramework
             return fallback;
         }
 
+        /// <summary>Whether a setting's switch is on now, saved or not; false where the window has no switch for
+        /// it.</summary>
         public bool LiveSwitch(string key) => _parts.Switches.TryGetValue(key, out var toggle) && toggle.IsChecked == true;
 
+        /// <summary>A setting's value as the window holds it now, saved or not, as text: a box's text, the value of a
+        /// dropdown's pick, a slider's stored value. <paramref name="fallback"/> where the window has none of these
+        /// for it.</summary>
         public string LiveText(string key, string fallback)
         {
             if (_parts.Boxes.TryGetValue(key, out var box))

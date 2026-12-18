@@ -1960,11 +1960,17 @@ namespace UIFramework
     /// names, how long each page gets for pictures to arrive, which grid row to pick, the tallest a shot may be.</summary>
     public sealed class WindowCapture
     {
+        /// <summary>Where the pictures go; created when missing.</summary>
         public string Folder;
+        /// <summary>The ids of the pages to photograph; null: every page.</summary>
         public HashSet<string> Only;
+        /// <summary>A page id's file name (without .png) where it is not the id itself.</summary>
         public Dictionary<string, string> Names;
+        /// <summary>How long each page gets for pictures to arrive before its shot, in milliseconds.</summary>
         public int SettleMs = 1500;
+        /// <summary>The row (from 1) every data grid with that many rows has selected in the shot; 0: none.</summary>
         public int Pick;
+        /// <summary>The tallest a page's shot may grow to show what the page would scroll, in pixels.</summary>
         public double MaxHeight = 2400;
         /// <summary>Photograph the window's tour, one shot per stop, instead of the pages.</summary>
         public bool Tour;
@@ -1973,10 +1979,13 @@ namespace UIFramework
         /// <summary>Photograph the search instead of the pages: the bar with this typed into it (search.png), then the
         /// window after going to the first result (search-found.png).</summary>
         public string Search;
+        /// <summary>The files written, in order; filled while the capture runs.</summary>
         public readonly List<string> Written = new List<string>();
 
+        /// <summary>Writes the element as it is drawn now to a PNG file, at its own size.</summary>
         public static void Save(FrameworkElement element, string file) => Save(element, file, element.ActualWidth, element.ActualHeight);
 
+        /// <summary>Writes the element to a PNG file at the given size, at the screen's DPI.</summary>
         public static void Save(FrameworkElement element, string file, double width, double height)
         {
             var source = PresentationSource.FromVisual(element);
@@ -2006,6 +2015,7 @@ namespace UIFramework
             Dispatcher.PushFrame(frame);
         }
 
+        /// <summary>Everything in the visual tree under <paramref name="root"/>, depth first.</summary>
         public static IEnumerable<DependencyObject> Descendants(DependencyObject root)
         {
             int count = VisualTreeHelper.GetChildrenCount(root);
@@ -2021,6 +2031,8 @@ namespace UIFramework
     /// <summary>The rainbow mode: headings, rail borders and the header line cycle through the hues.</summary>
     public static class Rainbow
     {
+        /// <summary>Starts the cycle on the window's headings and large text under <paramref name="root"/>, the rail's
+        /// items and the header's border; the caller stops the timer it returns.</summary>
         public static DispatcherTimer Start(object root, Border headerBorder, List<Border> railItems)
         {
             var textTargets = new List<TextBlock>();

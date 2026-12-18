@@ -17,6 +17,7 @@ namespace UIFramework
         /// <summary>What a group's heading carries as its Tag, followed by the group's id.</summary>
         public const string GroupTag = "uiframework.rail.group:";
 
+        /// <summary>The pages' items in the order they were made.</summary>
         public readonly List<Border> Items = new List<Border>();
         /// <summary>The pages' items and the groups' headings in the order they were made, which is the rail's from top
         /// to bottom: what Up and Down step through.</summary>
@@ -56,6 +57,8 @@ namespace UIFramework
             return false;
         }
 
+        /// <summary>A page's item: its glyph over its title. A click, Enter or Space calls <paramref name="select"/>; Up
+        /// and Down move along the rail.</summary>
         public Border Item(string title, string glyph, System.Action select)
         {
             var icon = new TextBlock
@@ -183,6 +186,7 @@ namespace UIFramework
             (heading as RailStop)?.ShowCollapsed(folded);
         }
 
+        /// <summary>Draws a page's item as the page shown (<paramref name="active"/>) or not, and tells a screen reader.</summary>
         public void Style(Border item, bool active)
         {
             if (active)

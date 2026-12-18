@@ -20,12 +20,17 @@ namespace UIFramework
     /// own (a stack trace) belong to the entry before them.</summary>
     public sealed class SbLogLine
     {
+        /// <summary>When the entry was written, as its head says.</summary>
         public DateTime Time { get; set; }
+        /// <summary>The level in capitals: INF, WRN, ERR ...</summary>
         public string Level { get; set; } = "";
+        /// <summary>Who wrote it; empty when the line names no source.</summary>
         public string Source { get; set; } = "";
+        /// <summary>What follows the head and the source, the following lines included.</summary>
         public string Text { get; set; } = "";
         /// <summary>The entry as the file has it, its following lines included.</summary>
         public string Raw { get; set; } = "";
+        /// <summary>Level, source and text in lower case, as the search looks through them.</summary>
         public string Blob => (Level + " " + Source + " " + Text).ToLowerInvariant();
     }
 
@@ -92,6 +97,7 @@ namespace UIFramework
             return days;
         }
 
+        /// <summary>A day's file in the folder: <c>2026-11-07</c> is <c>log_20261107.log</c>.</summary>
         public static string FileOf(string folder, string day) => Path.Combine(folder ?? "", "log_" + (day ?? "").Replace("-", "") + ".log");
 
         /// <summary>Follows one day's file: the first read takes all of it, every later one only what was written
@@ -103,6 +109,8 @@ namespace UIFramework
             private long _at;
             private SbLogLine _last;
 
+            /// <summary>A reader of the file that keeps the entries holding one of the <paramref name="match"/> texts
+            /// (none: every entry), as <see cref="Wanted"/> decides.</summary>
             public Reader(string file, IList<string> match) { _file = file; _match = match; }
 
             /// <summary>Adds the wanted entries that are new to <paramref name="into"/>, in the file's order. False when
@@ -177,6 +185,7 @@ namespace UIFramework
         private static readonly string[] LevelOrder = { "FTL", "ERR", "WRN", "INF", "DBG", "VRB" };
         private static int Rank(string level) { int at = Array.IndexOf(LevelOrder, level); return at < 0 ? LevelOrder.Length : at; }
 
+        /// <summary>The page, opened on the newest day that has a file.</summary>
         public static UIElement Build(PageContext ctx)
         {
             var spec = ctx.Spec.SbLog;

@@ -65,8 +65,10 @@ namespace UIFramework
             Children.Add(_body);
         }
 
+        /// <summary>Whether the text under the heading shows.</summary>
         public bool IsOpen => _body.Visibility == Visibility.Visible;
 
+        /// <summary>Shows or hides the text under the heading, and tells a screen reader.</summary>
         public void Open(bool open)
         {
             if (open == IsOpen) return;
@@ -77,14 +79,17 @@ namespace UIFramework
                 open ? ExpandCollapseState.Expanded : ExpandCollapseState.Collapsed);
         }
 
+        /// <summary>Opens a closed fold, closes an open one: a click on the heading, or Enter or Space.</summary>
         public void Toggle() => Open(!IsOpen);
 
+        /// <summary>The fold's heading: the arrow and the title, which open and close the text under them.</summary>
         public sealed class Heading : Border
         {
             private readonly NoteFold _fold;
 
             internal Heading(NoteFold fold) { _fold = fold; }
 
+            /// <summary>A screen reader meets the heading as a button that expands and collapses the fold.</summary>
             protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
             private sealed class Peer : FrameworkElementAutomationPeer, IExpandCollapseProvider

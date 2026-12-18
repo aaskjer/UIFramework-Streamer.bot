@@ -50,6 +50,9 @@ namespace UIFramework
         [ThreadStatic] private static string _focusPage;
         [ThreadStatic] private static string _focusSection;
 
+        /// <summary>A field in the customise mode: its control disabled, in a frame with a grip to drag it by and its
+        /// menu (rename, hide, move to a page, up and down, reset). F2 or a double click renames it, Alt+Up and Alt+Down
+        /// move it.</summary>
         public static FrameworkElement Wrap(PageContext ctx, Setting setting, FrameworkElement element, string pageId)
         {
             element.IsEnabled = false;
@@ -659,6 +662,8 @@ namespace UIFramework
             return lines;
         }
 
+        /// <summary>Moves a section (by its first field) one line up (<paramref name="by"/> -1) or down (1): out of the
+        /// line it shares, or past the next line. False when nothing moved.</summary>
         public static bool StepSection(PageContext ctx, string pageId, string head, int by)
         {
             var runs = RunsOn(ctx, pageId);
@@ -948,12 +953,16 @@ namespace UIFramework
             own?.SetLabel(key, Clean(name));
         }
 
+        /// <summary>A page's title: into the user's own language, or the layout file (see <see cref="NamesGoTo"/>).
+        /// Empty takes the name back; a title the layout file kept from before goes.</summary>
         public static void NamePage(PageContext ctx, OwnLanguage own, string id, string name)
         {
             ctx.Layout.SetPage(id, "title", own != null ? null : (JToken)Clean(name));
             own?.SetText("pages", id, Clean(name));
         }
 
+        /// <summary>The heading of a group of pages in the rail: into the user's own language, or the layout file (see
+        /// <see cref="NamesGoTo"/>). Empty takes the name back; a name the layout file kept from before goes.</summary>
         public static void NameGroup(PageContext ctx, OwnLanguage own, string id, string name)
         {
             ctx.Layout.SetGroup(id, "title", own != null ? null : (JToken)Clean(name));
@@ -1102,6 +1111,10 @@ namespace UIFramework
 
         // ---- Rail --------------------------------------------------------------------------------------
 
+        /// <summary>A page's rail entry in the customise mode: its menu (rename, icon, hide, move to a group, up and
+        /// down, reset), F2 or a double click to rename it, Alt+Up and Alt+Down to move it, a drag to reorder, and
+        /// drops of fields and sections from other pages. <paramref name="topPages"/>: the pages above the foot of the
+        /// rail, in their order.</summary>
         public static void AttachRail(PageContext ctx, PageSpec page, Border item, Func<List<PageSpec>> topPages)
         {
             if (page.Hidden) item.Opacity = 0.5;
@@ -1401,6 +1414,9 @@ namespace UIFramework
         public static SolidColorBrush AccentSwatch(string text) =>
             new SolidColorBrush(Colours.TryParseSolid(text, out var colour) ? colour : string.IsNullOrWhiteSpace(text) ? Theme.DefaultAccent : Theme.Accent);
 
+        /// <summary>The customise mode's bar under the header: the accent, the language, the help-lines switch, the
+        /// count of changes, and buttons to reset the layout, export and import the settings (where given), open the
+        /// layout file and finish (<paramref name="done"/>).</summary>
         public static FrameworkElement Bar(PageContext ctx, Action done, Action exportSettings = null, Action importSettings = null)
         {
             var text = new TextBlock

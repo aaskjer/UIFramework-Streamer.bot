@@ -10,6 +10,8 @@ namespace UIFramework
     /// whose value changes glows for a moment (<see cref="Ui.Flash"/>).</summary>
     public static class LiveValues
     {
+        /// <summary>Puts each value into the field of its key, as <see cref="Set"/> does: <c>set</c> in an action's
+        /// answer.</summary>
         public static void Apply(WindowParts parts, JObject values)
         {
             if (parts == null || values == null)
@@ -30,6 +32,9 @@ namespace UIFramework
                     Set(parts, pair.Name, from.DeepClone());
         }
 
+        /// <summary>Puts one value into the field of its key, as if typed. False when the window has no control for the
+        /// key or the control cannot take the value (an option the dropdown does not offer, a list value that is no
+        /// rows).</summary>
         public static bool Set(WindowParts parts, string key, JToken value)
         {
             if (parts.Switches.TryGetValue(key, out var toggle))

@@ -9,6 +9,7 @@ namespace UIFramework
     /// call it by, its id in Streamer.bot, and what it is called while Streamer.bot does not have it.</summary>
     public sealed class WatchedAction
     {
+        /// <summary>The action's name in the spec, its id in Streamer.bot, and its title while Streamer.bot lacks it.</summary>
         public string Name, Id, Title;
     }
 
@@ -21,6 +22,7 @@ namespace UIFramework
     /// </summary>
     public sealed class ActionWatch
     {
+        /// <summary>An action's states: enabled, disabled, or not in Streamer.bot.</summary>
         public const string On = "on", Off = "off", Missing = "missing";
 
         /// <summary>How long the watch waits between two questions to the host.</summary>
@@ -32,6 +34,8 @@ namespace UIFramework
         // By the declared name: the state, and what Streamer.bot calls the action now.
         private Dictionary<string, KeyValuePair<string, string>> _now = new Dictionary<string, KeyValuePair<string, string>>(StringComparer.Ordinal);
 
+        /// <summary>Watches the declared actions that have a name and an id, asking the host through
+        /// <paramref name="hooks"/>.</summary>
         public ActionWatch(IEnumerable<WatchedAction> actions, IHostHooks hooks)
         {
             _actions = (actions ?? Enumerable.Empty<WatchedAction>()).Where(a => a != null && !string.IsNullOrWhiteSpace(a.Name) && !string.IsNullOrWhiteSpace(a.Id)).ToList();

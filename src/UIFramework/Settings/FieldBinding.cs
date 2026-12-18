@@ -16,6 +16,8 @@ namespace UIFramework
     /// </summary>
     public static class FieldBinding
     {
+        /// <summary>Calls <paramref name="visitor"/> with the node and everything inside it, depth first: a decorator's
+        /// child, a panel's children, a content control's content (not a dropdown's items).</summary>
         public static void VisitTree(object node, Action<object> visitor)
         {
             if (node == null)
@@ -484,6 +486,8 @@ namespace UIFramework
             return keys;
         }
 
+        /// <summary>Notes what each tagged control under the root holds (<see cref="ControlValue"/>): the baseline
+        /// <see cref="CountChanged"/> counts against.</summary>
         public static void Snapshot(UIElement root, Dictionary<object, string> into)
         {
             VisitTree(root, obj =>
@@ -494,6 +498,8 @@ namespace UIFramework
             });
         }
 
+        /// <summary>How many tagged controls under the root hold another value than the baseline noted; one the
+        /// baseline does not know does not count.</summary>
         public static int CountChanged(UIElement root, Dictionary<object, string> baseline)
         {
             int changed = 0;
@@ -507,6 +513,8 @@ namespace UIFramework
             return changed;
         }
 
+        /// <summary>Calls <paramref name="onChanged"/> whenever a tagged control under the root changes: a switch
+        /// flipped, a text typed, an option picked, a list edited, a slider moved.</summary>
         public static void HookChangeTracking(UIElement root, Action onChanged)
         {
             VisitTree(root, obj =>
@@ -658,12 +666,14 @@ namespace UIFramework
             return false;
         }
 
+        /// <summary>A box's name in a message: its automation name (the field's label), else its tag's key.</summary>
         public static string FieldLabel(TextBox box)
         {
             string name = AutomationProperties.GetName(box);
             return string.IsNullOrWhiteSpace(name) ? box.Tag?.ToString() ?? "" : name;
         }
 
+        /// <summary>Whether the text is one or more of the digits 0 to 9 and nothing else.</summary>
         public static bool IsDigits(string text) => !string.IsNullOrEmpty(text) && text.All(c => c >= '0' && c <= '9');
 
         /// <summary>A whole-number field takes a minus only when its setting declares a min below 0.</summary>
@@ -689,12 +699,15 @@ namespace UIFramework
             return TryParseFinite(t, out value);
         }
 
+        /// <summary>A number with a point or a comma as the decimal mark, whatever the system's language; a trailing %
+        /// is ignored. Unlike <see cref="TryParseTyped"/>, "1,000" is 1.</summary>
         public static bool TryParseInvariantDouble(string text, out double value)
         {
             string normalized = (text ?? "").Trim().TrimEnd('%').Trim().Replace(",", ".");
             return double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
         }
 
+        /// <summary>As <see cref="TryParseInvariantDouble"/>, but NaN and infinity are no number.</summary>
         public static bool TryParseFinite(string text, out double value) =>
             TryParseInvariantDouble(text, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
     }

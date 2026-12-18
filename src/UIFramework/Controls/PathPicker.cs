@@ -21,8 +21,11 @@ namespace UIFramework
         /// the name filled in.</summary>
         public sealed class Plan
         {
+            /// <summary>A file dialog; false: a folder dialog.</summary>
             public bool File;
+            /// <summary>The folder the dialog starts in.</summary>
             public string Folder;
+            /// <summary>The file's name filled in; null for a folder dialog.</summary>
             public string FileName;
         }
 
@@ -48,6 +51,8 @@ namespace UIFramework
         /// one the file is in. Null for an empty value.</summary>
         public static string FolderToOpen(string value, string baseFolder) => FolderToOpen(value, baseFolder, Directory.Exists, File.Exists);
 
+        /// <summary><see cref="FolderToOpen(string, string)"/> with the checks for a folder and a file handed in, for
+        /// tests.</summary>
         public static string FolderToOpen(string value, string baseFolder, Func<string, bool> folderExists, Func<string, bool> fileExists)
         {
             string path = Absolute(value, baseFolder);
@@ -62,6 +67,8 @@ namespace UIFramework
         /// file dialog has the file's name filled in.</summary>
         public static Plan For(string value, string fallback, string baseFolder) => For(value, fallback, baseFolder, Directory.Exists, File.Exists);
 
+        /// <summary><see cref="For(string, string, string)"/> with the checks for a folder and a file handed in, for
+        /// tests.</summary>
         public static Plan For(string value, string fallback, string baseFolder, Func<string, bool> folderExists, Func<string, bool> fileExists)
         {
             string path = Absolute(value, baseFolder), declared = Absolute(fallback, baseFolder);

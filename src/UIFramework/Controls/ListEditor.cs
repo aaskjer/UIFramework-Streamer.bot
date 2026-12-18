@@ -40,6 +40,7 @@ namespace UIFramework
         private readonly string _emptyText;
         private Func<JObject, bool> _rowFilter;
 
+        /// <summary>Raised when a row is typed in, added or removed, or the rows are replaced (<see cref="Set"/>).</summary>
         public event Action Changed;
 
         private readonly IDictionary<string, string> _without;
@@ -59,6 +60,13 @@ namespace UIFramework
             public bool Out;
         }
 
+        /// <param name="key">The setting's key.</param>
+        /// <param name="label">The list's name, as a screen reader, the search box and the buttons call it.</param>
+        /// <param name="columns">The declared columns; null or none: one text column, <c>value</c>.</param>
+        /// <param name="value">The rows to start with.</param>
+        /// <param name="defaults">What Restore defaults puts back; null or empty: no such button.</param>
+        /// <param name="help">The tooltip; null for none.</param>
+        /// <param name="hooks">The host, asked for its emote sources by an emote column; null: none asked.</param>
         /// <param name="fixedRows">Rows are neither added nor removed here: no Add row, no remove, no Restore defaults.</param>
         /// <param name="asLoaded">The project fills the list as well: what the user did not change is written back as
         /// it was loaded. <paramref name="fixedRows"/> brings it along.</param>
@@ -188,6 +196,7 @@ namespace UIFramework
 
         /// <summary>The count under the rows ("3 rows", "2 of 3 shown"), and the text in the search box.</summary>
         public string CountText => _table != null ? _table.CountText : _count.Text;
+        /// <summary>The text in the search box; set, it narrows the rows as typing does.</summary>
         public string SearchText
         {
             get => _table != null ? _table.SearchText : _search.Text;
@@ -251,6 +260,7 @@ namespace UIFramework
             Notify();
         }
 
+        /// <summary><see cref="Value"/> as compact JSON, to tell whether the rows changed.</summary>
         public string Serialized => Value.ToString(Formatting.None);
 
         private Grid Header()

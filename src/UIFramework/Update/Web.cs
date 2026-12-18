@@ -27,6 +27,8 @@ namespace UIFramework
         /// <summary>What shows a folder in Explorer once it is there. Tests put their own in.</summary>
         public static Action<string> ShowFolder = folder => Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
 
+        /// <summary>Creates the folder where it is missing and shows it in Explorer; a warning in the log when that
+        /// fails.</summary>
         public static void OpenFolder(string folder, IHostLog log, string prefix)
         {
             try
@@ -40,6 +42,8 @@ namespace UIFramework
             }
         }
 
+        /// <summary>Downloads a picture in the background, then shows it in <paramref name="target"/> and hands it to
+        /// <paramref name="onLoaded"/> on the image's thread; one that does not load leaves the image as it was.</summary>
         public static void LoadImageAsync(Image target, string url, Action<ImageSource> onLoaded = null)
         {
             if (string.IsNullOrWhiteSpace(url) || target == null)
@@ -134,6 +138,8 @@ namespace UIFramework
             return latest != null && current != null && latest > current;
         }
 
+        /// <summary>A tag such as "v2.10.0", "2.1-beta" or "3" as a version with all four parts (missing ones 0), the
+        /// leading v and any -suffix, +build or text after a space left out; null when it is no version.</summary>
         public static Version ParseVersion(string tag)
         {
             string text = (tag ?? "").Trim().TrimStart('v', 'V');

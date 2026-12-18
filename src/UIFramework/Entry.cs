@@ -12,6 +12,7 @@ namespace UIFramework
     /// </summary>
     public static class Entry
     {
+        /// <summary>This DLL's version from its assembly, as "v2.10.0".</summary>
         public static string FrameworkVersion
         {
             get

@@ -14,16 +14,20 @@ namespace UIFramework
     /// <c>"old>new"</c> or <c>"#subActionId>key"</c>.</summary>
     public sealed class AdoptSource
     {
+        /// <summary>The old action's id in Streamer.bot.</summary>
         public string ActionId;
+        /// <summary>The mappings as written (<see cref="Adoption.TryMapping"/> reads one).</summary>
         public readonly List<string> Map = new List<string>();
     }
 
     /// <summary>Where the values of one old action were found.</summary>
     public sealed class AdoptedFrom
     {
+        /// <summary>The old action's id.</summary>
         public string ActionId;
         /// <summary>The file, as the Streamer.bot folder has it: data\actions.json or backup\backup-….zip.</summary>
         public string File;
+        /// <summary>Found in a backup, not in Streamer.bot's own actions.</summary>
         public bool Backup;
         /// <summary>When the backup was made; not set for Streamer.bot's own actions.</summary>
         public DateTime Date;
@@ -33,7 +37,9 @@ namespace UIFramework
     /// came from.</summary>
     public sealed class Adopted
     {
+        /// <summary>The old values by setting key.</summary>
         public readonly JObject Values = new JObject();
+        /// <summary>Where each value was found, by setting key.</summary>
         public readonly Dictionary<string, AdoptedFrom> From = new Dictionary<string, AdoptedFrom>(StringComparer.Ordinal);
 
         /// <summary>The line for the window's status, for the values its fields took (their keys): how many, and from

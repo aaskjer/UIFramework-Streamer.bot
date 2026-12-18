@@ -11,6 +11,7 @@ namespace UIFramework
     /// </summary>
     public sealed class PageContext
     {
+        /// <summary>The window the page is built for.</summary>
         public WindowSpec Spec { get; internal set; }
 
         /// <summary>A declared text in the window's language: as the conventions or the project's own translations
@@ -20,11 +21,17 @@ namespace UIFramework
             var lang = Spec?.Conventions?.Lang;
             return lang != null && lang.Translates ? lang.Text(declared) : declared;
         }
+        /// <summary>The settings as loaded, without what the window holds unsaved (<see cref="LiveSettings"/>).</summary>
         public JObject Settings { get; internal set; }
+        /// <summary>Every setting's default (<see cref="WindowSpec.Defaults"/>).</summary>
         public JObject Defaults { get; internal set; }
+        /// <summary>The window's controls by setting key, for reading what another page shows.</summary>
         public WindowParts Parts { get; internal set; }
+        /// <summary>The field factory bound to this window's settings and parts.</summary>
         public Fields Fields { get; internal set; }
+        /// <summary>Where the framework's log lines go: Streamer.bot's log, or the preview's console.</summary>
         public IHostLog Log { get; internal set; }
+        /// <summary>What the host does for the window: answers, saved settings applied, its own pages, its log.</summary>
         public IHostHooks Hooks { get; internal set; }
 
         /// <summary>Writes a line into the footer. Colour from the theme, an optional tooltip for the why.</summary>
@@ -68,6 +75,8 @@ namespace UIFramework
         internal Action<string> ExportTo { get; set; }
         internal Action<string> ImportFrom { get; set; }
 
+        /// <summary>Opens a link or file with what Windows has for it; a failure is a warning in the log, behind the
+        /// window's prefix.</summary>
         public void OpenUrl(string url) => Web.OpenUrl(url, Log, Spec?.LogPrefix);
     }
 }

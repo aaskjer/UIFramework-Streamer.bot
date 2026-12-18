@@ -28,6 +28,9 @@ namespace UIFramework
         /// <summary>Whether a save merges this setting's list instead of replacing it.</summary>
         public static bool Applies(Setting setting) => setting != null && KeyColumns(setting.RowKey).Count > 0;
 
+        /// <summary>The list to write for a setting with a <c>rowKey</c>, merged by its key columns:
+        /// <paramref name="loaded"/> is what the window loaded, <paramref name="mine"/> what it holds now,
+        /// <paramref name="theirs"/> what the file holds at this moment.</summary>
         public static JArray Merge(JArray loaded, JArray mine, JArray theirs, Setting setting) =>
             Merge(loaded, mine, theirs, KeyColumns(setting.RowKey), setting.Columns);
 

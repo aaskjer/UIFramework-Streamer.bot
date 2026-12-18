@@ -15,10 +15,12 @@ namespace UIFramework
     /// </summary>
     public static class Sidecars
     {
-        // Not one that names a global as well: such a value is in no file (Resolve names the declaration).
+        /// <summary>The settings kept in a file of their own (<c>file</c>). Not one that names a global as well: such a
+        /// value is in no file (Resolve names the declaration).</summary>
         public static IEnumerable<Setting> Of(IEnumerable<Setting> settings) =>
             (settings ?? Enumerable.Empty<Setting>()).Where(s => !string.IsNullOrWhiteSpace(s.File) && s.Global == null);
 
+        /// <summary>The setting's file: its <c>file</c> where that is rooted, else next to the settings file.</summary>
         public static string PathOf(Setting setting, string settingsPath)
         {
             string file = setting.File.Trim();
