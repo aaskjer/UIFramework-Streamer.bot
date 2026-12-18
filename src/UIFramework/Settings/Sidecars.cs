@@ -124,7 +124,7 @@ public static class Sidecars
             {
                 root = Read(path);
             }
-            // Held open, not damaged: written over it would lose what the game wrote.
+            // Held open, not damaged: written over it would lose what the project wrote.
             catch (IOException)
             {
                 throw;
