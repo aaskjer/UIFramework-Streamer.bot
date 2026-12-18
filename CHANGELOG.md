@@ -6,6 +6,25 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.3.0] - 2026-12-18
+
+A project can put sections side by side. The settings action stays 1.0.1. The host block's `Section` takes `tab` and
+`row`; a project refreshes it only to declare those.
+
+### Added
+
+- **Sections side by side, as the project declares them.** `.Section("Twitch", page: "friends", tab: "platform",
+  row: "platforms1")` (in the schema `{ "name", "page", "tab", "row" }` in `window.sections`): sections naming the
+  same row, one after the other, share a line, as the customise mode puts them. `tab` keeps `row` and `keepFields`
+  to one tab of the page, where two tabs have a section of one name. The user's layout has the last word, `""` puts
+  a section on a line of its own, and *Reset this section* and *Reset layout* bring the declared row back.
+  `uiframework.layout.default.json` carries the row. A window before 3.3.0 shows the sections one under the other.
+
+### Docs
+
+- `docs/Schema.md`: `row` and `tab` on a section. `docs/Customize.md`: a section's `row` in the layout file and in
+  `uiframework.layout.default.json` against the declared one.
+
 ## [3.2.0] - 2026-12-18
 
 The customise mode takes back its last change, puts a field into another section or a new one, gives a field half

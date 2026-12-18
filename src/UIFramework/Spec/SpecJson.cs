@@ -271,9 +271,11 @@ public static class SpecJson
         if (root["sections"] is JArray sectionList)
             foreach (JObject section in sectionList.OfType<JObject>())
             {
-                string name = Str(section["name"]), page = Str(section["page"]);
+                string name = Str(section["name"]), page = Str(section["page"]), tab = Str(section["tab"]);
                 if (string.IsNullOrWhiteSpace(name))
                     continue;
+                page = string.IsNullOrWhiteSpace(page) ? null : page.Trim();
+                tab = string.IsNullOrWhiteSpace(tab) ? null : tab.Trim();
                 if (!string.IsNullOrWhiteSpace(Str(section["showWhen"])))
                     spec.SectionConditions[name] = Str(section["showWhen"]);
                 // Another heading while a condition holds; on one page where the declaration names it.
@@ -281,13 +283,17 @@ public static class SpecJson
                     spec.SectionTitles.Add(new SectionTitle
                     {
                         Name = name,
-                        Page = string.IsNullOrWhiteSpace(page) ? null : page.Trim(),
+                        Page = page,
                         Title = Str(section["title"]),
                         When = Str(section["titleWhen"]).Trim()
                     });
-                // Its fields stay in it in the customise mode; on one page where the declaration names it.
+                // Its fields stay in it in the customise mode; on one page, and one tab of it, where the declaration
+                // names them.
                 if (section["keepFields"]?.Type == JTokenType.Boolean && (bool)section["keepFields"])
-                    spec.KeptSections.Add(new KeptSection { Name = name, Page = string.IsNullOrWhiteSpace(page) ? null : page.Trim() });
+                    spec.KeptSections.Add(new KeptSection { Name = name, Page = page, Tab = tab });
+                // Side by side with the sections that name the same row, one after the other.
+                if (!string.IsNullOrWhiteSpace(Str(section["row"])))
+                    spec.SectionRows.Add(new DeclaredRow { Name = name, Page = page, Tab = tab, Row = Str(section["row"]).Trim() });
             }
 
         // The old actions whose values the window takes over: an object with the action's id and its mappings, or

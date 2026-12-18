@@ -206,7 +206,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `fields.<key>.order`           | the order within the page. On a page with orders, a field that has none (new in an update, or given back by *Reset this field*) goes behind the field the extension declares before it. When that field sits in another section, it goes to the end of its own section instead, or to the end of the page when the page lacks that section |
 | `fields.<key>.row`             | the line the field sits on, beside the fields with the same name; `""` puts it on a line of its own, out of a row the extension declared |
 | `fields.<key>.label`, `.section` | the label, where the layout file keeps it (above), and the section the field was moved into, by the name the extension declares |
-| `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out for a section on a line of its own. On a page with tabs the sections of each tab stand under `sections.<page>/<tab>`; what a file from before 3.2.0 holds under `sections.<page>` goes to the section of that name on every tab of the page when the customise mode is next turned on |
+| `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out: the row the extension declares, or a line of its own where it declares none; `""` puts the section on a line of its own all the same. On a page with tabs the sections of each tab stand under `sections.<page>/<tab>`; what a file from before 3.2.0 holds under `sections.<page>` goes to the section of that name on every tab of the page when the customise mode is next turned on |
 | `sections.<page>.<name>.under` | `true`: on such a line the section stands under the one before it, in that one's column, instead of in a column of its own. Taken only on a line of two columns or more, and never for the first section of a line |
 | `sections.<page>.<name>.title` | the section's heading, where the layout file keeps the names (above)         |
 | `sections.<page>.<name>.keepFields` | `true`: the section's fields stay in it in the customise mode and no other field joins it; `false`: they move freely where the extension declares otherwise. Left out: as declared |
@@ -263,8 +263,8 @@ belongs in `uiframework.layout.json`. Copy the entry over and change it there.
 - `order` counts in tens, the fields within their page and the pages within the top group. To move one field, copy
   every field of its page and number them anew: on a page with orders, a field without one goes behind the field
   the extension declares before it.
-- `row` is there for a field the extension puts on a line with others. A section's is empty: it has a line of its
-  own.
+- `row` is there for a field the extension puts on a line with others. A section's is the row the extension puts it
+  on beside others, else empty: a line of its own.
 - On a page with tabs the sections stand under `<page>/<tab>`, each tab's on its own. `keepFields` says whether a
   section keeps its fields.
 - A page has a `group` in a window with groups in the rail; `""` is in none, and `groups` lists them.

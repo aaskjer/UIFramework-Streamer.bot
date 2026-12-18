@@ -439,6 +439,22 @@ In the schema `{ "name": "SteamGrid DB", "keepFields": true }`, with `page` to k
 go of it in the customise mode (docs/Customize.md), and bind a section of their own the same way. A name no setting
 declares is listed under the red "i".
 
+Sections can stand side by side: those naming the same `row`, one after the other in the page's order, share a line,
+as the customise mode puts them.
+
+```csharp
+    .Section("Twitch", page: "friends", tab: "platform", row: "platforms1")
+    .Section("YouTube", page: "friends", tab: "platform", row: "platforms1")
+    .Section("Kick", page: "friends", tab: "platform", row: "platforms1")
+```
+
+In the schema `{ "name": "Twitch", "page": "friends", "tab": "platform", "row": "platforms1" }`. `tab` keeps `row`
+and `keepFields` to the section of that name on that tab of the page, where two tabs have a section of one name;
+without it, the section of that name on every tab takes them. The user's layout has the last word: a row of their
+own, or `""` for a line of its own. *Reset this section* and *Reset layout* bring the declared row back, and
+`uiframework.layout.default.json` carries it. A name no setting declares is listed under the red "i". Before 3.3.0
+the window takes no `tab` and no `row` and shows the sections one under the other.
+
 ### Languages
 
 What a project declares is English. When the layout file names another language (`de`, `pt-BR`), the window

@@ -678,8 +678,11 @@ public sealed class UiWindow
     /// together: "questionSource=igdb", "mode=a|b", "mode!=free && useBot".</summary>
     /// <remarks>title and titleWhen: the heading reads as title while that condition holds ("Free Game Check and Game
     /// Sale Check" while one switch joins the two). page: only the section of that name on that page. keepFields: in
-    /// the customise mode its fields stay in it and no other field joins it; the section still moves as a whole.</remarks>
-    public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null, bool keepFields = false)
+    /// the customise mode its fields stay in it and no other field joins it; the section still moves as a whole.
+    /// tab: only the section of that name on that tab of the page (row and keepFields). row: sections naming the same
+    /// row, one after the other, stand side by side; the user's layout has the last word.</remarks>
+    public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null, bool keepFields = false,
+        string tab = null, string row = null)
     {
         var section = new Newtonsoft.Json.Linq.JObject { ["name"] = name };
         if (showWhen != null) section["showWhen"] = showWhen;
@@ -687,6 +690,8 @@ public sealed class UiWindow
         if (titleWhen != null) section["titleWhen"] = titleWhen;
         if (page != null) section["page"] = page;
         if (keepFields) section["keepFields"] = true;
+        if (tab != null) section["tab"] = tab;
+        if (row != null) section["row"] = row;
         SectionList.Add(section);
         return this;
     }
