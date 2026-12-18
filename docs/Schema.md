@@ -705,6 +705,14 @@ only copy. A save writes the file only when its value changed, so a list the pro
 open keeps those entries; a value an older version kept in the settings file moves into the file with the first
 save.
 
+**Reading such a file in your own code:** a save does not write into the file, it replaces it: the new text goes in
+beside it as `<file>.tmp` and is swapped in, and the old file becomes `<file>.bak`. For that moment the file is not
+there, or is held. So a project that reads its list file (on a chat command, say) waits a little instead of taking a
+missing file for an empty list, as `UiSettings.Load` does for the settings file: missing while a `.tmp` is beside it,
+look again every 40 ms, five times at most; still missing, read the `.bak`. A file that is held is read again the
+same way. Never write a fresh default file in its place: the window's next save keeps that as the `.bak`, and the
+backup of the user's list is gone.
+
 ## Update notice
 
 Streamers who do not open the settings every day still hear of updates: once per Streamer.bot start, one notice

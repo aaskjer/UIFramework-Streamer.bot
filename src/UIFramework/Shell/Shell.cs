@@ -161,6 +161,10 @@ namespace UIFramework
                 if (!_owns) return;
                 _owns = false;
                 Claimed.Remove(_gateKey);
+                // A window whose build failed before it was shown never closes: it would stay among those whose
+                // tooltips wrap, with all it holds, until Streamer.bot ends.
+                if (OpenWindows.TryGetValue(_gateKey, out var window))
+                    Ui.UnwrapToolTips(window);
                 OpenWindows.Remove(_gateKey);
             }
         }
@@ -213,6 +217,23 @@ namespace UIFramework
             if (problem != null) _log.Warn(_spec.LogPrefix + " " + LayoutDefault.FileName + " not written: " + problem);
         }
 
+        /// <summary>The settings file as it is now. A damaged one that could not be kept as .broken is logged: the next
+        /// save writes over the only copy.</summary>
+        private SettingsLoad LoadSettings()
+        {
+            var loaded = _store.Load();
+            if (loaded.NotKept != null)
+                _log.Warn(_spec.LogPrefix + " " + Path.GetFileName(_spec.SettingsPath) + " is damaged and could not be kept as "
+                    + Path.GetFileName(_store.BrokenPath) + " (" + loaded.NotKept + "); the next save writes over it.");
+            return loaded;
+        }
+
+        /// <summary>What the dialog says of a settings file that could not be read.</summary>
+        private static string DamagedText(SettingsLoad loaded, string fileName) =>
+            Text.T("dialog.damaged.text", loaded.Damaged) +
+            (loaded.FromBackup ? Text.T("dialog.damaged.backup", fileName) : Text.T("dialog.damaged.defaults")) +
+            (loaded.NotKept == null ? Text.T("dialog.damaged.kept", fileName) : Text.T("dialog.damaged.notKept", fileName, loaded.NotKept));
+
         private void ShowWindow(Task<string> update)
         {
             // A mistake in one handler (a click, a timer) is logged and the window stays, with what the user typed.
@@ -227,7 +248,7 @@ namespace UIFramework
             // this window are looked for (further down, once the settings are resolved).
             bool neverSaved = !File.Exists(_spec.SettingsPath) && !File.Exists(_store.BackupPath);
             SettingsLoad loaded;
-            try { loaded = _store.Load(); }
+            try { loaded = LoadSettings(); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
                 _log.Warn(_spec.LogPrefix + " " + fileName + " could not be opened: " + ex.Message);
@@ -235,11 +256,7 @@ namespace UIFramework
                 return;
             }
             if (loaded.Damaged != null)
-                MessageBox.Show(
-                    Text.T("dialog.damaged.text", loaded.Damaged) +
-                    (loaded.FromBackup ? Text.T("dialog.damaged.backup", fileName) : Text.T("dialog.damaged.defaults")) +
-                    Text.T("dialog.damaged.kept", fileName),
-                    Text.T("dialog.damaged.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(DamagedText(loaded, fileName), Text.T("dialog.damaged.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
             else if (loaded.FromBackup)
             {
                 // The file is gone beside its .bak: the window shows the .bak, which the project reads as well, and says
@@ -972,7 +989,7 @@ namespace UIFramework
                 JObject merged;
                 try
                 {
-                    var now = _store.Load();
+                    var now = LoadSettings();
                     merged = now.Damaged == null ? now.Settings : (JObject)settings.DeepClone();
                     if (now.Damaged == null)
                         Sidecars.Load(merged, _spec.ResolvedSettings, _spec.SettingsPath, null, _spec.LogPrefix);
@@ -984,7 +1001,7 @@ namespace UIFramework
                     // The game's own check, as before a save: it may warn, and the user may decline.
                     if (!Checked(merged))
                         return;
-                    _store.Save(Sidecars.Split(merged, _spec.ResolvedSettings, _spec.SettingsPath, new HashSet<string>(known.Properties().Select(p => p.Name), StringComparer.Ordinal), _unreadableLists));
+                    _store.Save(Sidecars.Split(merged, _spec.ResolvedSettings, _spec.SettingsPath, new HashSet<string>(known.Properties().Select(p => p.Name), StringComparer.Ordinal), _unreadableLists, null, _log, _spec.LogPrefix));
                 }
                 catch (Exception ex)
                 {
@@ -1039,11 +1056,11 @@ namespace UIFramework
                 // The file as it is now with the defaults laid over what the window shows: keys it has no field for (a
                 // game's own state) and hidden settings keep their values. A damaged file starts from the window's copy.
                 SettingsLoad now = null;
-                try { now = _store.Load(); } catch (Exception) { now = null; }
+                try { now = LoadSettings(); } catch (Exception) { now = null; }
                 var fresh = SettingsStore.ResetShown(now != null && now.Damaged == null ? now.Settings : settings, defaults, _spec.ResolvedSettings, FieldBinding.ShownKeys(pageHost));
                 // A value kept in a global of Streamer.bot is not reset: it stays as the window has it.
                 Globals.Keep(fresh, settings, _spec.ResolvedSettings);
-                try { _store.Save(Sidecars.Split(fresh, _spec.ResolvedSettings, _spec.SettingsPath, new HashSet<string>(), _unreadableLists)); }
+                try { _store.Save(Sidecars.Split(fresh, _spec.ResolvedSettings, _spec.SettingsPath, new HashSet<string>(), _unreadableLists, null, _log, _spec.LogPrefix)); }
                 catch (Exception ex)
                 {
                     SetStatus(Text.T("status.notReset"), Theme.DangerText, ex.Message);
@@ -1696,7 +1713,7 @@ namespace UIFramework
                     foreach (var list in _spec.ResolvedSettings.Where(s => changed.Contains(s.Key) && ListMerge.Applies(s) && draft[s.Key] is JArray))
                         if ((parts.Lists.TryGetValue(list.Key, out var shown) ? shown.LoadedRows : settings[list.Key] as JArray) is JArray loaded)
                             merging[list.Key] = loaded;
-                    var now = _store.Load();
+                    var now = LoadSettings();
                     if (now.Damaged == null)
                     {
                         target = now.Settings;
@@ -1717,7 +1734,7 @@ namespace UIFramework
                 // A value kept in a global of Streamer.bot is the window's, never the file's: what an older file holds
                 // under its key is not laid over it, and Split leaves the key out of what is written.
                 Globals.Keep(target, draft, _spec.ResolvedSettings);
-                _store.Save(Sidecars.Split(target, _spec.ResolvedSettings, _spec.SettingsPath, only, _unreadableLists, merging));
+                _store.Save(Sidecars.Split(target, _spec.ResolvedSettings, _spec.SettingsPath, only, _unreadableLists, merging, _log, _spec.LogPrefix));
                 // The globals the user changed go to the host now, before the project hears of the save: it reads them
                 // from there. One the host did not take keeps its old value here and stays an unsaved change.
                 var unwritten = Globals.Write(draft, changed, _spec.ResolvedSettings, _hooks);

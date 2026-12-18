@@ -74,7 +74,12 @@ namespace UIFramework
         /// (<see cref="ListMerge"/>), and what was written is put back into <paramref name="settings"/> under its key.
         /// A file or a property that is not there, or is no array, has nothing to merge with.</para></summary>
         public static JObject Split(JObject settings, IEnumerable<Setting> schema, string settingsPath, ISet<string> only = null, ISet<string> skip = null,
-            IDictionary<string, JArray> loaded = null)
+            IDictionary<string, JArray> loaded = null) => Split(settings, schema, settingsPath, only, skip, loaded, null, null);
+
+        /// <summary>The same; a damaged file that could not be kept as .broken before it is written over is told to
+        /// <paramref name="log"/>.</summary>
+        public static JObject Split(JObject settings, IEnumerable<Setting> schema, string settingsPath, ISet<string> only, ISet<string> skip,
+            IDictionary<string, JArray> loaded, IHostLog log, string prefix)
         {
             var main = (JObject)settings.DeepClone();
             foreach (var group in Of(schema).GroupBy(s => PathOf(s, settingsPath), StringComparer.OrdinalIgnoreCase))
@@ -93,49 +98,66 @@ namespace UIFramework
                         main.Remove(setting.Key);
                     continue;
                 }
-                JToken root = null;
-                if (File.Exists(path))
-                {
-                    try { root = Read(path); }
-                    catch (IOException) { throw; }   // held open, not damaged: written over it would lose what the game wrote
-                    catch (Exception)
-                    {
-                        // Damaged: written over from what the window holds, but a copy of it stays beside it.
-                        try { File.Copy(path, path + ".broken", true); } catch (Exception) { }
-                        root = null;
-                    }
-                }
-                foreach (var setting in group)
-                {
-                    var value = settings[setting.Key]?.DeepClone() ?? new JArray();
-                    // A list the project writes to as well: the rows it added or removed since the window read the
-                    // file stay as the project has them, the user's changes go in.
-                    var there = string.IsNullOrWhiteSpace(setting.Field) ? root : (root as JObject)?[setting.Field];
-                    if (loaded != null && loaded.TryGetValue(setting.Key, out var was) && was != null && ListMerge.Applies(setting)
-                        && value is JArray mine && there is JArray theirs)
-                    {
-                        value = ListMerge.Merge(was, mine, theirs, setting);
-                        settings[setting.Key] = value.DeepClone();
-                    }
-                    // A list stored as pairs goes into its file as the line of text.
-                    if (PairList.Applies(setting) && value is JArray pairs)
-                        value = PairList.Text(pairs, setting.Columns);
-                    if (string.IsNullOrWhiteSpace(setting.Field))
-                        root = value;
-                    else
-                    {
-                        var obj = root as JObject ?? new JObject();
-                        obj[setting.Field] = value;
-                        root = obj;
-                    }
-                    main.Remove(setting.Key);
-                }
+                // What the window holds, taken before a merge puts the file's rows in: a write that is tried again
+                // merges these anew with the file as it is then.
+                var held = group.Select(s => (Setting: s, Value: settings[s.Key]?.DeepClone() ?? new JArray())).ToList();
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                SettingsStore.WriteAllTextAtomic(path, root.ToString(Formatting.Indented));
+                SettingsStore.WriteAllTextAtomic(path, () => Compose(path, held, settings, loaded, log, prefix));
+                foreach (var setting in group)
+                    main.Remove(setting.Key);
             }
             DropTransient(main, schema);
             PairList.ToText(main, schema);
             return main;
+        }
+
+        /// <summary>One file's text: what it holds now, with the window's values put in.</summary>
+        private static string Compose(string path, List<(Setting Setting, JToken Value)> held, JObject settings, IDictionary<string, JArray> loaded,
+            IHostLog log, string prefix)
+        {
+            JToken root = null;
+            if (File.Exists(path))
+            {
+                try { root = Read(path); }
+                catch (IOException) { throw; }   // held open, not damaged: written over it would lose what the game wrote
+                catch (Exception)
+                {
+                    // Damaged: written over from what the window holds, but a copy of it stays beside it.
+                    try { File.Copy(path, path + ".broken", true); }
+                    catch (Exception ex)
+                    {
+                        log?.Warn(prefix + " " + Path.GetFileName(path) + " is damaged and could not be kept as " + Path.GetFileName(path)
+                            + ".broken (" + ex.Message + "); it is written over.");
+                    }
+                    root = null;
+                }
+            }
+            foreach (var item in held)
+            {
+                var setting = item.Setting;
+                var value = item.Value.DeepClone();
+                // A list the project writes to as well: the rows it added or removed since the window read the
+                // file stay as the project has them, the user's changes go in.
+                var there = string.IsNullOrWhiteSpace(setting.Field) ? root : (root as JObject)?[setting.Field];
+                if (loaded != null && loaded.TryGetValue(setting.Key, out var was) && was != null && ListMerge.Applies(setting)
+                    && value is JArray mine && there is JArray theirs)
+                {
+                    value = ListMerge.Merge(was, mine, theirs, setting);
+                    settings[setting.Key] = value.DeepClone();
+                }
+                // A list stored as pairs goes into its file as the line of text.
+                if (PairList.Applies(setting) && value is JArray pairs)
+                    value = PairList.Text(pairs, setting.Columns);
+                if (string.IsNullOrWhiteSpace(setting.Field))
+                    root = value;
+                else
+                {
+                    var obj = root as JObject ?? new JObject();
+                    obj[setting.Field] = value;
+                    root = obj;
+                }
+            }
+            return root.ToString(Formatting.Indented);
         }
 
         private static JToken Read(string path)

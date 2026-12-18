@@ -16,6 +16,8 @@ namespace UIFramework
         public string Damaged;
         /// <summary>The settings came from the .bak the last save kept.</summary>
         public bool FromBackup;
+        /// <summary>Why the damaged file could not be kept as .broken, or null: the next save writes over the only copy.</summary>
+        public string NotKept;
     }
 
     /// <summary>
@@ -85,7 +87,7 @@ namespace UIFramework
             catch (InvalidDataException ex)
             {
                 result.Damaged = ex.Message;
-                KeepDamagedCopy();
+                result.NotKept = CopyDamaged();
                 var backup = LoadBackup();
                 result.FromBackup = backup != null;
                 result.Settings = backup ?? Merged(new JObject());
@@ -252,25 +254,35 @@ namespace UIFramework
             WriteAllTextAtomic(Path, settings.ToString(Formatting.Indented));
         }
 
-        public void KeepDamagedCopy()
+        public void KeepDamagedCopy() => CopyDamaged();
+
+        // Null when the copy is there (or there was nothing to copy), else why not: a full disk, a read-only .broken.
+        private string CopyDamaged()
         {
             try
             {
                 if (File.Exists(Path))
                     File.Copy(Path, BrokenPath, true);
+                return null;
             }
-            catch (Exception) { }
+            catch (Exception ex) { return ex.Message; }
         }
 
 
-        public static void WriteAllTextAtomic(string path, string text)
+        public static void WriteAllTextAtomic(string path, string text) => WriteAllTextAtomic(path, () => text);
+
+        /// <summary>The same, with the text made again for every try: a list merged with its file merges again with
+        /// what the file holds after a swap failed, which mostly means the project was writing it. A text that cannot
+        /// be made (the file held open) stops the write at once.</summary>
+        internal static void WriteAllTextAtomic(string path, Func<string> text)
         {
             string temp = path + ".tmp";
             for (int attempt = 1; ; attempt++)
             {
+                string content = text();
                 try
                 {
-                    File.WriteAllText(temp, text);
+                    File.WriteAllText(temp, content);
                     if (File.Exists(path))
                         File.Replace(temp, path, IsReadable(path) ? path + ".bak" : null);
                     else
