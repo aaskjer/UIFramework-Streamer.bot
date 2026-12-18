@@ -20,8 +20,11 @@ namespace UIFramework
         /// a note in the middle) and what brings that part into view first (its page in front).</summary>
         public sealed class Stop
         {
+            /// <summary>The note's heading and text.</summary>
             public string Title, Text;
+            /// <summary>The part to ring, asked each time the note is placed; null: a note in the middle.</summary>
             public Func<FrameworkElement> Target;
+            /// <summary>Brings the target into view before the stop is drawn: its page in front.</summary>
             public Action Show;
             /// <summary>Left bright beside the target, not ringed: a page's content while its rail entry is ringed.
             /// The note then sits at the foot of this area.</summary>
@@ -126,7 +129,9 @@ namespace UIFramework
             try { _ended?.Invoke(); } catch (Exception) { }
         }
 
+        /// <summary>The stop shown, counted from 0.</summary>
         public int Index => _index;
+        /// <summary>How many stops the tour has.</summary>
         public int Count => _stops.Count;
 
         /// <summary>To the stop at <paramref name="index"/>: past the last one the tour ends.</summary>

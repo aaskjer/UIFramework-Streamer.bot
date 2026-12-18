@@ -26,7 +26,9 @@ namespace UIFramework
         /// <summary>One comparison: the gate's key, the operator (null for a switch's plain key), the wanted values.</summary>
         public sealed class Part
         {
+            /// <summary>The gate's key, and the operator (null for a switch's plain key).</summary>
             public string Key, Op;
+            /// <summary>The values after the operator, split at <c>|</c>; empty without one.</summary>
             public string[] Values = new string[0];
             /// <summary>"!key": a switch that is off, a field that is empty.</summary>
             public bool Not;

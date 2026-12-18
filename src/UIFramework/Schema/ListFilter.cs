@@ -23,12 +23,14 @@ namespace UIFramework
         private static readonly string[] Operators = { "!=", "=", "~" };
         private static readonly Regex Placeholder = new Regex(@"\{([^{}]+)\}", RegexOptions.Compiled);
 
+        /// <summary>One condition of the filter.</summary>
         public sealed class Condition
         {
             /// <summary>The condition as declared; its left side, operator (null when it has none) and value.</summary>
             public string Text, Left, Op, Value;
         }
 
+        /// <summary>The conditions in the order declared; a row shows while one of them holds.</summary>
         public readonly List<Condition> Conditions = new List<Condition>();
 
         /// <summary>The conditions of a filter, or null when it declares none.</summary>

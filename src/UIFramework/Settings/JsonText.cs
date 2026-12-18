@@ -9,6 +9,7 @@ namespace UIFramework
     /// showed as "11/10/2026 20:15:00".</summary>
     public static class JsonText
     {
+        /// <summary>Any JSON value; a text that is no JSON throws.</summary>
         public static JToken Parse(string json)
         {
             using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })

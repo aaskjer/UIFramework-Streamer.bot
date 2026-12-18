@@ -31,6 +31,8 @@ namespace UIFramework
             public double[] Heights;  // per line
         }
 
+        /// <param name="weights">Per cell, its share of the width; 0: as wide as its field.</param>
+        /// <param name="cells">The fields, in the order they read.</param>
         /// <param name="sizedBy">For a cell, the part whose natural width it needs (its control without the label and
         /// the help under it); null: the control of a labelled field, else the cell itself.</param>
         internal FieldRow(double[] weights, FrameworkElement[] cells, Func<FrameworkElement, FrameworkElement> sizedBy = null)
@@ -53,6 +55,8 @@ namespace UIFramework
             return _placed.Lines.FindIndex(l => l.Contains(index));
         }
 
+        /// <summary>Puts the cells on as few lines as their fields' natural widths allow in the width on offer, and
+        /// measures each for the width it gets there.</summary>
         protected override Size MeasureOverride(Size available)
         {
             int n = _cells.Length;
@@ -118,6 +122,8 @@ namespace UIFramework
             return new Size(double.IsInfinity(width) ? used : Math.Min(used, width), height);
         }
 
+        /// <summary>Places the cells on the lines measuring chose, sharing the width out again for the width the row
+        /// got.</summary>
         protected override Size ArrangeOverride(Size final)
         {
             var placed = _placed;

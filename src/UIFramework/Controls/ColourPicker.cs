@@ -18,6 +18,7 @@ namespace UIFramework
     /// </summary>
     public sealed class ColourPicker
     {
+        /// <summary>The row of ready colours, as hex codes.</summary>
         public static readonly string[] Presets =
             { "#F1C40F", "#E67E22", "#E74C3C", "#E91E63", "#9B59B6", "#5865F2", "#3498DB", "#1ABC9C", "#2ECC71", "#95A5A6" };
 
@@ -26,6 +27,8 @@ namespace UIFramework
         /// <summary>The picker is on screen and still writing into its box.</summary>
         public bool IsOpen => _popup != null && _popup.IsOpen;
 
+        /// <param name="target">The box the picker starts from and writes every change into.</param>
+        /// <param name="anchor">What the picker opens under.</param>
         /// <param name="fallback">Where the picker starts when the box holds no colour: the colour its swatch shows (the
         /// accent in use for an empty accent box). Without one it starts on yellow.</param>
         public void Open(TextBox target, FrameworkElement anchor, Color? fallback = null)

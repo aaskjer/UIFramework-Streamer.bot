@@ -11,6 +11,7 @@ namespace UIFramework
     /// </summary>
     public static class ProjectFolder
     {
+        /// <summary>The folder's name.</summary>
         public const string Name = "UIFramework";
 
         /// <summary>The first settings action (its StubVersion) that looks for the layout file in the folder.</summary>

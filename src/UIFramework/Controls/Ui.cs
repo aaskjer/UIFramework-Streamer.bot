@@ -23,8 +23,10 @@ namespace UIFramework
     /// </summary>
     public static class Ui
     {
+        /// <summary>The column a page's content goes in, with the page's margins.</summary>
         public static StackPanel PageStack() => new StackPanel { Margin = new Thickness(16, 2, 16, 20) };
 
+        /// <summary>A page's content under a vertical scrollbar that shows when needed; never a horizontal one.</summary>
         public static ScrollViewer Scroll(UIElement content)
         {
             return new ScrollViewer
@@ -35,6 +37,8 @@ namespace UIFramework
             };
         }
 
+        /// <summary>A small heading over a group of fields; <paramref name="first"/>, the page's first, has less room
+        /// above.</summary>
         public static TextBlock Section(string text, bool first = false)
         {
             return new TextBlock
@@ -47,6 +51,7 @@ namespace UIFramework
             };
         }
 
+        /// <summary>Grey text that wraps, for an explanation on a page.</summary>
         public static TextBlock Note(string text)
         {
             return new TextBlock
@@ -59,6 +64,8 @@ namespace UIFramework
             };
         }
 
+        /// <summary>A label in the small grey type of a field's label, <paramref name="top"/> pixels below what stands
+        /// above it.</summary>
         public static TextBlock SmallLabel(string text, double top)
         {
             return new TextBlock
@@ -70,6 +77,8 @@ namespace UIFramework
             };
         }
 
+        /// <summary>A control with its label above it, cut with an ellipsis where it is too long; the label is also the
+        /// control's name for a screen reader.</summary>
         public static FrameworkElement Labeled(string label, FrameworkElement control)
         {
             var panel = new StackPanel();
@@ -103,12 +112,16 @@ namespace UIFramework
             return control;
         }
 
+        /// <summary>Fields side by side, sharing the width equally; too narrow for them, they go on more lines
+        /// (<see cref="FieldRow"/>).</summary>
         public static Grid Row(params FrameworkElement[] cells) => Row(cells.Select(c => 1.0).ToArray(), cells);
 
         /// <summary>Fields side by side, sharing the width by their weights; a weight of 0 sizes a cell to its field (a
         /// button beside a dropdown). Too narrow for them, they go on more lines (<see cref="FieldRow"/>).</summary>
         public static Grid Row(double[] weights, params FrameworkElement[] cells) => new FieldRow(weights, cells);
 
+        /// <param name="weights">Per cell, its share of the width; 0: as wide as its field.</param>
+        /// <param name="cells">The fields, in the order they read.</param>
         /// <param name="sizedBy">For a cell, the part whose natural width it needs.</param>
         internal static Grid Row(double[] weights, FrameworkElement[] cells, Func<FrameworkElement, FrameworkElement> sizedBy) =>
             new FieldRow(weights, cells, sizedBy);
@@ -149,6 +162,8 @@ namespace UIFramework
             return grid;
         }
 
+        /// <summary>The whole numbers from <paramref name="from"/> to <paramref name="to"/> as a dropdown's options, each
+        /// labelled with its number.</summary>
         public static (int Value, string Label)[] Range(int from, int to)
         {
             var items = new (int, string)[to - from + 1];
@@ -170,8 +185,12 @@ namespace UIFramework
             };
         }
 
+        /// <summary>A small rounded label in the given colours that only says something (a status, "Twitch only").</summary>
         public static Border Pill(string text, Color background, Color foreground) => Pill(text, background, foreground, null);
 
+        /// <param name="text">What the pill says.</param>
+        /// <param name="background">The pill's colour.</param>
+        /// <param name="foreground">The text's colour.</param>
         /// <param name="press">What a click on the pill does; a pill with it is a button to the keyboard and to a screen
         /// reader too. Null: a pill that only says something.</param>
         public static Border Pill(string text, Color background, Color foreground, Action press)
@@ -186,6 +205,7 @@ namespace UIFramework
             return pill;
         }
 
+        /// <summary>Changes what a pill says and its colours.</summary>
         public static void SetPill(Border pill, string text, Color background, Color foreground)
         {
             var label = (TextBlock)pill.Child;
@@ -194,6 +214,7 @@ namespace UIFramework
             pill.Background = new SolidColorBrush(background);
         }
 
+        /// <summary>A pill style's background and text colours in the theme in use.</summary>
         public static (Color Background, Color Foreground) PillColours(PillStyle style)
         {
             switch (style)
@@ -207,6 +228,7 @@ namespace UIFramework
             }
         }
 
+        /// <summary>A line of a command list: the command in the code font, what it does behind it in grey.</summary>
         public static TextBlock CommandRow(string command, string what)
         {
             var block = new TextBlock
@@ -220,6 +242,8 @@ namespace UIFramework
             return block;
         }
 
+        /// <summary>A link out of the window, an arrow behind its text: a click hands <paramref name="url"/> to
+        /// <paramref name="open"/>. Its tooltip is <paramref name="tooltip"/>, or the address where that is null.</summary>
         public static TextBlock LinkText(string text, string url, string tooltip, Action<string> open)
         {
             var link = new Hyperlink { Foreground = new SolidColorBrush(Theme.AccentText), Cursor = Cursors.Hand };
@@ -254,6 +278,7 @@ namespace UIFramework
             return note;
         }
 
+        /// <summary>A link on a line of its own, the address as its tooltip (<see cref="LinkText"/>).</summary>
         public static TextBlock LinkLine(string text, string url, Action<string> open)
         {
             var line = LinkText(text, url, null, open);
@@ -261,6 +286,8 @@ namespace UIFramework
             return line;
         }
 
+        /// <summary>A button with a text: <paramref name="primary"/> filled in the primary colour (Save), else
+        /// outlined.</summary>
         public static Button TextButton(string text, bool primary)
         {
             return new Button
@@ -278,6 +305,8 @@ namespace UIFramework
             };
         }
 
+        /// <summary>A square button with a glyph; the tooltip is also its name for a screen reader. A null
+        /// <paramref name="font"/> keeps the button's own.</summary>
         public static Button IconButton(string glyph, FontFamily font, string tooltip)
         {
             var button = new GlyphButton
@@ -297,6 +326,8 @@ namespace UIFramework
             return button;
         }
 
+        /// <summary>A small button in the code font for a text to insert (a placeholder on the Messages page). It takes no
+        /// focus, so the box being typed in keeps the cursor.</summary>
         public static Button ChipButton(string text, string tooltip)
         {
             var chip = new Button
@@ -316,6 +347,7 @@ namespace UIFramework
             return chip;
         }
 
+        /// <summary>The theme's input colours on a text box: background, text, border and cursor.</summary>
         public static void StyleColors(TextBox box)
         {
             box.Background = new SolidColorBrush(Theme.InputBg);
@@ -324,6 +356,7 @@ namespace UIFramework
             box.CaretBrush = new SolidColorBrush(Theme.InputFg);
         }
 
+        /// <summary>The look of a one-line setting box: the theme's input colours, its height and padding.</summary>
         public static void StyleInput(TextBox box)
         {
             StyleColors(box);
@@ -451,6 +484,8 @@ namespace UIFramework
             return combo;
         }
 
+        /// <summary>A dropdown in the theme's look that holds no setting (a filter on the Log page): the options as text,
+        /// the first selected, <paramref name="name"/> its name for a screen reader.</summary>
         public static ComboBox PlainCombo(string name, params string[] options)
         {
             var combo = new ComboBox
@@ -470,6 +505,8 @@ namespace UIFramework
             return combo;
         }
 
+        /// <summary>Puts text into a box over what is selected there, or at its end with <paramref name="atEnd"/>; the box
+        /// gets the focus, the cursor behind the text.</summary>
         public static void InsertAtCaret(TextBox box, string text, bool atEnd)
         {
             int start = atEnd ? box.Text.Length : Math.Min(box.SelectionStart, box.Text.Length);
@@ -503,6 +540,8 @@ namespace UIFramework
 
         // ---- Templates ----------------------------------------------------------------------------------
 
+        /// <summary>A button's look: a rounded face with a border, <paramref name="hover"/> under the mouse and a little
+        /// faded while pressed.</summary>
         public static ControlTemplate ButtonTemplate(Color background, Color hover, Color border, double radius, Thickness padding)
         {
             var face = new FrameworkElementFactory(typeof(Border), "Face");
@@ -525,6 +564,8 @@ namespace UIFramework
             return template;
         }
 
+        /// <summary>A check box as a switch in the theme's colours: a track that turns the accent with the knob on the
+        /// right when on, the label beside it wrapping in the width that is left.</summary>
         public static ControlTemplate SwitchTemplate()
         {
             var track = new FrameworkElementFactory(typeof(Border), "Track");
@@ -603,6 +644,7 @@ namespace UIFramework
             return template;
         }
 
+        /// <summary>The width and height of a slider's round thumb, in pixels.</summary>
         public const int SliderThumb = 18;
 
         /// <summary>A thin track with the accent up to a round thumb, in the theme's colours.</summary>
@@ -646,8 +688,11 @@ namespace UIFramework
 
         private static readonly HashSet<Window> TipWindows = new HashSet<Window>();
         private static bool _tipHandler;
+        /// <summary>The width a tooltip's text wraps at, in pixels.</summary>
         public const double ToolTipWidth = 360;
 
+        /// <summary>Makes a window's string tooltips open as wrapping ones (<see cref="Tip"/>), and an empty one not at
+        /// all, for as long as the window is open.</summary>
         public static void WrapToolTips(Window window)
         {
             lock (TipWindows) TipWindows.Add(window);
@@ -731,6 +776,8 @@ namespace UIFramework
             return block;
         }
 
+        /// <summary>A dropdown's look in the theme's colours: a flat box with a chevron, its entries in a popup under
+        /// it.</summary>
         public static ControlTemplate ComboTemplate()
         {
             var face = new FrameworkElementFactory(typeof(Border), "Face");
@@ -793,6 +840,7 @@ namespace UIFramework
             return new ControlTemplate(typeof(ComboBox)) { VisualTree = root };
         }
 
+        /// <summary>The padding of a dropdown's entries.</summary>
         public static Style ComboItemStyle()
         {
             var style = new Style(typeof(ComboBoxItem));
@@ -815,6 +863,7 @@ namespace UIFramework
             grid.CellStyle = cell;
         }
 
+        /// <summary>A grid's column headers in the theme's colours: small grey text over a line.</summary>
         public static Style HeaderStyle()
         {
             var headerStyle = new Style(typeof(DataGridColumnHeader));

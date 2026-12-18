@@ -20,13 +20,19 @@ namespace UIFramework
     /// </summary>
     public static class StandardPages
     {
+        /// <summary>The About page, at the foot of the rail.</summary>
         public static PageSpec About(string title = "About", string glyph = "ℹ️") => new PageSpec("about", title, glyph, BuildAbout, bottom: true);
+        /// <summary>The Help page, at the foot of the rail.</summary>
         public static PageSpec Help(string title = "Help", string glyph = "📖") => new PageSpec("help", title, glyph, BuildHelp, bottom: true);
+        /// <summary>The Log page.</summary>
         public static PageSpec Log(string title = "Log", string glyph = "📜") => new PageSpec("log", title, glyph, BuildLog);
+        /// <summary>The Messages page.</summary>
         public static PageSpec Messages(string title = "Messages", string glyph = "💬") => new PageSpec("messages", title, glyph, BuildMessages);
 
         // ---- About ----------------------------------------------------------------------------------------
 
+        /// <summary>The About page: name and versions, the update notices switch, credits, the declared sections, the
+        /// links, and the framework's logo as a watermark.</summary>
         public static UIElement BuildAbout(PageContext ctx)
         {
             var spec = ctx.Spec;
@@ -201,6 +207,8 @@ namespace UIFramework
 
         // ---- Help -----------------------------------------------------------------------------------------
 
+        /// <summary>The Help page: the declared help sections, then the custom triggers and the methods; null when
+        /// there is none of them.</summary>
         public static UIElement BuildHelp(PageContext ctx)
         {
             if (ctx.Spec.Help.Count == 0 && ctx.Spec.Triggers.Count == 0 && ctx.Spec.Methods.Count == 0)
@@ -219,6 +227,7 @@ namespace UIFramework
         /// <summary>The name a trigger's Fire button asks the game under, followed by the trigger's code (the host
         /// block's UiTriggers.FireRequest).</summary>
         public const string FireRequest = "uiframework.trigger:";
+        /// <summary>The Tag of every trigger's Fire button, for the tests to find them by.</summary>
         public const string FireButtonTag = "uiframework.fire";
 
         /// <summary>What the game declared for the streamer's own actions, after its own help: the custom triggers
@@ -317,6 +326,9 @@ namespace UIFramework
 
         // ---- Messages -------------------------------------------------------------------------------------
 
+        /// <summary>The Messages page: a picker for the declared messages, the picked one's text with its placeholders,
+        /// and a chat preview with the sender switches; null when there are no messages. In the customise mode, the
+        /// page that edits the messages' layout instead.</summary>
         public static UIElement BuildMessages(PageContext ctx)
         {
             if (ctx.Customizing)
@@ -555,6 +567,8 @@ namespace UIFramework
             return text;
         }
 
+        /// <summary>Draws a message as chat shows it: the sender (the bot or your channel), then the text, coloured and in
+        /// italics as a /me (<paramref name="action"/>); a note in its place when the message is empty.</summary>
         public static void RenderChat(TextBlock target, string message, bool bot, bool action)
         {
             target.Inlines.Clear();
@@ -573,8 +587,10 @@ namespace UIFramework
 
         // ---- Log ------------------------------------------------------------------------------------------
 
+        /// <summary>The Log page, as <see cref="LogPage.Build"/> makes it.</summary>
         public static UIElement BuildLog(PageContext ctx) => LogPage.Build(ctx);
 
+        /// <summary>Streamer.bot's own log as a page, as <see cref="StreamerBotLogPage.Build"/> makes it.</summary>
         public static UIElement BuildStreamerBotLog(PageContext ctx) => StreamerBotLogPage.Build(ctx);
     }
 }

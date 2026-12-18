@@ -18,15 +18,19 @@ namespace UIFramework
     {
         /// <summary>What a layout file's <c>language</c> starts with when it names one of these.</summary>
         public const string CodePrefix = "own:";
+        /// <summary>What the file names of these languages start with; the slug and .json follow.</summary>
         public const string FilePrefix = "uiframework.lang.";
 
+        /// <summary>The file's full path; another one after <see cref="Rename"/>.</summary>
         public string Path { get; private set; }
         /// <summary>The name as the file carries it: lower case, letters and digits, '-' for everything else.</summary>
         public string Slug { get; private set; }
+        /// <summary>The file's JSON: <c>name</c>, <c>base</c> and the texts.</summary>
         public JObject Root { get; private set; } = new JObject();
         /// <summary>Why the file could not be read, or null. Such a language is not offered.</summary>
         public string Problem { get; private set; }
 
+        /// <summary>How the layout file's <c>language</c> names this one: <c>own:</c> and the slug.</summary>
         public string Code => CodePrefix + Slug;
 
         /// <summary>The name the picker shows; the file's own where it carries none.</summary>
@@ -105,6 +109,8 @@ namespace UIFramework
             return language;
         }
 
+        /// <summary>Writes the file, its folder too. Throws for a file that could not be read when the window opened
+        /// (<see cref="Problem"/>), so it is not written over.</summary>
         public void Save()
         {
             if (Problem != null)
@@ -129,6 +135,7 @@ namespace UIFramework
             return true;
         }
 
+        /// <summary>Deletes the file, where it is there.</summary>
         public void Delete() { if (File.Exists(Path)) File.Delete(Path); }
 
         // ---- The names the customise mode gives ---------------------------------------------------------

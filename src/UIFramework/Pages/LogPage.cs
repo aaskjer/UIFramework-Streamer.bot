@@ -19,6 +19,8 @@ namespace UIFramework
     /// </summary>
     public static class LogPage
     {
+        /// <summary>A result's colour by its words alone: WIN, JACKPOT, CORRECT, SOLVED or BLACKJACK success; LOSS, LOSE,
+        /// BUST, WRONG or FAIL muted; PUSH, TIE or DRAW warning; anything else accent; none when it is empty.</summary>
         public static PillStyle DefaultStyle(string outcome)
         {
             string text = (outcome ?? "").Trim().ToUpperInvariant();
@@ -43,6 +45,7 @@ namespace UIFramework
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         }
 
+        /// <summary>The styles a declaration (log.styles) may name.</summary>
         public static readonly string[] StyleNames = { "success", "warning", "muted", "accent", "none" };
 
         /// <summary>The style a declaration names: one of <see cref="StyleNames"/>.</summary>
@@ -82,6 +85,7 @@ namespace UIFramework
             return DefaultStyle(outcome);
         }
 
+        /// <summary>The log page; null when the host has no log.</summary>
         public static UIElement Build(PageContext ctx)
         {
             var spec = ctx.Spec.Log;

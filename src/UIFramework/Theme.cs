@@ -21,7 +21,10 @@ namespace UIFramework
         private static volatile bool _sharedDark, _sharedRainbow;
         private static Color? _sharedAccent;
 
+        /// <summary>Whether this thread's window is dark; where nothing was set, the last value set anywhere.</summary>
         public static bool IsDark { get => _dark ?? _sharedDark; set { _dark = value; _sharedDark = value; } }
+        /// <summary>Whether this thread's window runs the rainbow mode; where nothing was set, the last value set
+        /// anywhere.</summary>
         public static bool IsRainbow { get => _rainbow ?? _sharedRainbow; set { _rainbow = value; _sharedRainbow = value; } }
 
         /// <summary>An accent the user picked, or null for the default blue.</summary>
@@ -39,44 +42,75 @@ namespace UIFramework
             }
         }
 
+        /// <summary>The background of the pages and their tables.</summary>
         public static Color ContentBg => IsDark ? Color.FromRgb(36, 36, 36) : Colors.White;
+        /// <summary>A shade off the page's background, for frames, cards and a table's every other row.</summary>
         public static Color Surface => IsDark ? Color.FromRgb(52, 52, 52) : Color.FromRgb(243, 243, 243);
+        /// <summary>The background of a button, row or rail entry under the mouse.</summary>
         public static Color Hover => IsDark ? Color.FromRgb(60, 60, 60) : Color.FromRgb(236, 236, 236);
+        /// <summary>Thin borders and grid lines.</summary>
         public static Color Line => IsDark ? Color.FromRgb(60, 60, 60) : Color.FromRgb(226, 226, 226);
+        /// <summary>Borders that have to stand out: popups, outlined buttons, swatches.</summary>
         public static Color LineStrong => IsDark ? Color.FromRgb(92, 92, 92) : Color.FromRgb(196, 196, 196);
+        /// <summary>The colour of normal text and labels.</summary>
         public static Color TextColor => IsDark ? Color.FromRgb(235, 235, 235) : Color.FromRgb(28, 28, 28);
+        /// <summary>Secondary text, a step quieter than <see cref="TextColor"/>.</summary>
         public static Color SubColor => IsDark ? Color.FromRgb(178, 178, 178) : Color.FromRgb(86, 86, 86);
+        /// <summary>The quietest text: notes, counts, empty texts.</summary>
         public static Color MutedColor => IsDark ? Color.FromRgb(145, 145, 145) : Color.FromRgb(112, 112, 112);
+        /// <summary><see cref="TextColor"/> as a new brush.</summary>
         public static Brush LabelFg => new SolidColorBrush(TextColor);
+        /// <summary><see cref="SubColor"/> as a new brush.</summary>
         public static Brush SubFg => new SolidColorBrush(SubColor);
+        /// <summary><see cref="MutedColor"/> as a new brush.</summary>
         public static Brush MutedFg => new SolidColorBrush(MutedColor);
 
         /// <summary>The blue a window has while the user picked no accent.</summary>
         public static Color DefaultAccent => IsDark ? Color.FromRgb(96, 165, 250) : Color.FromRgb(37, 99, 235);
+        /// <summary>The accent in use: the user's, or the default blue.</summary>
         public static Color Accent => AccentOverride ?? DefaultAccent;
+        /// <summary>Text and links in the accent's colour, lighter in the dark theme and darker in the light one,
+        /// so they read.</summary>
         public static Color AccentText => AccentOverride.HasValue
             ? (IsDark ? Colours.Lighten(AccentOverride.Value, 0.35) : Colours.Darken(AccentOverride.Value, 0.15))
             : (IsDark ? Color.FromRgb(147, 197, 253) : Color.FromRgb(29, 78, 216));
+        /// <summary>A pale accent for backgrounds: accent pills, the customise bar.</summary>
         public static Color AccentSoft => AccentOverride.HasValue
             ? Colours.Mix(AccentOverride.Value, ContentBg, IsDark ? 0.72 : 0.82)
             : (IsDark ? Color.FromRgb(30, 58, 95) : Color.FromRgb(219, 234, 254));
+        /// <summary>The fill of a primary button: the user's accent, or the same blue in both themes.</summary>
         public static Color Primary => AccentOverride ?? Color.FromRgb(37, 99, 235);
+        /// <summary><see cref="Primary"/> under the mouse, a little darker.</summary>
         public static Color PrimaryHover => AccentOverride.HasValue ? Colours.Darken(AccentOverride.Value, 0.12) : Color.FromRgb(29, 78, 216);
+        /// <summary>The track of a switch that is off.</summary>
         public static Color ToggleOff => IsDark ? Color.FromRgb(98, 98, 98) : Color.FromRgb(189, 189, 189);
+        /// <summary>The pale green behind a success pill.</summary>
         public static Color SuccessSoft => IsDark ? Color.FromRgb(20, 83, 45) : Color.FromRgb(220, 252, 231);
+        /// <summary>The green of text that reports success, on its own or on <see cref="SuccessSoft"/>.</summary>
         public static Color SuccessText => IsDark ? Color.FromRgb(134, 239, 172) : Color.FromRgb(21, 128, 61);
+        /// <summary>The pale amber behind a warning pill.</summary>
         public static Color WarningSoft => IsDark ? Color.FromRgb(113, 63, 18) : Color.FromRgb(254, 243, 199);
+        /// <summary>The amber of text that warns, on its own or on <see cref="WarningSoft"/>.</summary>
         public static Color WarningText => IsDark ? Color.FromRgb(253, 230, 138) : Color.FromRgb(146, 64, 14);
+        /// <summary>Orange for what is not saved yet: the status line's count of changes, a page tab's dot.</summary>
         public static Color UnsavedText => IsDark ? Color.FromRgb(251, 146, 60) : Color.FromRgb(194, 65, 12);
+        /// <summary>The pale red behind a danger pill.</summary>
         public static Color DangerSoft => IsDark ? Color.FromRgb(105, 26, 26) : Color.FromRgb(254, 226, 226);
+        /// <summary>The red of text that reports a failure, on its own or on <see cref="DangerSoft"/>.</summary>
         public static Color DangerText => IsDark ? Color.FromRgb(252, 165, 165) : Color.FromRgb(185, 28, 28);
+        /// <summary>A strong red, the same in both themes, for fills: the problems badge, the update pill.</summary>
         public static Color Danger => Color.FromRgb(220, 38, 38);
 
+        /// <summary>The background of text boxes and dropdowns.</summary>
         public static Color InputBg => IsDark ? Color.FromRgb(48, 48, 48) : Colors.White;
+        /// <summary>The text and caret of text boxes and dropdowns.</summary>
         public static Color InputFg => IsDark ? Colors.White : Colors.Black;
+        /// <summary>The background of popups and dropdown lists.</summary>
         public static Color PopupBg => IsDark ? Color.FromRgb(44, 44, 44) : Colors.White;
+        /// <summary>The border of text boxes and dropdowns.</summary>
         public static Color InputBorder => IsDark ? Color.FromRgb(86, 86, 86) : Color.FromRgb(190, 190, 190);
 
+        /// <summary>Turns this thread's rainbow hue on by two degrees, once per tick of the rainbow mode.</summary>
         public static void RainbowTick()
         {
             _rainbowHue += 2.0;
@@ -84,6 +118,8 @@ namespace UIFramework
                 _rainbowHue -= 360.0;
         }
 
+        /// <summary>A brush in this thread's rainbow hue, turned on by <paramref name="offset"/> degrees
+        /// so neighbours differ.</summary>
         public static SolidColorBrush RainbowBrush(double offset)
         {
             double hue = (_rainbowHue + offset) % 360.0;
@@ -94,6 +130,7 @@ namespace UIFramework
     /// <summary>Colour arithmetic shared by the theme, the colour picker and the colour fields.</summary>
     public static class Colours
     {
+        /// <summary>An opaque colour from a hue in degrees (wrapped round), a saturation and a value (0 to 1).</summary>
         public static Color HsvToRgb(double h, double s, double v)
         {
             h = ((h % 360) + 360) % 360;
@@ -110,6 +147,7 @@ namespace UIFramework
             return Color.FromRgb((byte)Math.Round((r1 + m) * 255), (byte)Math.Round((g1 + m) * 255), (byte)Math.Round((b1 + m) * 255));
         }
 
+        /// <summary>A colour's hue in degrees (0 to 360), saturation and value (0 to 1); alpha is ignored.</summary>
         public static void RgbToHsv(Color c, out double h, out double s, out double v)
         {
             double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
@@ -185,14 +223,19 @@ namespace UIFramework
             }
         }
 
+        /// <summary>The red (0), green (1) or blue (2) part of a colour.</summary>
         public static int ChannelOf(Color colour, int channel) => channel == 0 ? colour.R : channel == 1 ? colour.G : colour.B;
 
+        /// <summary>The colour, opaque, with its red (0), green (1) or blue (2) part set to <paramref name="value"/>,
+        /// held to 0 to 255.</summary>
         public static Color WithChannel(Color colour, int channel, int value)
         {
             byte b = (byte)Math.Max(0, Math.Min(255, value));
             return Color.FromRgb(channel == 0 ? b : colour.R, channel == 1 ? b : colour.G, channel == 2 ? b : colour.B);
         }
 
+        /// <summary>An opaque colour between two: <paramref name="towardsB"/> 0 is <paramref name="a"/>, 1 is
+        /// <paramref name="b"/>, held to that range.</summary>
         public static Color Mix(Color a, Color b, double towardsB)
         {
             towardsB = Math.Max(0, Math.Min(1, towardsB));
@@ -202,7 +245,9 @@ namespace UIFramework
                 (byte)Math.Round(a.B + (b.B - a.B) * towardsB));
         }
 
+        /// <summary>The colour mixed towards white by <paramref name="amount"/>, from 0 to 1.</summary>
         public static Color Lighten(Color c, double amount) => Mix(c, Colors.White, amount);
+        /// <summary>The colour mixed towards black by <paramref name="amount"/>, from 0 to 1.</summary>
         public static Color Darken(Color c, double amount) => Mix(c, Colors.Black, amount);
     }
 }

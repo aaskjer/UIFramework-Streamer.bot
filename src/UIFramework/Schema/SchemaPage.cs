@@ -22,6 +22,7 @@ namespace UIFramework
         public string Row;
         /// <summary>Which line of sections it is on, counted from 0, and how many sections that line holds.</summary>
         public int Line, Columns = 1;
+        /// <summary>The fields under the heading, in the page's order.</summary>
         public readonly List<Setting> Fields = new List<Setting>();
     }
 
@@ -36,6 +37,8 @@ namespace UIFramework
         // A time of day is as short as a number and lines up with them.
         private static readonly HashSet<string> NumberKinds = new HashSet<string> { "int", "long", "double", "percent", "duration", "time" };
 
+        /// <summary>A page without tabs: its settings in a scroll viewer, in the customise mode each in a draggable
+        /// frame. A field dropped on it moves to <paramref name="pageId"/>, or to the first setting's page.</summary>
         public static UIElement Build(PageContext ctx, List<Setting> settings, string pageId = null)
         {
             var page = Ui.PageStack();
@@ -346,6 +349,8 @@ namespace UIFramework
             return (label ?? "").TrimEnd().EndsWith(tail, StringComparison.OrdinalIgnoreCase) ? label : label + " " + tail;
         }
 
+        /// <summary>The control for one setting, by its kind (text only when it is read-only), with its tooltip or help
+        /// line; once the page is built, <c>requires</c> greys it out and <c>showWhen</c> hides it.</summary>
         public static FrameworkElement Render(PageContext ctx, Setting s)
         {
             var f = ctx.Fields;
@@ -1141,6 +1146,12 @@ namespace UIFramework
         /// <remarks>The game is asked off the window's thread (<see cref="Patient"/>): an answer that takes its time
         /// leaves the window usable, with the button greyed until it is there. No answer at all (the settings action's
         /// marker) is shown as a failure, not as "done".</remarks>
+        /// <param name="ctx">The page's context: the host, the values, the footer.</param>
+        /// <param name="s">The setting asked about; its key goes to the host.</param>
+        /// <param name="label">The setting's label, for the lines that name it.</param>
+        /// <param name="panel">The box the answer goes into; null puts it in the footer.</param>
+        /// <param name="current">Whether this is still the latest question; false drops its answer.</param>
+        /// <param name="button">Greyed while the question is out, or null.</param>
         /// <param name="done">Called once the question is no longer out: answered, failed, or never asked.</param>
         private static void Ask(PageContext ctx, Setting s, string label, StackPanel panel, Func<bool> current = null, Button button = null, Action done = null)
         {

@@ -22,6 +22,8 @@ namespace UIFramework
         /// <summary>"owner/repo" on GitHub. Gives the repository link, the releases link and the update check.</summary>
         public string GitHubRepo;
 
+        /// <summary>The project's logo as a URL (<c>logo</c>): the window's icon and the picture on the About page;
+        /// null for none.</summary>
         public string LogoUrl;
 
         /// <summary>Prefix for every log line the framework writes for this host: "[Blackjack Game/Settings]".</summary>
@@ -33,8 +35,11 @@ namespace UIFramework
         /// <summary>Every setting with its default. The window reads a missing key from here, Reset writes these.</summary>
         public JObject Defaults = new JObject();
 
+        /// <summary>The window's size as it opens, and the least it can be made.</summary>
         public double Width = 620, Height = 720, MinWidth = 560, MinHeight = 560;
 
+        /// <summary>The pages in the rail's order, each with its builder: what <see cref="Resolve"/> makes of
+        /// <see cref="SpecPages"/>, or what a host in code adds itself.</summary>
         public readonly List<PageSpec> Pages = new List<PageSpec>();
 
         /// <summary>Pages as the spec JSON names them; <see cref="Resolve"/> turns them into <see cref="Pages"/>.</summary>
@@ -63,6 +68,8 @@ namespace UIFramework
 
         /// <summary>Old key to canonical key, for the store's migration on load.</summary>
         public readonly Dictionary<string, string> Aliases = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>Old key to the factor its value is multiplied with on the move: a fraction that became a percent
+        /// has 100.</summary>
         public readonly Dictionary<string, double> AliasFactors = new Dictionary<string, double>(StringComparer.Ordinal);
         /// <summary>An old key two or more settings share (one old switch that became two): the further canonical keys.</summary>
         public readonly Dictionary<string, List<string>> AliasesShared = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -97,12 +104,16 @@ namespace UIFramework
         /// a host still on its old names sets its own.</summary>
         public SenderKeys Senders = new SenderKeys();
 
+        /// <summary>The About page's credits, sections and links.</summary>
         public AboutSpec About = new AboutSpec();
+        /// <summary>The Log page: the files it reads, its columns, filters and colours.</summary>
         public LogSpec Log = new LogSpec();
 
         /// <summary>Streamer.bot's own log as a page (<c>window.streamerBotLog</c>, <see cref="StreamerBotLogPage"/>),
         /// for a project that logs there instead of writing a file of its own.</summary>
         public readonly StreamerBotLogSpec SbLog = new StreamerBotLogSpec();
+        /// <summary>The Help page's sections, in order (<c>window.help</c>). Without a section, a trigger or a method
+        /// there is no Help page.</summary>
         public readonly List<HelpSection> Help = new List<HelpSection>();
         /// <summary>The game's custom triggers (schema: window.triggers): listed on the Help page, each with a button
         /// that has the game fire it with its sample values.</summary>
@@ -141,7 +152,11 @@ namespace UIFramework
 
         /// <summary>Kept after <see cref="Entry.Prepare"/>, so the shell can resolve again after a layout change.</summary>
         public Schema Schema;
+        /// <summary>The conventions in the window's language, the project's and the user's own texts laid over them;
+        /// set by <see cref="Entry.Prepare"/>.</summary>
         public Conventions Conventions;
+        /// <summary>The user's layout file (uiframework.layout.json), as <see cref="Entry.Prepare"/> or the shell
+        /// loaded it.</summary>
         public LayoutFile Layout;
 
         /// <summary>The settings action is one from before 0.4.0, which reads the layout file next to the settings
@@ -194,13 +209,19 @@ namespace UIFramework
         /// it) and again from the header's ? button. Empty: no tour, no button.</summary>
         public readonly List<TourStop> Tour = new List<TourStop>();
 
+        /// <summary>The repository on GitHub, from <see cref="GitHubRepo"/>; null without one.</summary>
         public string RepoUrl => string.IsNullOrEmpty(GitHubRepo) ? null : "https://github.com/" + GitHubRepo;
+        /// <summary>The repository's releases page; null without a repository.</summary>
         public string ReleasesUrl => RepoUrl == null ? null : RepoUrl + "/releases";
     }
 
+    /// <summary>A page of the rail as the window shows it: its id, its title and glyph in the window's language, and
+    /// what builds its content.</summary>
     public sealed class PageSpec
     {
+        /// <summary>The page's id: a standard page's (messages, log, sblog, help, about) or the project's own.</summary>
         public string Id;
+        /// <summary>The title in the rail and over the page, in the window's language.</summary>
         public string Title;
         /// <summary>An emoji for the rail.</summary>
         public string Glyph;
@@ -219,8 +240,11 @@ namespace UIFramework
         /// <summary>The page's own preview button, shown on a tab without one of its own; null for none.</summary>
         public SpecPreview Preview;
 
+        /// <summary>An empty page, to fill field by field.</summary>
         public PageSpec() { }
 
+        /// <summary>A page with its id, title, rail glyph and builder; <paramref name="bottom"/> docks it at the foot of
+        /// the rail.</summary>
         public PageSpec(string id, string title, string glyph, Func<PageContext, UIElement> build, bool bottom = false)
         {
             Id = id; Title = title; Glyph = glyph; Build = build; Bottom = bottom;
@@ -231,7 +255,9 @@ namespace UIFramework
     /// button (its own, else the page's), or null.</summary>
     public sealed class PageTab
     {
+        /// <summary>The tab's id, and its title in the window's language.</summary>
         public string Id, Title;
+        /// <summary>The tab's preview button, else the page's; null for none.</summary>
         public SpecPreview Preview;
     }
 
@@ -240,6 +266,7 @@ namespace UIFramework
     /// middle of the window. Title and text null: the framework's own for that part, in the window's language.</summary>
     public sealed class TourStop
     {
+        /// <summary>What the stop points at, and its title and text as declared (null: the framework's own).</summary>
         public string Target, Title, Text;
         /// <summary>The user may use the ringed part while the stop is up ("Try it yourself"): press the button,
         /// type into the field. Means nothing for a note in the middle.</summary>
@@ -250,15 +277,23 @@ namespace UIFramework
         public static readonly string[] Parts =
             { "start", "end", "rail", "save", "saveExit", "cancel", "status", "reset", "resetPage", "theme", "customise", "tour", "search" };
 
+        /// <summary>An empty stop, to fill field by field.</summary>
         public TourStop() { }
+        /// <summary>A stop at <paramref name="target"/>; a title or text left out is the framework's own.</summary>
         public TourStop(string target, string title = null, string text = null) { Target = target; Title = title; Text = text; }
     }
 
+    /// <summary>The setting keys behind the sender switches on the Messages page (<c>window.senders</c>); null takes a
+    /// switch off the page.</summary>
     public sealed class SenderKeys
     {
+        /// <summary>The switch that sends the messages from the bot account.</summary>
         public string UseBot = "useBot";
+        /// <summary>The switch that sends the messages as /me (Twitch only).</summary>
         public string SendAction = "sendAction";
+        /// <summary>The bot account switch for the messages of <see cref="CooldownGroup"/>.</summary>
         public string CooldownUseBot = "cooldownUseBot";
+        /// <summary>The /me switch for the messages of <see cref="CooldownGroup"/>.</summary>
         public string CooldownSendAction = "cooldownSendAction";
         /// <summary>The group name in <see cref="MessageDef.Group"/> whose messages use the cooldown senders, as the game
         /// declares it.</summary>
@@ -274,9 +309,13 @@ namespace UIFramework
         public string NumberSeparator = "numberSeparator";
     }
 
+    /// <summary>A message template on the Messages page: where it sits in the picker, its setting, and the
+    /// placeholders it offers.</summary>
     public sealed class MessageDef
     {
+        /// <summary>The group it sits under in the picker, its setting key, its label and its help.</summary>
         public string Group, Key, Label, Help;
+        /// <summary>The placeholders it offers as chips, by name ("user", not "{user}").</summary>
         public string[] Tokens = new string[0];
         /// <summary>The message writes its placeholders as %name% instead of {name} (placeholderStyle "percent").</summary>
         public bool Percent;
@@ -287,8 +326,10 @@ namespace UIFramework
         /// <summary>A placeholder as this message's text carries it: {user}, or %user%.</summary>
         public string Placeholder(string token) => TokenStyle.Write(token, Percent);
 
+        /// <summary>An empty message, to fill field by field.</summary>
         public MessageDef() { }
 
+        /// <summary>A message with its group, key, label, help and placeholders; null placeholders are none.</summary>
         public MessageDef(string group, string key, string label, string help, params string[] tokens)
         {
             Group = group; Key = key; Label = label; Help = help; Tokens = tokens ?? new string[0];
@@ -299,6 +340,7 @@ namespace UIFramework
     /// so (placeholderStyle "percent", on the window or on a single message).</summary>
     public static class TokenStyle
     {
+        /// <summary>The two styles as declared: braces for {name}, percent for %name%.</summary>
         public const string Braces = "braces", Percent = "percent";
 
         /// <summary>Whether a declared style is the percent one; anything else, and none, is braces.</summary>
@@ -307,6 +349,7 @@ namespace UIFramework
         /// <summary>Whether a declared style is one there is: none, braces or percent.</summary>
         public static bool Known(string style) => string.IsNullOrWhiteSpace(style) || IsPercent(style) || string.Equals(style.Trim(), Braces, StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>A placeholder in the given style: {token}, or %token% with <paramref name="percent"/>.</summary>
         public static string Write(string token, bool percent) => percent ? "%" + token + "%" : "{" + token + "}";
 
         /// <summary>The names a text uses as placeholders in its style, each once, in order.</summary>
@@ -315,6 +358,8 @@ namespace UIFramework
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct();
     }
 
+    /// <summary>What the About page shows besides the project's name, version and logo: credits, sections and
+    /// links.</summary>
     public sealed class AboutSpec
     {
         /// <summary>The game's credits under its name ("Blackjack by …"); none unless the game says so.</summary>
@@ -330,9 +375,12 @@ namespace UIFramework
         public bool ShowStreamerBotLink = true;
     }
 
+    /// <summary>A link on the About page: the text it shows and the address it opens.</summary>
     public sealed class Link
     {
+        /// <summary>The text shown and the address it opens.</summary>
         public string Text, Url;
+        /// <summary>A link that shows <paramref name="text"/> and opens <paramref name="url"/>.</summary>
         public Link(string text, string url) { Text = text; Url = url; }
     }
 
@@ -341,28 +389,43 @@ namespace UIFramework
     /// (a method).</summary>
     public sealed class Declared
     {
+        /// <summary>Its name, the code a trigger fires under (none for a method), and what it is for.</summary>
         public string Name, Code, What;
+        /// <summary>Its arguments in order: each one's name with a sample value (a trigger) or what it is (a
+        /// method).</summary>
         public readonly List<(string Name, string Text)> Args = new List<(string Name, string Text)>();
     }
 
     /// <summary>A heading with notes, command rows and links, for the Help and About pages.</summary>
     public sealed class HelpSection
     {
+        /// <summary>The heading; null or empty shows none.</summary>
         public string Heading;
+        /// <summary>The section's lines, in order.</summary>
         public readonly List<HelpLine> Lines = new List<HelpLine>();
 
+        /// <summary>A section under <paramref name="heading"/>, without lines yet.</summary>
         public HelpSection(string heading) { Heading = heading; }
 
+        /// <summary>Adds a note; returns the section, for the next line.</summary>
         public HelpSection Note(string text) { Lines.Add(new HelpLine { Note = text }); return this; }
+        /// <summary>Adds a command row: the command, then what it does. Returns the section.</summary>
         public HelpSection Command(string command, string what) { Lines.Add(new HelpLine { Command = command, What = what }); return this; }
+        /// <summary>Adds a link that shows <paramref name="text"/> and opens <paramref name="url"/>. Returns the
+        /// section.</summary>
         public HelpSection Link(string text, string url) { Lines.Add(new HelpLine { LinkText = text, Url = url }); return this; }
         /// <summary>Text redrawn from the live controls whenever the page is shown.</summary>
         public HelpSection Live(Func<PageContext, IEnumerable<string>> notes) { Lines.Add(new HelpLine { Live = notes }); return this; }
     }
 
+    /// <summary>One line of a <see cref="HelpSection"/>: a note, a command row, a link or live notes, by which of its
+    /// fields is set.</summary>
     public sealed class HelpLine
     {
+        /// <summary>A note's text; a command and what it does; a link's text and address. Only those of the line's
+        /// kind are set.</summary>
         public string Note, Command, What, LinkText, Url;
+        /// <summary>Notes redrawn from the live controls whenever the page is shown.</summary>
         public Func<PageContext, IEnumerable<string>> Live;
     }
 
@@ -372,15 +435,19 @@ namespace UIFramework
     {
         /// <summary>The window declares the page.</summary>
         public bool Declared;
+        /// <summary>The texts a line has to hold one of, whatever the case; empty takes every line.</summary>
         public readonly List<string> Match = new List<string>();
         /// <summary>False: a line may run past the table's width, under a horizontal scrollbar. Otherwise the columns
         /// stay within it, and a line too long ends in an ellipsis (the box under the list has all of it).</summary>
         public bool? FitWidth;
         /// <summary>Another folder than Streamer.bot's (a test, the preview); null for <c>logs</c> beside Streamer.bot.</summary>
         public string Folder;
+        /// <summary>The folder the page reads: <see cref="Folder"/>, else <c>logs</c> beside Streamer.bot.</summary>
         public string FullFolder => Folder ?? System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
     }
 
+    /// <summary>The Log page: the host's log files, the columns and filters the page shows, and how it colours the
+    /// results.</summary>
     public sealed class LogSpec
     {
         /// <summary>Opened by the folder button, watched for new entries. Null hides the button. Relative to the
@@ -390,6 +457,8 @@ namespace UIFramework
         /// follows. Null watches every file in the folder.</summary>
         public string Files;
 
+        /// <summary><see cref="Folder"/> as a full path, a relative one beside Streamer.bot; null when there is none
+        /// or it is no path.</summary>
         public string FullFolder
         {
             get
@@ -403,10 +472,13 @@ namespace UIFramework
         public readonly List<LogColumn> Columns = new List<LogColumn>();
         /// <summary>Values for the Result filter, in order. Empty: built from the entries.</summary>
         public readonly List<string> Results = new List<string>();
+        /// <summary>Values for the Platform filter, in order.</summary>
         public readonly List<string> Platforms = new List<string> { "twitch", "youtube", "kick" };
         /// <summary>The bool setting behind "Write a log file per day". Null hides the switch.</summary>
         public string WriteLogKey;
+        /// <summary>The label of the switch behind <see cref="WriteLogKey"/>.</summary>
         public string WriteLogLabel = "Write a log file per day";
+        /// <summary>That switch's help; null for none.</summary>
         public string WriteLogHelp;
         /// <summary>Null: the framework's own text, in its language.</summary>
         public string EmptyText;
@@ -426,24 +498,50 @@ namespace UIFramework
         public Func<string, string> Outcome;
     }
 
+    /// <summary>A column of the Log page after Time and Result: its header and the field of the line it shows.</summary>
     public sealed class LogColumn
     {
+        /// <summary>The header (a declared text, translated), and the field it shows (<see cref="LogEntry.Field"/>:
+        /// "Word,Word was" names several, the first the line has is shown).</summary>
         public string Header, Field;
+        /// <summary>A column headed <paramref name="header"/> that shows <paramref name="field"/>.</summary>
         public LogColumn(string header, string field) { Header = header; Field = field; }
     }
 
-    public enum PillStyle { Success, Warning, Muted, Accent, None, Danger }
+    /// <summary>The colours of a pill: a result on the Log page, a level in Streamer.bot's log, a pill in the header,
+    /// the tone of an answer.</summary>
+    public enum PillStyle
+    {
+        /// <summary>Green: a win, a switch that is on.</summary>
+        Success,
+        /// <summary>Amber: a push, a tie, something to look at.</summary>
+        Warning,
+        /// <summary>Grey: a loss, a switch that is off.</summary>
+        Muted,
+        /// <summary>The theme's accent colour.</summary>
+        Accent,
+        /// <summary>No ground, the text in grey.</summary>
+        None,
+        /// <summary>Red: an error.</summary>
+        Danger
+    }
 
     /// <summary>One line of the host's log. <see cref="LogEntry.Parse"/> reads the games' format:
     /// "[yyyy-MM-dd HH:mm:ss] RESULT | User: name | Platform: twitch | Bet: 100 | ...".</summary>
     public sealed class LogEntry
     {
         // Properties, not fields: the Log page's grid binds to them.
+        /// <summary>When the line was written; <see cref="DateTime.MinValue"/> where it has no time that reads.</summary>
         public DateTime Timestamp { get; set; }
+        /// <summary>The result after the time, "WIN" or "DUEL WIN"; empty for a line not in the format.</summary>
         public string Result { get; set; } = "";
+        /// <summary>The user, from "User: name".</summary>
         public string User { get; set; } = "";
+        /// <summary>The platform, from "Platform: twitch".</summary>
         public string Platform { get; set; } = "";
+        /// <summary>The whole line as read.</summary>
         public string Raw { get; set; } = "";
+        /// <summary>Every other "Key: value" segment, by key, whatever the case.</summary>
         public Dictionary<string, string> Fields { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>A field by its key; "Word,Word was" names several, and the first one the line has is shown.</summary>
@@ -465,6 +563,7 @@ namespace UIFramework
             return Fields.TryGetValue(name, out var found) ? found : "";
         }
 
+        /// <summary>Result, user, platform, whole line and fields in lower case, for the Log page's search.</summary>
         public string SearchBlob
         {
             get
@@ -475,6 +574,8 @@ namespace UIFramework
             }
         }
 
+        /// <summary>Reads one line. One that does not start with a time in brackets, or has nothing after it, is kept
+        /// as <see cref="Raw"/> alone.</summary>
         public static LogEntry Parse(string line)
         {
             var entry = new LogEntry { Timestamp = DateTime.MinValue, Raw = line ?? "" };
@@ -518,6 +619,8 @@ namespace UIFramework
     /// or (without a page) wherever a section of that name is.</summary>
     public sealed class SectionTitle
     {
+        /// <summary>The section's declared name, the page it is kept to (null: every page), the other heading and the
+        /// condition it reads so under.</summary>
         public string Name, Page, Title, When;
     }
 
@@ -525,9 +628,13 @@ namespace UIFramework
     /// the condition it says it under (none: always).</summary>
     public sealed class PillState
     {
+        /// <summary>The condition (as <c>showWhen</c> writes one; null: always), the text, the tone and the tooltip, as
+        /// declared.</summary>
         public string When, Text, Tone, Tooltip;
+        /// <summary><see cref="When"/> read into its comparisons (<see cref="Requirement.Parse"/>).</summary>
         public List<Requirement.Part> Parts = new List<Requirement.Part>();
 
+        /// <summary>The tone as a style: ok/success green, warn/warning amber, accent; anything else muted.</summary>
         public PillStyle Style
         {
             get
@@ -554,11 +661,13 @@ namespace UIFramework
         public List<PillState> States;
         /// <summary>For a pill of several states: the tooltip of the state it shows now.</summary>
         public Func<PageContext, string> ReadTooltip;
+        /// <summary>The tooltip in the window's language, as the schema's resolve words <see cref="Declared"/>.</summary>
         public string Tooltip;
         /// <summary>The tooltip as declared; <see cref="Tooltip"/> is it in the window's language.</summary>
         public readonly string Declared;
         /// <summary>Returns text and style; null text hides the pill.</summary>
         public Func<PageContext, (string Text, PillStyle Style)> Read;
+        /// <summary>A pill with its tooltip as declared and what it reads from the window (<see cref="Read"/>).</summary>
         public HeaderPill(string tooltip, Func<PageContext, (string, PillStyle)> read) { Tooltip = tooltip; Declared = tooltip; Read = read; }
     }
 }

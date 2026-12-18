@@ -73,19 +73,33 @@ namespace UIFramework
     /// <summary>A hooks implementation that does nothing, for previews and hosts without extras.</summary>
     public class NoHooks : IHostHooks
     {
+        /// <summary>Does nothing.</summary>
         public virtual void OnSaved(JObject settings) { }
+        /// <summary>Null: no status line.</summary>
         public virtual string Test(string name, JObject settings) => null;
+        /// <summary>Null: no page of its own.</summary>
         public virtual FrameworkElement BuildPage(string pageId, PageContext context) => null;
+        /// <summary>Null: no Log page.</summary>
         public virtual IEnumerable<LogEntry> ReadLog() => null;
+        /// <summary>Null: the table shows its empty text.</summary>
         public virtual string ReadTable(string key) => null;
+        /// <summary>Null: only the global 7TV, BTTV and FFZ sets.</summary>
         public virtual string EmoteSources() => null;
+        /// <summary>Null: nothing to say before a save.</summary>
         public virtual string Validate(JObject settings) => null;
+        /// <summary>Null: nothing to suggest.</summary>
         public virtual string Groups() => null;
+        /// <summary>Null: the project names no options.</summary>
         public virtual string Options(string key, JObject settings) => null;
+        /// <summary>False: a setting kept in a global is shown locked.</summary>
         public virtual bool HasGlobals => false;
+        /// <summary>Null: no global.</summary>
         public virtual string GetGlobal(string name) => null;
+        /// <summary>False: nothing is written.</summary>
         public virtual bool SetGlobal(string name, string value) => false;
+        /// <summary>Null: every watched action counts as enabled.</summary>
         public virtual string ActionStates(string ids) => null;
+        /// <summary>False: nothing is switched.</summary>
         public virtual bool SetAction(string id, bool enabled) => false;
     }
 }

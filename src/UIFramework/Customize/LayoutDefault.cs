@@ -15,6 +15,7 @@ namespace UIFramework
     /// </summary>
     public static class LayoutDefault
     {
+        /// <summary>The file's name, beside the layout file.</summary>
         public const string FileName = "uiframework.layout.default.json";
 
         /// <summary>The window as the spec has it after a resolve without the user's layout. <paramref name="language"/>:

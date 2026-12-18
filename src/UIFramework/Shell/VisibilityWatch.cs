@@ -15,6 +15,8 @@ namespace UIFramework
     /// </summary>
     public static class VisibilityWatch
     {
+        /// <summary>Binds the target's visibility: shown while any source is, collapsed when none is. No sources: the
+        /// target is left as it is.</summary>
         public static void ShowWhileAnyVisible(FrameworkElement target, IEnumerable<FrameworkElement> sources)
         {
             var binding = new MultiBinding { Converter = AnyVisible.Instance, Mode = BindingMode.OneWay };

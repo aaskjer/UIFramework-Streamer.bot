@@ -54,6 +54,10 @@ namespace UIFramework
         /// <summary>Marks the line of a failure, so the next answer does not keep it.</summary>
         private const string Failure = "action-failed";
 
+        /// <param name="panel">The panel the answer is drawn in.</param>
+        /// <param name="result">The action's answer: plain text or a JSON object.</param>
+        /// <param name="hooks">The host, asked for its emote sources where the answer shows emotes; null: none
+        /// asked.</param>
         /// <param name="failed">The text says what went wrong: it is shown in the colour of a failure.</param>
         public static void Render(StackPanel panel, string result, IHostHooks hooks = null, bool failed = false)
         {

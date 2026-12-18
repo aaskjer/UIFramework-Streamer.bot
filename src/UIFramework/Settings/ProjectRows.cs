@@ -18,10 +18,12 @@ namespace UIFramework
     {
         /// <summary>In front of the list's key: the request for its rows, and the one that hands them back.</summary>
         public const string RowsRequest = "uiframework.rows:";
+        /// <summary>In front of the list's key: the request that hands the rows back on Save.</summary>
         public const string SaveRequest = "uiframework.saveRows:";
         /// <summary>Behind the list's key in the values of a save: the rows the window was given.</summary>
         public const string LoadedSuffix = "@loaded";
 
+        /// <summary>Whether a setting is such a list: a <c>list</c> with a <c>rowsFrom</c>, "" included.</summary>
         public static bool Applies(Setting setting) => setting != null && setting.Kind == "list" && setting.RowsFrom != null;
 
         /// <summary>The rows in the project's answer, <c>{ "rows": [ … ] }</c>; null with the reason when it holds none:

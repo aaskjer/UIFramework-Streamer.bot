@@ -23,6 +23,7 @@ namespace UIFramework
         /// <summary>A number range of whole numbers.</summary>
         public bool Whole = true;
 
+        /// <summary>A slider in the theme's look that snaps to its ticks and jumps to where it is clicked.</summary>
         public OptionSlider()
         {
             IsSnapToTickEnabled = true;
@@ -74,6 +75,7 @@ namespace UIFramework
             }
         }
 
+        /// <summary><see cref="Stored"/> as text, the same on every Windows: a number with a point, never a comma.</summary>
         public string StoredText => FieldBinding.Invariant(Stored);
 
         /// <summary>Moves the slider to a stored value: a stop's value or index, or a number within the range. A kept
@@ -126,6 +128,8 @@ namespace UIFramework
 
         private string _said;
 
+        /// <summary>Raises ValueChanged, and tells a screen reader when <see cref="ShownText"/> changes (a slider over
+        /// stops).</summary>
         protected override void OnValueChanged(double oldValue, double newValue)
         {
             base.OnValueChanged(oldValue, newValue);
@@ -136,6 +140,7 @@ namespace UIFramework
             UIElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, before ?? "", shown);
         }
 
+        /// <summary>A peer that says the caption of a stop, not its index.</summary>
         protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
         /// <summary>A slider over stops says the stop's caption ("Medium"), not its index ("1"): the Value pattern

@@ -9,13 +9,18 @@ namespace UIFramework
     /// <summary>A page as the spec names it, before the schema fills it. See docs/Schema.md, "The window".</summary>
     public sealed class SpecPage
     {
+        /// <summary>The page's id: a standard page's (messages, log, sblog, help, about) or the project's own.</summary>
         public string Id;
+        /// <summary>The title as declared; null: the conventions' title for the id, else the id made readable.</summary>
         public string Title;
+        /// <summary>An emoji or a conventions icon name (gear, dice, coins …); null: the conventions' icon for the id,
+        /// else a dot.</summary>
         public string Icon;
         /// <summary>Keys or wildcard patterns ("overlay*") this page claims, in order.</summary>
         public readonly List<string> Fields = new List<string>();
         /// <summary>Built by the host (IHostHooks.BuildPage), not from the schema.</summary>
         public bool Custom;
+        /// <summary>At the foot of the rail, above Help, Log and About (<c>bottom</c>).</summary>
         public bool Bottom;
         /// <summary>The page's tabs as declared, in order (UiPage.Tabs); empty for a page without.</summary>
         public readonly List<SpecTab> Tabs = new List<SpecTab>();
@@ -27,8 +32,11 @@ namespace UIFramework
     /// its preview button.</summary>
     public sealed class SpecTab
     {
+        /// <summary>The tab's id and its title, as declared.</summary>
         public string Id, Title;
+        /// <summary>Keys or wildcard patterns this tab claims, in order.</summary>
         public readonly List<string> Fields = new List<string>();
+        /// <summary>The tab's own preview button, or null.</summary>
         public SpecPreview Preview;
     }
 
@@ -36,6 +44,7 @@ namespace UIFramework
     /// and its tooltip.</summary>
     public sealed class SpecPreview
     {
+        /// <summary>The name the project is asked with, the button's text and its tooltip.</summary>
         public string Name, Title, Help;
 
         /// <summary>A preview as the schema writes it, <c>{ "name", "title", "help" }</c>; null for anything that is none.
@@ -58,7 +67,9 @@ namespace UIFramework
     /// and the ids of its pages in the order the rail shows them.</summary>
     public sealed class PageGroup
     {
+        /// <summary>The group's id and its heading.</summary>
         public string Id, Title;
+        /// <summary>The ids of its pages, in order.</summary>
         public readonly List<string> Pages = new List<string>();
     }
 
@@ -68,6 +79,7 @@ namespace UIFramework
     /// </summary>
     public static class SpecJson
     {
+        /// <summary>Reads a window declaration from its JSON text; empty text gives a window of defaults.</summary>
         public static WindowSpec Parse(string json, string settingsPath = null) => Parse(Root(json), settingsPath);
 
         /// <summary>The spec JSON as an object; empty text is an empty object.</summary>
@@ -76,6 +88,9 @@ namespace UIFramework
             return string.IsNullOrWhiteSpace(json) ? new JObject() : JsonText.Object(json);
         }
 
+        /// <summary>Reads a window declaration (docs/Schema.md, "The window"); <paramref name="settingsPath"/>, where
+        /// given, wins over its <c>settingsFile</c>. What cannot be read is named in
+        /// <see cref="WindowSpec.ReadProblems"/>.</summary>
         public static WindowSpec Parse(JObject root, string settingsPath = null)
         {
             var spec = new WindowSpec

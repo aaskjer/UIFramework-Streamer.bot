@@ -32,7 +32,9 @@ namespace UIFramework
     /// </summary>
     public static class UpdateNotices
     {
+        /// <summary>How old an answer from GitHub may get before it is asked again.</summary>
         public static readonly TimeSpan CheckEvery = TimeSpan.FromHours(12);
+        /// <summary>How long after a failed check it is tried again.</summary>
         public static readonly TimeSpan RetryAfterFailure = TimeSpan.FromHours(1);
         /// <summary>How long after the first game of a Streamer.bot run the notice waits, so every game that starts with
         /// Streamer.bot has told which version it runs.</summary>
@@ -44,6 +46,7 @@ namespace UIFramework
         /// named in lib/v3 too: from 3.0.0 on a release's minHostStub alone says which settings action may take it.</summary>
         public const int LastLine = 3;
 
+        /// <summary>The latest.json of a major version's line: lib/v1, lib/v2, and lib/v3 for 3 and every later one.</summary>
         public static string LatestUrlOf(int major) =>
             "https://raw.githubusercontent.com/" + FrameworkRepo + "/main/lib/v" + Math.Min(major, LastLine) + "/latest.json";
 
@@ -62,15 +65,21 @@ namespace UIFramework
             "https://github.com/" + repo + "/releases" + (string.IsNullOrWhiteSpace(tag) ? "" : "/tag/" + tag);
 
         // ---- What tests change: the shared file's folder, how a URL is fetched, the clock, the run, background checks. ----
+        /// <summary>The UIFramework folder in Streamer.bot's: the shared file, loader.json and lib\ lie in it.</summary>
         public static string Folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UIFramework");
+        /// <summary>Fetches a URL's body; throws when it cannot.</summary>
         public static Func<string, string> Fetch = FetchFromWeb;
+        /// <summary>The clock, in UTC.</summary>
         public static Func<DateTime> Now = () => DateTime.UtcNow;
+        /// <summary>The id of this Streamer.bot run; by default the process id and its start time.</summary>
         public static Func<string> Session = ProcessStart;
+        /// <summary>Whether a check runs on its own task; false runs it before the caller goes on.</summary>
         public static bool InBackground = true;
 
         private static readonly object Gate = new object();
         private static readonly HashSet<string> Running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>The shared file, updates.json in <see cref="Folder"/>.</summary>
         public static string StatePath => Path.Combine(Folder, "updates.json");
 
         /// <summary>
@@ -254,6 +263,13 @@ namespace UIFramework
 
         /// <summary>The window, when it opens: the game and the version that runs, for this run's notice, and the
         /// version of its settings action, so a release that needs a newer one can be said.</summary>
+        /// <param name="host">The extension's host id ("hangman"); without one nothing is entered.</param>
+        /// <param name="title">Its name as the notice should read it.</param>
+        /// <param name="version">The version that runs ("v13.1.1").</param>
+        /// <param name="releases">Its GitHub repository; null: no notice for the extension itself.</param>
+        /// <param name="settingsFile">Its settings file; the layout file beside it says whether it wants notices.</param>
+        /// <param name="stubVersion">The version of its settings action; empty keeps the one entered before.</param>
+        /// <param name="options">Its <c>UiWindow.Updates</c> as JSON, as for <see cref="DueJson"/>.</param>
         /// <param name="language">The language the game fixes for its window (<c>UiWindow.InLanguage</c>), null when it
         /// fixes none. The game's notice is in that language, also on later starts: the game's Init() does not say it.</param>
         public static void Register(string host, string title, string version, string releases, string settingsFile, string stubVersion, string options = null, string language = null)

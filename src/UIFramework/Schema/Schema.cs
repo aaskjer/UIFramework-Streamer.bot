@@ -13,8 +13,12 @@ namespace UIFramework
     /// </summary>
     public sealed class Schema
     {
+        /// <summary>The project's id (<c>host</c>, "blackjack"); a window that declares no title is called after it.</summary>
         public string Host = "";
+        /// <summary>The project's version (<c>version</c>); the window's, where the window names none.</summary>
         public string Version = "";
+        /// <summary>The settings file (<c>settingsFile</c>), relative to the Streamer.bot folder or rooted: the settings
+        /// action opens the window on it.</summary>
         public string SettingsFile = "";
         /// <summary>The window as the host declares it beside its settings (title, pages, help, about, log). Null
         /// when it declares none: the window is then named after the host, its pages the ones the settings name.</summary>
@@ -26,6 +30,7 @@ namespace UIFramework
         /// <summary>The game's own translations by language code, in the shape of a conventions language file
         /// (<c>keys</c>, <c>pages</c>, <c>texts</c>), laid over the conventions' when the window is in that language.</summary>
         public JObject Lang;
+        /// <summary>The settings in the order the host declares them.</summary>
         public readonly List<Setting> Settings = new List<Setting>();
 
         /// <summary>The settings a Set Argument sub-action of the project's own action sets (<c>arguments</c>: the
@@ -35,8 +40,10 @@ namespace UIFramework
         /// <summary>The fields the project locks itself (<c>lockedFields</c>: key and why): shown, not edited.</summary>
         public readonly Dictionary<string, string> LockedFields = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        /// <summary>The setting of this key, or null.</summary>
         public Setting Find(string key) => Settings.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.Ordinal));
 
+        /// <summary>Reads a schema from its JSON text, as <see cref="Parse(JObject)"/> does; an empty text throws.</summary>
         public static Schema Parse(string json)
         {
             if (string.IsNullOrWhiteSpace(json))
@@ -44,6 +51,8 @@ namespace UIFramework
             return Parse(JsonText.Object(json));
         }
 
+        /// <summary>Reads a schema from its JSON. No <c>settings</c> array, a setting without a key or a key named twice
+        /// throws an <see cref="ArgumentException"/>.</summary>
         public static Schema Parse(JObject root)
         {
             var schema = new Schema
@@ -81,6 +90,7 @@ namespace UIFramework
             return schema;
         }
 
+        /// <summary>The schema as JSON again, in the shape <see cref="Parse(JObject)"/> reads.</summary>
         public JObject ToJson()
         {
             var root = new JObject
@@ -103,21 +113,42 @@ namespace UIFramework
     /// derived from the default. See docs/Schema.md for what each means.</summary>
     public sealed class Setting
     {
+        /// <summary>The key the value has in the settings file.</summary>
         public string Key;
+        /// <summary>The value while the file holds none; without <see cref="Kind"/> it decides the kind.</summary>
         public JToken Default;
+        /// <summary>One of the kinds of docs/Schema.md; left out, the conventions' for a known key, else the one the
+        /// default suggests (<see cref="KindOf"/>).</summary>
         public string Kind;
+        /// <summary>The id of the page the field is on; left out, the conventions', else <c>messages</c> for a template
+        /// and <c>game</c> for the rest. After <see cref="Resolve"/>, the page it ends up on.</summary>
         public string Page;
+        /// <summary>The heading of the field's section, in the window's language once resolved; where it changes, a
+        /// new section of the page begins.</summary>
         public string Section;
+        /// <summary>For a template: its group in the Messages page's picker.</summary>
         public string Group;
+        /// <summary>Shown with the field; left out, the conventions' text for the key, else one made from the key.</summary>
         public string Label;
+        /// <summary>One sentence about the field: its tooltip, or a line under it once the user turns that on. A note
+        /// and a list show it as text.</summary>
         public string Help;
+        /// <summary>The lowest and highest value of a number (one outside is saved as the nearest) or of a slider over
+        /// a range, and that slider's step. Null where none is declared.</summary>
         public double? Min, Max, Step;
+        /// <summary>In brackets behind a number's label (s, %, px); on a duration, min or h has it typed in minutes
+        /// or hours.</summary>
         public string Unit;
         /// <summary>For an <c>emote</c> field: twitch, youtube or kick, which says where its picture comes from.</summary>
         public string Platform;
+        /// <summary>For a percent: the stored value is the typed one times this (0.01 stores a fraction); null is 1.</summary>
         public double? Factor;
+        /// <summary>For int, long and duration: 0 in the field means "no limit" and is stored as MaxValue.</summary>
         public bool UnlimitedAtZero;
+        /// <summary>The choices of a dropdown, a slider over stops, a <c>multi</c> or a <c>country</c>; the symbols of
+        /// a <c>namelist</c>.</summary>
         public List<SettingOption> Options;
+        /// <summary>For a template: the placeholders it offers, without braces, shown as chips.</summary>
         public List<string> Placeholders;
         /// <summary>For a message: "percent" when its text writes %name% instead of {name}; null takes the window's.</summary>
         public string PlaceholderStyle;
@@ -158,12 +189,15 @@ namespace UIFramework
         /// <summary>For a list: how it is stored. <c>pairs</c> stores a list of two columns as one line of text,
         /// <c>a:b,c:d</c> (<see cref="PairList"/>); without it, as an array of rows.</summary>
         public string Format;
+        /// <summary>The field is greyed out while this condition does not hold (<see cref="Requirement"/>): a switch's
+        /// key, or a comparison on any field.</summary>
         public string Requires;
         /// <summary>Settings that name the same row, one after the other, share one line of the page, whatever
         /// their kind: a bet, a role and a Try button side by side.</summary>
         public string Row;
         /// <summary>For an action: the question asked before the host is called. Null asks nothing.</summary>
         public string Confirm;
+        /// <summary>Shown, not edited: a status the project writes, or a field <see cref="Resolve"/> locks.</summary>
         public bool ReadOnly;
         /// <summary>The Set Argument that sets this value in the project's action (the schema's <c>arguments</c>), or
         /// null; and why the project locks the field (its <c>lockedFields</c>), or null. Filled in by
@@ -171,6 +205,8 @@ namespace UIFramework
         public string Argument, LockReason;
         /// <summary>Locked by a Set Argument or by the project: shown with a pill and the reason, not edited.</summary>
         public bool Locked => Argument != null || LockReason != null;
+        /// <summary>No field, but the value stays in the file; the user can show it in the customise mode unless the
+        /// window is locked.</summary>
         public bool Hidden;
         /// <summary>For a note: it declared a label of its own, so it folds under that label (2.13.0). Filled in by
         /// <see cref="Resolve"/> from the declaration, since the conventions give every setting a label.</summary>
@@ -212,12 +248,16 @@ namespace UIFramework
         public bool Panel;
         /// <summary>For an action: no button; the host is asked when the page is shown and after every change.</summary>
         public bool Auto;
+        /// <summary>For a list or a table: its columns.</summary>
         public List<SettingColumn> Columns;
         /// <summary>A file of its own next to the settings file that holds this value (see Sidecars), and the
         /// property in it; no field: the file's root is the value.</summary>
         public string File, Field;
+        /// <summary>Old keys: the store reads a value under one and writes it back under <see cref="Key"/>.</summary>
         public List<string> Aliases = new List<string>();
+        /// <summary>Old key to the factor its value is multiplied with on the move (a fraction to a percent: 100).</summary>
         public Dictionary<string, double> AliasFactors = new Dictionary<string, double>(StringComparer.Ordinal);
+        /// <summary>Where the field stands among the others: the order declared, the user's layout's once resolved.</summary>
         public int Order;
         /// <summary>The section the field sits in, by the name the game declared it (or the user's layout gave it),
         /// untranslated; filled in by Resolve. <see cref="Section"/> is what the window shows.</summary>
@@ -256,6 +296,8 @@ namespace UIFramework
             catch (Exception ex) when (ex is OverflowException || ex is InvalidCastException || ex is FormatException) { return false; }
         }
 
+        /// <summary>Reads a setting from its JSON, the host block's short forms of options, columns and <c>shows</c>
+        /// included.</summary>
         public static Setting Parse(JObject item)
         {
             var setting = new Setting
@@ -347,6 +389,7 @@ namespace UIFramework
             return setting;
         }
 
+        /// <summary>The declaration as JSON, in the shape <see cref="Parse"/> reads; what is not set is left out.</summary>
         public JObject ToJson()
         {
             var item = new JObject { ["key"] = Key, ["default"] = Default?.DeepClone() ?? JValue.CreateNull() };
@@ -403,6 +446,8 @@ namespace UIFramework
             return item;
         }
 
+        /// <summary>A copy with its own default, options, lists and columns, which the window can change without
+        /// touching the original (the conventions' settings are shared).</summary>
         public Setting Clone()
         {
             var copy = (Setting)MemberwiseClone();
@@ -417,13 +462,17 @@ namespace UIFramework
         }
     }
 
+    /// <summary>One choice of a setting: the value stored and the label shown.</summary>
     public sealed class SettingOption
     {
+        /// <summary>The value stored and the label shown; the label is the value where none is declared.</summary>
         public string Value, Label;
         /// <summary>The label as the project declared it, where the window's language translated <see cref="Label"/>;
         /// null where it did not.</summary>
         public string Declared;
 
+        /// <summary>Reads an option: an object with value and label, a plain value, or the host block's short form
+        /// "value|Label".</summary>
         public static SettingOption Parse(JToken token)
         {
             if (token is JObject o)
@@ -437,19 +486,24 @@ namespace UIFramework
             return new SettingOption { Value = text, Label = text };
         }
 
+        /// <summary>The option as JSON: the plain value where the label is the same, else an object with both.</summary>
         public JToken ToJson() => Value == Label ? (JToken)Value : new JObject { ["value"] = Value, ["label"] = Label };
 
         internal SettingOption Copy() => new SettingOption { Value = Value, Label = Label, Declared = Declared };
     }
 
+    /// <summary>A column of a list or a table.</summary>
     public sealed class SettingColumn
     {
+        /// <summary>The property that holds the cell in a row, the column's kind (string, text, int, long, double, bool
+        /// or emote; string by default) and its header.</summary>
         public string Key, Kind = "string", Label;
         /// <summary>For an <c>emote</c> column: twitch, youtube or kick, which says where its picture comes from.</summary>
         public string Platform;
         /// <summary>A column the game fills and the user only reads (who suggested a question, when it arrived).</summary>
         public bool ReadOnly;
 
+        /// <summary>Reads a column from its JSON object; without a kind it is string, without a label the key.</summary>
         public static SettingColumn Parse(JObject o) => new SettingColumn
         {
             Key = (string)o["key"],
@@ -478,6 +532,7 @@ namespace UIFramework
             return column;
         }
 
+        /// <summary>The column as a JSON object, in the shape <see cref="Parse(JObject)"/> reads.</summary>
         public JObject ToJson()
         {
             var o = new JObject { ["key"] = Key, ["kind"] = Kind, ["label"] = Label };

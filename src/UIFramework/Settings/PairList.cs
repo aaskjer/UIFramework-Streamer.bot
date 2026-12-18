@@ -18,10 +18,12 @@ namespace UIFramework
     /// </summary>
     public static class PairList
     {
+        /// <summary>The <c>format</c> that names this way of storing a list.</summary>
         public const string Format = "pairs";
 
         /// <summary>What a key's cell and a value's cell do not take.</summary>
         public const string KeyForbidden = ":=,;";
+        /// <summary>What a value's cell does not take.</summary>
         public const string ValueForbidden = ",;";
 
         private static readonly char[] EntryEnds = { ',', ';', '\n', '\r' };
@@ -43,6 +45,8 @@ namespace UIFramework
             return Rows(FieldBinding.Invariant(stored), columns);
         }
 
+        /// <summary>The rows of a text of pairs, read generously; a cell of a number column holds a number where the
+        /// text is one.</summary>
         public static JArray Rows(string text, IList<SettingColumn> columns)
         {
             var rows = new JArray();

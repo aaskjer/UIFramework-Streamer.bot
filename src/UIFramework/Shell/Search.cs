@@ -16,6 +16,7 @@ namespace UIFramework
     /// <summary>One thing the search can find: a setting, a message or a page.</summary>
     public sealed class SearchEntry
     {
+        /// <summary>The kinds of entry: a page, a setting, a message, a tab of a page.</summary>
         public const string Page = "page", Setting = "setting", Message = "message", Tab = "tab";
 
         /// <summary><see cref="Page"/>, <see cref="Tab"/>, <see cref="Setting"/> or <see cref="Message"/>.</summary>
@@ -98,6 +99,7 @@ namespace UIFramework
     /// shows its pages while one of them is found, see <see cref="Listed"/>).</summary>
     public sealed class SearchBar
     {
+        /// <summary>The search box's Name and the Tag of every result row, for the tests to find them by.</summary>
         public const string BoxName = "SearchBox", RowTag = "uiframework.search.row";
 
         private readonly Window _window;
@@ -118,9 +120,11 @@ namespace UIFramework
         // Where the pointer was when it last counted: rows drawn or scrolled under a pointer at rest get a MouseEnter too.
         private Point _pointerAt;
 
+        /// <summary>Whether the bar is shown.</summary>
         public bool IsOpen { get; private set; }
         /// <summary>What is listed right now, best first.</summary>
         public IReadOnlyList<SearchEntry> Results => _shown;
+        /// <summary>The box the user types into.</summary>
         public TextBox Box => _box;
         /// <summary>Told what the bar lists whenever that changes, and nothing once it closes or its box is empty: the
         /// rail shows the pages of a folded group for as long as one of them is among the results.</summary>
@@ -131,6 +135,7 @@ namespace UIFramework
             try { Listed?.Invoke(listed); } catch (Exception) { }
         }
 
+        /// <param name="window">The window the bar is in.</param>
         /// <param name="layers">The grid over the window's content, where the tour and the problems panel go too.</param>
         /// <param name="anchor">The header button the bar hangs under.</param>
         /// <param name="entries">Everything that can be found, read anew each time the bar opens.</param>
@@ -213,6 +218,8 @@ namespace UIFramework
             _window.Dispatcher.BeginInvoke(new Action(() => { if (IsOpen) _box.Focus(); }), DispatcherPriority.Input);
         }
 
+        /// <summary>Closes the bar and gives the keyboard back to where it was before: what Esc and a click beside it
+        /// do.</summary>
         public void Close() => Close(true);
 
         private void Close(bool giveFocusBack)
@@ -248,6 +255,7 @@ namespace UIFramework
             if (_selected != before) Say();
         }
 
+        /// <summary>The selected row's index in <see cref="Results"/>; -1 when none is.</summary>
         public int Selected => _selected;
 
         // Under the anchor, its right edge on the anchor's; as wide and as tall as the window leaves room for.

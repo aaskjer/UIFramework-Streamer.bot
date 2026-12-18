@@ -51,6 +51,7 @@ namespace UIFramework
             catch (FormatException) { return text ?? ""; }
         }
 
+        /// <summary>The text for a key in the window's language, else in English, else the key itself.</summary>
         public static string T(string key)
         {
             var lang = _lang ?? _shared ?? Conventions.Default.Lang;

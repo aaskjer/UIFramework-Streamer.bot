@@ -15,11 +15,16 @@ namespace UIFramework
     /// </summary>
     public sealed class LayoutFile
     {
+        /// <summary>The file's name, in the project's folder.</summary>
         public const string FileName = "uiframework.layout.json";
 
+        /// <summary>The file's full path: in the project's folder, or beside the settings file itself for a settings
+        /// action before 0.4.0.</summary>
         public string Path { get; }
         /// <summary>The folder the file lies in, with the project's other files of the window's.</summary>
         public string Folder => System.IO.Path.GetDirectoryName(Path) ?? ".";
+        /// <summary>The file's JSON, which the members here read and write; empty where there is no file or it could
+        /// not be read.</summary>
         public JObject Root { get; private set; } = new JObject();
 
         /// <summary>Why the file could not be read, or null. The window then starts from defaults; the unreadable file
@@ -30,6 +35,7 @@ namespace UIFramework
         /// window starts from defaults and writes nothing over it, since what it holds is fine.</summary>
         public bool Unreadable { get; private set; }
 
+        /// <param name="settingsPath">The project's settings file.</param>
         /// <param name="beside">Next to the settings file itself, where a settings action before 0.4.0 looks for it,
         /// instead of in the folder UIFramework there.</param>
         public LayoutFile(string settingsPath, bool beside = false)
@@ -89,6 +95,8 @@ namespace UIFramework
             return file;
         }
 
+        /// <summary>Writes the file, its folder too. Throws where the file could not be opened when it was read
+        /// (<see cref="Unreadable"/>), so it is not written over.</summary>
         public void Save()
         {
             if (Unreadable)
@@ -114,30 +122,39 @@ namespace UIFramework
         }
         private static bool? Bool(JToken parent, string key) => At(parent, key)?.Type == JTokenType.Boolean ? (bool?)(bool)At(parent, key) : null;
 
+        /// <summary><c>theme.dark</c>: dark (true) or light; null where the file says nothing, which the window takes as
+        /// dark. Null removes it.</summary>
         public bool? Dark
         {
             get => Bool(Root["theme"], "dark");
             set { if (value.HasValue) ThemeObject["dark"] = value.Value; else ThemeObject.Remove("dark"); }
         }
 
+        /// <summary><c>theme.rainbow</c>: the rainbow mode, for one open only;
+        /// the window turns it off when it closes.</summary>
         public bool Rainbow
         {
             get => Bool(Root["theme"], "rainbow") ?? false;
             set => ThemeObject["rainbow"] = value;
         }
 
+        /// <summary><c>theme.accent</c> as typed, a code or a name; "" for the default blue. Empty removes it.</summary>
         public string Accent
         {
             get => Str(Root["theme"], "accent") ?? "";
             set { if (string.IsNullOrWhiteSpace(value)) ThemeObject.Remove("accent"); else ThemeObject["accent"] = value.Trim(); }
         }
 
+        /// <summary><c>language</c>: the code of the window's language, or <c>own:&lt;name&gt;</c> for a language of the
+        /// user's own; null where the file names none. Empty removes it.</summary>
         public string Language
         {
             get => Root["language"]?.Type == JTokenType.String ? (string)Root["language"] : null;
             set { if (string.IsNullOrWhiteSpace(value)) Root.Remove("language"); else Root["language"] = value.Trim(); }
         }
 
+        /// <summary><c>autoUpdate</c>: false where the loader is not to ask about new versions when this project's
+        /// window opens. On where the file says nothing.</summary>
         public bool AutoUpdate
         {
             get => !(Root["autoUpdate"]?.Type == JTokenType.Boolean) || (bool)Root["autoUpdate"];
@@ -167,9 +184,9 @@ namespace UIFramework
             set { if (value) Root["tourSeen"] = true; else Root.Remove("tourSeen"); }
         }
 
-        // The loader's note for the window's header pill: a framework release the user put off with "Cancel" in the
-        // update dialog, or whose download failed. Set by the stub then, removed once the release is taken, skipped
-        // with "No" or overtaken.
+        /// <summary>The loader's note for the window's header pill: a framework release the user put off with "Cancel"
+        /// in the update dialog, or whose download failed. Set by the stub then, removed once the release is taken,
+        /// skipped with "No" or overtaken.</summary>
         public string FrameworkAvailable { get => Text("frameworkAvailable"); set => SetText("frameworkAvailable", value); }
 
         private string Text(string key) => Root[key]?.Type == JTokenType.String ? (string)Root[key] : null;
@@ -211,6 +228,7 @@ namespace UIFramework
         /// as a token is one, not null).</summary>
         private static bool Unset(JToken value) => value == null || value.Type == JTokenType.Null || (value is JValue plain && plain.Value == null);
 
+        /// <summary>What the user changed about a page (<c>pages.&lt;id&gt;</c>), or null for none.</summary>
         public LayoutPage Page(string id)
         {
             var e = Entry("pages", id, false);
@@ -246,6 +264,7 @@ namespace UIFramework
             Prune("groups", id);
         }
 
+        /// <summary>What the user changed about a field (<c>fields.&lt;key&gt;</c>), or null for none.</summary>
         public LayoutField Field(string key)
         {
             var e = Entry("fields", key, false);
@@ -270,6 +289,7 @@ namespace UIFramework
             Prune("pages", id);
         }
 
+        /// <summary>Sets one property of a field override; null removes it. The file is not written here.</summary>
         public void SetField(string key, string property, JToken value)
         {
             var e = Entry("fields", key, !Unset(value));
@@ -314,6 +334,7 @@ namespace UIFramework
             if (!sections.HasValues) Root.Remove("sections");
         }
 
+        /// <summary>Takes back the row and the heading the user gave a section. The file is not written here.</summary>
         public void ResetSection(string page, string id)
         {
             SetSection(page, id, "row", null);
@@ -323,7 +344,9 @@ namespace UIFramework
         private int SectionCount =>
             (Root["sections"] as JObject)?.Properties().Sum(p => (p.Value as JObject)?.Properties().Count(s => s.Value is JObject o && o.HasValues) ?? 0) ?? 0;
 
+        /// <summary>Drops the page's override. The file is not written here.</summary>
         public void ResetPage(string id) { (Root["pages"] as JObject)?.Remove(id); Prune("pages", id); }
+        /// <summary>Drops the field's override. The file is not written here.</summary>
         public void ResetField(string key) { (Root["fields"] as JObject)?.Remove(key); Prune("fields", key); }
 
         /// <summary>Drops every page, field and section override, the names the user gave the groups in the rail and
@@ -349,16 +372,21 @@ namespace UIFramework
             (HelpLines ? 1 : 0);
     }
 
+    /// <summary>What the user changed about a page, as <see cref="LayoutFile.Page"/> reads it.</summary>
     public sealed class LayoutPage
     {
+        /// <summary>The title and the icon the user gave the page; null leaves the declared ones.</summary>
         public string Title, Icon;
+        /// <summary>The page's place in the top group of the rail; null where the user did not move it.</summary>
         public int? Order;
+        /// <summary>True hides the page (never the About page); false or null shows it.</summary>
         public bool? Hidden;
         /// <summary>The group in the rail the user moved the page into, by its id; "" takes it out of every group. Null
         /// leaves it where the window declares it.</summary>
         public string Group;
     }
 
+    /// <summary>What the user changed about a section, as <see cref="LayoutFile.SectionOf"/> reads it.</summary>
     public sealed class LayoutSection
     {
         /// <summary>Row: sections naming the same one, one after the other, stand side by side. Title: the heading,
@@ -366,17 +394,22 @@ namespace UIFramework
         public string Row, Title;
     }
 
+    /// <summary>What the user changed about a group of pages, as <see cref="LayoutFile.Group"/> reads it.</summary>
     public sealed class LayoutGroup
     {
+        /// <summary>The user's name for the group's heading; null leaves the declared one.</summary>
         public string Title;
     }
 
+    /// <summary>What the user changed about a field, as <see cref="LayoutFile.Field"/> reads it.</summary>
     public sealed class LayoutField
     {
         /// <summary>Row: the line the user put the field on, beside others with the same name; "" puts it on a line
         /// of its own, out of a row the game declared. Null leaves the game's layout.</summary>
         public string Page, Label, Section, Row;
+        /// <summary>The field's place on its page; null where the user did not move it.</summary>
         public int? Order;
+        /// <summary>True hides the field, false shows one the extension hides; null leaves it as declared.</summary>
         public bool? Hidden;
     }
 }

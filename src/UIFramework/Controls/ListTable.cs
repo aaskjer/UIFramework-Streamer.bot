@@ -40,6 +40,7 @@ namespace UIFramework
         private bool _loading;
         private Func<JObject, bool> _rowFilter;
 
+        /// <summary>The table with its search box and buttons, to put on the page.</summary>
         public readonly FrameworkElement Element;
 
         /// <summary>A list uses the table once a row would not fit one line: a multi-line column, or more than three.</summary>
@@ -104,6 +105,9 @@ namespace UIFramework
             public void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(Binding.IndexerName));
         }
 
+        /// <summary>The table for a list named <paramref name="label"/>; <paramref name="notify"/> is called on every change
+        /// the user makes to the rows, and <paramref name="defaults"/> are what Restore defaults puts back. The flags
+        /// mean what they do for <see cref="ListEditor"/>.</summary>
         public ListTable(string label, List<SettingColumn> columns, JArray defaults, Action notify, bool fixedRows = false, bool rowNumbers = true, bool fitWidth = true)
         {
             _columns = columns;
@@ -370,6 +374,8 @@ namespace UIFramework
             };
         }
 
+        /// <summary>The rows as they stand once the edit of a cell is ended, empty rows left out (with fixed rows none
+        /// is).</summary>
         public JArray Value
         {
             get
@@ -406,13 +412,17 @@ namespace UIFramework
         /// <summary>The rows that show now: those the filter lets through and the search finds.</summary>
         public JArray ShownRows => new JArray(_view.Cast<Record>().Select(r => r.Data.DeepClone()));
 
+        /// <summary>The count under the rows ("3 rows", "2 of 3 shown").</summary>
         public string CountText => _count.Text;
+        /// <summary>The text in the search box; set, it narrows the rows as typing does.</summary>
         public string SearchText
         {
             get => _search.Text;
             set => _search.Text = value ?? "";
         }
 
+        /// <summary>Replaces every row, dropping the edit of a cell. Not a change the user made: the notify callback is
+        /// not called.</summary>
         public void Set(JArray value)
         {
             _loading = true;

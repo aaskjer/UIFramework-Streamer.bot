@@ -11,6 +11,7 @@ namespace UIFramework
     /// <summary>What a load produced: the settings over the defaults, and how it went.</summary>
     public sealed class SettingsLoad
     {
+        /// <summary>The defaults with the file's values on top (or the backup's, or the defaults alone).</summary>
         public JObject Settings;
         /// <summary>Why the live file could not be read, or null.</summary>
         public string Damaged;
@@ -26,9 +27,13 @@ namespace UIFramework
     /// </summary>
     public sealed class SettingsStore
     {
+        /// <summary>The settings file.</summary>
         public string Path { get; }
+        /// <summary>Every setting's value while the file holds none; never null.</summary>
         public JObject Defaults { get; }
+        /// <summary>The copy a write keeps of the file it replaces.</summary>
         public string BackupPath => Path + ".bak";
+        /// <summary>Where a file whose contents are damaged is copied before the window falls back.</summary>
         public string BrokenPath => Path + ".broken";
 
         /// <summary>Old key to canonical key. A file still carrying an old key has it moved on load; the next
@@ -42,12 +47,15 @@ namespace UIFramework
         /// <summary>Old key to the further canonical keys that take its value too (one old switch that became two).</summary>
         public Dictionary<string, List<string>> AliasesShared { get; } = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
+        /// <summary>A store for the file at <paramref name="path"/>; null <paramref name="defaults"/> are none.</summary>
         public SettingsStore(string path, JObject defaults)
         {
             Path = path ?? throw new ArgumentNullException(nameof(path));
             Defaults = defaults ?? new JObject();
         }
 
+        /// <summary>Adds old keys (<see cref="Aliases"/>), their factors (<see cref="AliasFactors"/>) and the old keys
+        /// further settings share (<see cref="AliasesShared"/>); returns this store.</summary>
         public SettingsStore WithAliases(IDictionary<string, string> aliases, IDictionary<string, double> factors = null, IDictionary<string, List<string>> shared = null)
         {
             if (aliases != null)
@@ -112,6 +120,7 @@ namespace UIFramework
             }
         }
 
+        /// <summary>The backup's values over the defaults, or null when there is no backup or it cannot be read.</summary>
         public JObject LoadBackup()
         {
             try { return File.Exists(BackupPath) ? LoadFile(BackupPath) : null; }
@@ -246,12 +255,15 @@ namespace UIFramework
             return value.DeepClone();
         }
 
+        /// <summary>Writes the settings to the file, indented, as <see cref="WriteAllTextAtomic"/> does; makes its folder
+        /// first.</summary>
         public void Save(JObject settings)
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
             WriteAllTextAtomic(Path, settings.ToString(Formatting.Indented));
         }
 
+        /// <summary>Copies the file to <see cref="BrokenPath"/>, over an older copy; never throws.</summary>
         public void KeepDamagedCopy()
         {
             try
@@ -263,6 +275,8 @@ namespace UIFramework
         }
 
 
+        /// <summary>Writes the text beside the file (.tmp) and swaps it in, keeping the replaced file as .bak when it
+        /// holds JSON. A file another program holds is tried again a few times.</summary>
         public static void WriteAllTextAtomic(string path, string text)
         {
             string temp = path + ".tmp";
@@ -284,6 +298,7 @@ namespace UIFramework
             }
         }
 
+        /// <summary>Whether the file holds JSON that parses, whatever its shape: one worth keeping as .bak.</summary>
         public static bool IsReadable(string path)
         {
             try

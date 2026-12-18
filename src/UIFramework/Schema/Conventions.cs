@@ -15,11 +15,14 @@ namespace UIFramework
     /// </summary>
     public sealed class Conventions
     {
+        /// <summary>The standard pages by id, with their order and icon (keys.json's <c>pages</c>).</summary>
         public readonly Dictionary<string, PageConvention> Pages = new Dictionary<string, PageConvention>(StringComparer.Ordinal);
+        /// <summary>The known keys, each as a setting with what keys.json declares for it (<c>keys</c>).</summary>
         public readonly Dictionary<string, Setting> Keys = new Dictionary<string, Setting>(StringComparer.Ordinal);
         /// <summary>The placeholders the conventions know by name (placeholders.known in keys.json). The window
         /// itself reads none of it: it is there for a host in code.</summary>
         public readonly List<string> KnownPlaceholders = new List<string>();
+        /// <summary>The texts in the language these conventions were loaded in, laid over the English ones.</summary>
         public Lang Lang { get; private set; } = new Lang();
         /// <summary>The links every About page ends with (keys.json's <c>about.links</c>): a text (a ui text key or
         /// plain text) and an address, where <c>{issues}</c> stands for the game's issue tracker, else <see cref="FrameworkIssues"/>.</summary>
@@ -40,8 +43,12 @@ namespace UIFramework
             }
         }
 
+        /// <summary>The conventions with the texts of a language: the DLL's file, with a file of that language in
+        /// <see cref="ExternalFolder"/> laid over it. A language there are no texts for reads English.</summary>
         public static Conventions Load(string languageCode) => Load(languageCode, beside: true);
 
+        /// <param name="languageCode">The language's code, matched to one there are texts for as <see cref="Match"/>
+        /// does ("pt" reads pt-BR).</param>
         /// <param name="beside">Whether a file in <see cref="ExternalFolder"/> is laid over the DLL's.</param>
         private static Conventions Load(string languageCode, bool beside)
         {
@@ -140,6 +147,8 @@ namespace UIFramework
             return dash > 0 ? code.Substring(0, dash) : code;
         }
 
+        /// <summary>Reads keys.json: the standard pages, the known keys and placeholders, the About links and the
+        /// framework's issue tracker. The texts are not in it; <see cref="Lang"/> stays empty.</summary>
         public static Conventions Parse(JObject root)
         {
             var conventions = new Conventions();
@@ -262,10 +271,15 @@ namespace UIFramework
         }
     }
 
+    /// <summary>A standard page as keys.json declares it.</summary>
     public sealed class PageConvention
     {
+        /// <summary>The page's id.</summary>
         public string Id;
+        /// <summary>Its place in the rail among the pages the window does not put in order, lower first; 50 when
+        /// keys.json names none.</summary>
         public int Order;
+        /// <summary>The icon's name (gear, dice, coins), or null.</summary>
         public string Icon;
     }
 
@@ -273,7 +287,9 @@ namespace UIFramework
     /// language laid over it.</summary>
     public sealed class Lang
     {
+        /// <summary>Page titles by page id.</summary>
         public readonly Dictionary<string, string> Pages = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>Label and help by key: the English ones, with what each language laid over them has for the key.</summary>
         public readonly Dictionary<string, (string Label, string Help)> Keys = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
         /// <summary>The game's own page titles for this language (UiWindow.Lang's Pg), by page id: they come before a
         /// translation of the declared title's wording, which may mean another thing ("Board": a scoreboard in one
@@ -285,6 +301,7 @@ namespace UIFramework
         /// <summary>The key texts in English, the language the games declare in: a declared label equal to one is the
         /// conventions' own wording, and another language translates it.</summary>
         public readonly Dictionary<string, (string Label, string Help)> EnglishKeys = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
+        /// <summary>What each placeholder stands for, by its name without braces: the tooltips of the chips.</summary>
         public readonly Dictionary<string, string> Placeholders = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>The window's own texts by key (<see cref="Text"/>).</summary>
         public readonly Dictionary<string, string> Ui = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -304,6 +321,7 @@ namespace UIFramework
         /// <summary>The headings of the groups of pages in the rail, by the group's id.</summary>
         public readonly Dictionary<string, string> Groups = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        /// <summary>Reads the English language file; its key texts are also kept as <see cref="EnglishKeys"/>.</summary>
         public static Lang Parse(JObject root)
         {
             var lang = new Lang();
@@ -368,11 +386,17 @@ namespace UIFramework
             }
         }
 
+        /// <summary>The label and help these texts have for a key; nulls where they have none.</summary>
         public (string Label, string Help) Key(string key) => Keys.TryGetValue(key, out var text) ? text : (null, null);
+        /// <summary>The project's own label and help for a key (<see cref="OwnKeys"/>); nulls where it has none.</summary>
         public (string Label, string Help) OwnKey(string key) => OwnKeys.TryGetValue(key, out var text) ? text : (null, null);
+        /// <summary>The English label and help of a key (<see cref="EnglishKeys"/>); nulls where there are none.</summary>
         public (string Label, string Help) EnglishKey(string key) => EnglishKeys.TryGetValue(key, out var text) ? text : (null, null);
+        /// <summary>A page's title in this language, by the page's id, or null.</summary>
         public string Page(string id) => Pages.TryGetValue(id, out var title) ? title : null;
+        /// <summary>The project's own title for a page (<see cref="OwnPages"/>), or null.</summary>
         public string OwnPage(string id) => id != null && OwnPages.TryGetValue(id, out var title) ? title : null;
+        /// <summary>What a placeholder (its name without braces) stands for in this language, or null.</summary>
         public string Placeholder(string name) => Placeholders.TryGetValue(name, out var help) ? help : null;
     }
 }
