@@ -14,17 +14,23 @@ namespace UIFramework
     public static class Opener
     {
         /// <summary>What opens a checked target. Tests put their own in.</summary>
-        public static Action<string> Start = target => Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true });
+        public static Action<string> Start = target => Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true })?.Dispose();
 
         /// <summary>The folder a path that is not rooted is read from. Tests put their own in.</summary>
         public static Func<string> BaseFolder = () => AppDomain.CurrentDomain.BaseDirectory;
 
-        // Whatever Windows would run rather than show.
+        // Whatever Windows would run, mount or install rather than show: by its own programs, or by one that is often
+        // there (Python, Perl, Ruby, Java, Excel).
         private static readonly HashSet<string> Programs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp",
-            ".msc", ".scr", ".pif", ".hta", ".cpl", ".lnk", ".reg", ".jar", ".url", ".appref-ms", ".application", ".gadget",
-            ".inf", ".scf", ".sct", ".dll", ".sys", ".settingcontent-ms", ".library-ms", ".appx", ".msix", ".appxbundle", ".msixbundle"
+            ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".ps1xml", ".ps2", ".ps2xml", ".psc1", ".psc2",
+            ".msh", ".msh1", ".msh2", ".mshxml", ".msh1xml", ".msh2xml", ".vb", ".vbs", ".vbe", ".js", ".jse", ".ws", ".wsc",
+            ".wsf", ".wsh", ".msi", ".msp", ".mst", ".msu", ".msc", ".scr", ".pif", ".hta", ".chm", ".hlp", ".cpl", ".lnk",
+            ".reg", ".jar", ".jnlp", ".url", ".website", ".appref-ms", ".application", ".xbap", ".gadget", ".inf", ".ins",
+            ".isp", ".its", ".scf", ".sct", ".shb", ".shs", ".dll", ".ocx", ".sys", ".settingcontent-ms", ".library-ms",
+            ".search-ms", ".searchconnector-ms", ".appx", ".msix", ".appxbundle", ".msixbundle", ".appinstaller", ".ppkg",
+            ".diagcab", ".diagcfg", ".diagpkg", ".iso", ".img", ".vhd", ".vhdx", ".theme", ".themepack", ".deskthemepack",
+            ".rdp", ".wsb", ".xll", ".py", ".pyw", ".pyc", ".pyo", ".pyz", ".pyzw", ".pl", ".rb", ".vsmacros"
         };
 
         private static readonly Regex Scheme = new Regex(@"^[A-Za-z][A-Za-z0-9+.\-]+:", RegexOptions.CultureInvariant);
@@ -37,9 +43,16 @@ namespace UIFramework
             string target = Unquoted(text);
             if (target.IndexOf('\n') >= 0) return false;
             if (IsWeb(target) || target.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return true;
+            if (IsNetwork(target)) return false;
             try { return Path.IsPathRooted(target) && (File.Exists(target) || Directory.Exists(target)); }
             catch (Exception) { return false; }
         }
+
+        /// <summary>A path on another computer (\\server\share, //server/share, a file: address with a host), or one
+        /// of Windows' device paths (\\?\, \\.\). Only looking whether a file on another computer is there signs the
+        /// user in to that computer with their Windows account.</summary>
+        private static bool IsNetwork(string path) =>
+            path.Length >= 2 && (path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/');
 
         /// <summary>What a target opens as, or null with why it is not opened (in the window's language).</summary>
         public static string Check(string target, out string why)
@@ -66,6 +79,7 @@ namespace UIFramework
                 why = Text.T("open.scheme", text);
                 return null;
             }
+            if (IsNetwork(path)) { why = Text.T("open.network", text); return null; }
             try
             {
                 if (!Path.IsPathRooted(path)) path = Path.Combine(BaseFolder() ?? "", path);

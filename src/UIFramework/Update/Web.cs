@@ -14,22 +14,18 @@ namespace UIFramework
     /// <summary>Opening links, loading logos, asking GitHub for the newest release.</summary>
     public static class Web
     {
+        /// <summary>Opens a link: one the project declares (About, Help, its logo, a help text's), or a file of the
+        /// window's own. It is checked as a project's answer is (<see cref="Opener"/>): a web address, a file or a
+        /// folder, never a program or another kind of address; what is not opened leaves a line in the log.</summary>
         public static void OpenUrl(string url, IHostLog log, string prefix)
         {
             if (string.IsNullOrWhiteSpace(url))
                 return;
-            try
-            {
-                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                log?.Warn((prefix ?? "[UIFramework]") + " Failed to open URL " + ex.Message);
-            }
+            Opener.Open(url, log, prefix);
         }
 
         /// <summary>What shows a folder in Explorer once it is there. Tests put their own in.</summary>
-        public static Action<string> ShowFolder = folder => Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        public static Action<string> ShowFolder = folder => Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
 
         public static void OpenFolder(string folder, IHostLog log, string prefix)
         {

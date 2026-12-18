@@ -86,6 +86,22 @@ namespace UIFramework
         }
     }
 
+    /// <summary>A frame the keyboard reaches in the customise mode, a field's or a section heading's: a screen reader
+    /// meets a group named by the frame's name (the field's label, the heading). A plain Border has no place in UI
+    /// Automation, and the keyboard on it read as nothing.</summary>
+    internal sealed class NamedFrame : Border
+    {
+        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+        private sealed class Peer : FrameworkElementAutomationPeer
+        {
+            public Peer(NamedFrame owner) : base(owner) { }
+
+            protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+            protected override string GetClassNameCore() => nameof(NamedFrame);
+        }
+    }
+
     /// <summary>A picture that only decorates: what it shows is said in text beside it (the project's name beside its
     /// logo, an emote's code beside its picture), so a screen reader passes it over instead of saying "image".</summary>
     internal sealed class Decoration : Image
