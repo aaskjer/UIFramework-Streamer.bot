@@ -21,7 +21,9 @@
     <Authors>aaskjer</Authors>
     <Product>UIFramework for streamer.bot</Product>
     <Description>Settings-window framework for Streamer.bot extensions.</Description>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Every public member has its comment, and the build checks the style of src/UIFramework/.editorconfig. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
   </PropertyGroup>

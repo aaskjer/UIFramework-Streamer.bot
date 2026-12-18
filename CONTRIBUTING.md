@@ -34,6 +34,17 @@ dotnet test
 `src/UIFramework.Preview/bin/Debug/net48/UIFramework.Preview.exe` opens a sample window without Streamer.bot; the
 Development section of the [README](README.md) lists its switches and what lives in which folder.
 
+## Code style
+
+The DLL follows Microsoft's
+[C# coding conventions](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions).
+`src/UIFramework/.editorconfig` holds them, and the build warns where code breaks one; most of it
+`dotnet format src/UIFramework/UIFramework.csproj` fixes by itself. Every public member has a doc comment. CI builds
+with warnings as errors.
+
+The stub, the host blocks and the demo are compiled by Streamer.bot, which knows C# 7.3 at most: file-scoped
+namespaces, `new()`, collection expressions and the like stay out of them.
+
 ## What a pull request has to pass
 
 Pull requests go against `main`. CI builds, runs the tests and checks that three things made from the sources

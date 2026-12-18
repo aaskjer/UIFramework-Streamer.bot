@@ -29,6 +29,10 @@ no refresh.
   are groups named by the field's label and the heading's title. A screen reader said nothing on them before.
 - **Emote pictures** are decoded at the size they are shown. A lookup or a picture whose answer stops halfway gives up
   after 5 seconds; the picture is tried again the next time it is shown.
+- **Inside the DLL, nothing to notice.** Its code follows Microsoft's C# conventions (`src/UIFramework/.editorconfig`,
+  checked by the build), every public member has a doc comment, and an error is caught by its kind where the code
+  knows what can fail; where it calls into a project or runs on a thread of its own, it still catches everything and
+  says why. CI builds with warnings as errors.
 
 ### Fixed
 

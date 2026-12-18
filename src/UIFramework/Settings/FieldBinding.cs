@@ -7,120 +7,128 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using Newtonsoft.Json.Linq;
 
-namespace UIFramework
+namespace UIFramework;
+
+/// <summary>
+/// Moves values between the controls and the settings object. A control takes part when its Tag is a
+/// <see cref="FieldTag"/>; the tag says which key and how the text is read. The same walk serves saving,
+/// resetting to defaults, counting unsaved changes and validating the numbers.
+/// </summary>
+public static class FieldBinding
 {
-    /// <summary>
-    /// Moves values between the controls and the settings object. A control takes part when its Tag is a
-    /// <see cref="FieldTag"/>; the tag says which key and how the text is read. The same walk serves saving,
-    /// resetting to defaults, counting unsaved changes and validating the numbers.
-    /// </summary>
-    public static class FieldBinding
+    /// <summary>Calls <paramref name="visitor"/> with the node and everything inside it, depth first: a decorator's
+    /// child, a panel's children, a content control's content (not a dropdown's items).</summary>
+    public static void VisitTree(object node, Action<object> visitor)
     {
-        public static void VisitTree(object node, Action<object> visitor)
-        {
-            if (node == null)
-                return;
-            visitor(node);
+        if (node == null)
+            return;
+        visitor(node);
 
-            if (node is Decorator d)
-                VisitTree(d.Child, visitor);
-            else if (node is Panel p)
+        if (node is Decorator d)
+            VisitTree(d.Child, visitor);
+        else if (node is Panel p)
+        {
+            foreach (object child in p.Children)
+                VisitTree(child, visitor);
+        }
+        else if (node is ContentControl cc && !(node is ComboBoxItem))
+            VisitTree(cc.Content, visitor);
+    }
+
+    /// <summary>Writes every tagged control's value into the settings object. Transient fields are left out
+    /// unless asked for: a save never carries them, a live snapshot for the host does.</summary>
+    public static void Save(JObject settings, object root, bool transientToo = false)
+    {
+        VisitTree(root, node =>
+        {
+            if (node is CheckBox chk && FieldTag.Of(chk.Tag) is FieldTag ct && (transientToo || !ct.Transient))
+                settings[ct.Key] = chk.IsChecked ?? false;
+            else if (node is TextBox txt && FieldTag.Of(txt.Tag) is FieldTag tt && (transientToo || !tt.Transient))
             {
-                foreach (var child in p.Children)
-                    VisitTree(child, visitor);
+                // No number in a number box, no time of day in a time box: only one hidden by a condition gets this far
+                // (the check before saving names a shown one). It keeps what is stored instead of saving 0.
+                if (!transientToo && ((IsNumberKind(tt) && !IsValidNumber(tt, txt.Text)) || (tt.Kind == FieldKind.Time && !IsValidTime(tt, txt.Text))))
+                    return;
+                settings[tt.Key] = ValueOf(tt, txt.Text, out bool clamped);
+                // A number pulled into its min/max shows what was saved, so the box and the file never differ; so
+                // does a time typed "9:5" and saved "09:05".
+                if (clamped && !transientToo)
+                    txt.Text = Display(tt, settings[tt.Key]);
             }
-            else if (node is ContentControl cc && !(node is ComboBoxItem))
-                VisitTree(cc.Content, visitor);
-        }
+            else if (node is ComboBox cmb && FieldTag.Of(cmb.Tag) is FieldTag mt && (transientToo || !mt.Transient) && cmb.SelectedItem is ComboBoxItem selected)
+                settings[mt.Key] = ComboValue(mt, selected.Tag);
+            else if (node is ListEditor list && FieldTag.Of(list.Tag) is FieldTag lt && (transientToo || !lt.Transient))
+                // A live snapshot leaves a cell being edited alone.
+                settings[lt.Key] = transientToo ? list.Peek : list.Value;
+            else if (node is OptionSlider slider && FieldTag.Of(slider.Tag) is FieldTag st && (transientToo || !st.Transient))
+                settings[st.Key] = slider.Stored;
+        });
+    }
 
-        /// <summary>Writes every tagged control's value into the settings object. Transient fields are left out
-        /// unless asked for: a save never carries them, a live snapshot for the host does.</summary>
-        public static void Save(JObject settings, object root, bool transientToo = false)
+    /// <summary>Marks every tagged control under the element as transient.</summary>
+    public static void MarkTransient(object root)
+    {
+        VisitTree(root, node =>
         {
-            VisitTree(root, node =>
-            {
-                if (node is CheckBox chk && FieldTag.Of(chk.Tag) is FieldTag ct && (transientToo || !ct.Transient))
-                    settings[ct.Key] = chk.IsChecked ?? false;
-                else if (node is TextBox txt && FieldTag.Of(txt.Tag) is FieldTag tt && (transientToo || !tt.Transient))
-                {
-                    // No number in a number box, no time of day in a time box: only one hidden by a condition gets this far
-                    // (the check before saving names a shown one). It keeps what is stored instead of saving 0.
-                    if (!transientToo && ((IsNumberKind(tt) && !IsValidNumber(tt, txt.Text)) || (tt.Kind == FieldKind.Time && !IsValidTime(tt, txt.Text))))
-                        return;
-                    settings[tt.Key] = ValueOf(tt, txt.Text, out bool clamped);
-                    // A number pulled into its min/max shows what was saved, so the box and the file never differ; so
-                    // does a time typed "9:5" and saved "09:05".
-                    if (clamped && !transientToo)
-                        txt.Text = Display(tt, settings[tt.Key]);
-                }
-                else if (node is ComboBox cmb && FieldTag.Of(cmb.Tag) is FieldTag mt && (transientToo || !mt.Transient) && cmb.SelectedItem is ComboBoxItem selected)
-                    settings[mt.Key] = ComboValue(mt, selected.Tag);
-                else if (node is ListEditor list && FieldTag.Of(list.Tag) is FieldTag lt && (transientToo || !lt.Transient))
-                    settings[lt.Key] = transientToo ? list.Peek : list.Value;   // a live snapshot leaves a cell being edited alone
-                else if (node is OptionSlider slider && FieldTag.Of(slider.Tag) is FieldTag st && (transientToo || !st.Transient))
-                    settings[st.Key] = slider.Stored;
-            });
-        }
+            FieldTag tag = node is CheckBox chk ? FieldTag.Of(chk.Tag)
+                    : node is TextBox txt ? FieldTag.Of(txt.Tag)
+                    : node is ComboBox cmb ? FieldTag.Of(cmb.Tag)
+                    : node is OptionSlider slider ? FieldTag.Of(slider.Tag)
+                    : node is ListEditor list ? FieldTag.Of(list.Tag) : null;
+            if (tag != null)
+                tag.Transient = true;
+        });
+    }
 
-        /// <summary>Marks every tagged control under the element as transient.</summary>
-        public static void MarkTransient(object root)
+    private static JToken ValueOf(FieldTag tag, string text) => ValueOf(tag, text, out _);
+
+    /// <summary>A box's text as the value it would be stored as, in invariant text: what a condition on the field
+    /// compares, the same whether the field is shown or read from the file.</summary>
+    public static string StoredText(FieldTag tag, string text) =>
+        tag.Kind == FieldKind.Template || tag.Kind == FieldKind.String ? text ?? "" : Invariant(ValueOf(tag, text));
+
+    /// <summary>The stored value of a box's text; <paramref name="clamped"/> says the number was pulled into the
+    /// setting's min/max, so the box can show what was really saved.</summary>
+    private static JToken ValueOf(FieldTag tag, string text, out bool clamped)
+    {
+        clamped = false;
+        string trimmed = (text ?? "").Trim();
+        switch (tag.Kind)
         {
-            VisitTree(root, node =>
-            {
-                var tag = node is CheckBox chk ? FieldTag.Of(chk.Tag)
-                        : node is TextBox txt ? FieldTag.Of(txt.Tag)
-                        : node is ComboBox cmb ? FieldTag.Of(cmb.Tag)
-                        : node is OptionSlider slider ? FieldTag.Of(slider.Tag)
-                        : node is ListEditor list ? FieldTag.Of(list.Tag) : null;
-                if (tag != null) tag.Transient = true;
-            });
-        }
-
-        private static JToken ValueOf(FieldTag tag, string text) => ValueOf(tag, text, out _);
-
-        /// <summary>A box's text as the value it would be stored as, in invariant text: what a condition on the field
-        /// compares, the same whether the field is shown or read from the file.</summary>
-        public static string StoredText(FieldTag tag, string text) =>
-            tag.Kind == FieldKind.Template || tag.Kind == FieldKind.String ? text ?? "" : Invariant(ValueOf(tag, text));
-
-        /// <summary>The stored value of a box's text; <paramref name="clamped"/> says the number was pulled into the
-        /// setting's min/max, so the box can show what was really saved.</summary>
-        private static JToken ValueOf(FieldTag tag, string text, out bool clamped)
-        {
-            clamped = false;
-            string trimmed = (text ?? "").Trim();
-            switch (tag.Kind)
-            {
-                case FieldKind.Int when tag.Factor != 1.0 && tag.Factor > 0:
+            case FieldKind.Int when tag.Factor != 1.0 && tag.Factor > 0:
                 {
                     // A duration typed in minutes or hours: stored as whole seconds, the limits in seconds too.
                     double typed = TryParseTyped(trimmed, out double t) ? t : 0.0;
-                    if (tag.UnlimitedAtZero && typed == 0) return int.MaxValue;
+                    if (tag.UnlimitedAtZero && typed == 0)
+                        return int.MaxValue;
                     double seconds = Math.Round(typed * tag.Factor, MidpointRounding.AwayFromZero);
                     long whole = seconds >= int.MaxValue ? int.MaxValue : seconds <= int.MinValue ? int.MinValue : (long)seconds;
                     long kept = ClampWhole(tag, whole, int.MinValue, int.MaxValue);
                     clamped = kept != whole;
                     return (int)kept;
                 }
-                case FieldKind.Int:
+            case FieldKind.Int:
                 {
                     if (!long.TryParse(trimmed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long whole))
-                        whole = IsDigits(trimmed) ? int.MaxValue : 0;          // more digits than an int holds
-                    if (tag.UnlimitedAtZero && whole == 0) return int.MaxValue;
+                        // More digits than an int holds.
+                        whole = IsDigits(trimmed) ? int.MaxValue : 0;
+                    if (tag.UnlimitedAtZero && whole == 0)
+                        return int.MaxValue;
                     long kept = ClampWhole(tag, whole, int.MinValue, int.MaxValue);
                     clamped = kept != whole;
                     return (int)kept;
                 }
-                case FieldKind.Long:
+            case FieldKind.Long:
                 {
                     if (!long.TryParse(trimmed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long whole))
                         whole = IsDigits(trimmed) ? long.MaxValue : 0L;
-                    if (tag.UnlimitedAtZero && whole == 0) return long.MaxValue;
+                    if (tag.UnlimitedAtZero && whole == 0)
+                        return long.MaxValue;
                     long kept = ClampWhole(tag, whole, long.MinValue, long.MaxValue);
                     clamped = kept != whole;
                     return kept;
                 }
-                case FieldKind.Double:
+            case FieldKind.Double:
                 {
                     double parsed = TryParseTyped(text, out double d) ? d : 0.0;
                     double kept = Math.Max(tag.Min, Math.Min(tag.Max, parsed));
@@ -129,172 +137,204 @@ namespace UIFramework
                     // shows, save 0.35. A number without a factor is saved as typed.
                     return tag.Factor == 1.0 ? kept : Math.Round(kept * tag.Factor, 10);
                 }
-                case FieldKind.Bool:
-                    return string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase);
-                case FieldKind.Template:
-                    return text ?? "";
-                case FieldKind.Time:
+            case FieldKind.Bool:
+                return string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase);
+            case FieldKind.Template:
+                return text ?? "";
+            case FieldKind.Time:
                 {
                     // Stored as "HH:mm" however it was typed. Text that is no time of day stays what it is: the check
                     // before saving names it, and a live snapshot hands the project what the box shows.
-                    if (!TryTime(trimmed, out string time)) return trimmed;
+                    if (!TryTime(trimmed, out string time))
+                        return trimmed;
                     clamped = time != (text ?? "");
                     return time;
                 }
-                default:
-                    if (tag.Choices != null) return MultiText(tag.Choices, text ?? "");
-                    return tag.KeepSpaces ? text ?? "" : trimmed;
+            default:
+                if (tag.Choices != null)
+                    return MultiText(tag.Choices, text ?? "");
+                return tag.KeepSpaces ? text ?? "" : trimmed;
+        }
+    }
+
+    /// <summary>The values a <c>multi</c> field's text names: its choices first, in their own order and spelling
+    /// (blanks around a value and its case do not matter), then the values none of the choices has, as they are
+    /// stored. Each once. A value that is no choice is kept this way until the user takes it out.</summary>
+    public static List<string> MultiValues(string[] choices, string text)
+    {
+        var named = new List<string>();
+        foreach (string part in (text ?? "").Split(','))
+        {
+            string value = part.Trim();
+            if (value.Length > 0 && !named.Contains(value, StringComparer.OrdinalIgnoreCase))
+                named.Add(value);
+        }
+        var ticked = (choices ?? []).Where(choice => named.Contains(choice, StringComparer.OrdinalIgnoreCase)).ToList();
+        var others = named.Where(value => !ticked.Contains(value, StringComparer.OrdinalIgnoreCase)).ToList();
+        return ticked.Concat(others).ToList();
+    }
+
+    /// <summary>A stored value as a <c>multi</c> field holds and writes it: its values (<see cref="MultiValues"/>)
+    /// separated by commas, "" for none. An array of values (a file written by hand) is read as those values.</summary>
+    public static string MultiText(string[] choices, JToken value)
+    {
+        string text = value is JArray list ? string.Join(",", list.Where(item => !(item is JContainer)).Select(Invariant))
+            : value is JContainer ? "" : Invariant(value);
+        return string.Join(",", MultiValues(choices, text));
+    }
+
+    /// <summary>A time of day as it may be typed, written as "HH:mm" on the 24-hour clock: hours alone ("9",
+    /// "17"), hours and minutes with a colon, a point or an h between them ("9:5", "09:05", "9.05", "9h05", "9h"),
+    /// or three or four digits ("905", "0905"). False for anything else, 24:00 and 9:60 included.</summary>
+    public static bool TryTime(string text, out string time)
+    {
+        time = null;
+        string t = (text ?? "").Trim();
+        string hours = t, minutes = "";
+        int mark = t.IndexOfAny([':', '.', 'h', 'H']);
+        if (mark >= 0)
+        {
+            hours = t.Substring(0, mark);
+            minutes = t.Substring(mark + 1);
+            if (minutes.Length > 2)
+                return false;
+        }
+        else if (t.Length == 3 || t.Length == 4)
+        {
+            hours = t.Substring(0, t.Length - 2);
+            minutes = t.Substring(t.Length - 2);
+        }
+        if (hours.Length < 1 || hours.Length > 2 || !IsDigits(hours) || (minutes.Length > 0 && !IsDigits(minutes)))
+            return false;
+        int hour = int.Parse(hours, CultureInfo.InvariantCulture);
+        int minute = minutes.Length == 0 ? 0 : int.Parse(minutes, CultureInfo.InvariantCulture);
+        if (hour > 23 || minute > 59)
+            return false;
+        time = $"{hour.ToString("00", CultureInfo.InvariantCulture)}:{minute.ToString("00", CultureInfo.InvariantCulture)}";
+        return true;
+    }
+
+    /// <summary>Whether a time box's text can be saved: a time of day, or nothing where the field may be empty.</summary>
+    public static bool IsValidTime(FieldTag tag, string text) =>
+        string.IsNullOrWhiteSpace(text) ? tag != null && tag.AllowEmpty : TryTime(text, out _);
+
+    private static long ClampWhole(FieldTag tag, long value, long typeMin, long typeMax)
+    {
+        double min = Math.Max(tag.Min, typeMin), max = Math.Min(tag.Max, typeMax);
+        if (value < min)
+            return min <= typeMin ? typeMin : (long)Math.Ceiling(min);
+        if (value > max)
+            return max >= typeMax ? typeMax : (long)Math.Floor(max);
+        return value;
+    }
+
+    private static JToken ComboValue(FieldTag tag, object itemTag)
+    {
+        switch (tag.Kind)
+        {
+            case FieldKind.Int:
+                return itemTag is int ii ? ii : 0;
+            case FieldKind.Long:
+                return itemTag is long ll ? ll : itemTag is int il ? il : 0L;
+            case FieldKind.Double:
+                return itemTag is double dd ? dd : 0.0;
+            case FieldKind.Bool:
+                return itemTag is bool bb && bb;
+            default:
+                return itemTag is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : itemTag?.ToString() ?? "";
+        }
+    }
+
+    /// <summary>A value as text the same on every Windows: numbers with a point, never "0,5" on a German system.</summary>
+    public static string Invariant(JToken value)
+    {
+        if (value == null || value.Type == JTokenType.Null)
+            return "";
+        if (value.Type == JTokenType.String)
+            return (string)value;
+        if (value is JValue v && v.Value is IFormattable f)
+            return v.Type == JTokenType.Float ? Convert.ToDouble(v.Value, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture) : f.ToString(null, CultureInfo.InvariantCulture);
+        if (value is JValue b && b.Type == JTokenType.Boolean)
+            return (bool)b ? "true" : "false";
+        return value.ToString(Newtonsoft.Json.Formatting.None);
+    }
+
+    /// <summary>A stored value as a number whatever form it came in: a number, a string "0.5" or "0,5" (one from a
+    /// German system), false for anything else ("", "abc", an array), so a page never breaks on a bad value.</summary>
+    public static bool TryNumber(JToken value, out double number)
+    {
+        number = 0;
+        if (value == null || value.Type == JTokenType.Null)
+            return false;
+        if (value.Type == JTokenType.Integer || value.Type == JTokenType.Float)
+        {
+            if (!ToDouble(((JValue)value).Value, out number))
+                return false;
+            return !double.IsNaN(number) && !double.IsInfinity(number);
+        }
+        return value.Type == JTokenType.String && TryParseFinite((string)value, out number);
+    }
+
+    /// <summary>A stored number as a double; a whole number with more digits than a long (Newtonsoft reads it as a
+    /// BigInteger, which converts to nothing) through its text, so a page never breaks on it.</summary>
+    public static bool ToDouble(object value, out double number)
+    {
+        number = 0;
+        if (value is IConvertible)
+        {
+            try
+            {
+                number = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                return true;
+            }
+            catch (Exception ex) when (ex is InvalidCastException || ex is FormatException || ex is OverflowException)
+            {
             }
         }
+        string text = value is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : value?.ToString();
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
+    }
 
-        /// <summary>The values a <c>multi</c> field's text names: its choices first, in their own order and spelling
-        /// (blanks around a value and its case do not matter), then the values none of the choices has, as they are
-        /// stored. Each once. A value that is no choice is kept this way until the user takes it out.</summary>
-        public static List<string> MultiValues(string[] choices, string text)
+    /// <summary>A stored whole number exactly (a number token or digits as text); false for a fraction, anything
+    /// else or a number beyond a long.</summary>
+    public static bool TryLong(JToken value, out long number)
+    {
+        number = 0;
+        if (value == null)
+            return false;
+        if (value.Type == JTokenType.Integer)
         {
-            var named = new List<string>();
-            foreach (string part in (text ?? "").Split(','))
+            try
             {
-                string value = part.Trim();
-                if (value.Length > 0 && !named.Contains(value, StringComparer.OrdinalIgnoreCase))
-                    named.Add(value);
+                number = (long)value;
+                return true;
             }
-            var ticked = (choices ?? new string[0]).Where(choice => named.Contains(choice, StringComparer.OrdinalIgnoreCase)).ToList();
-            var others = named.Where(value => !ticked.Contains(value, StringComparer.OrdinalIgnoreCase)).ToList();
-            return ticked.Concat(others).ToList();
-        }
-
-        /// <summary>A stored value as a <c>multi</c> field holds and writes it: its values (<see cref="MultiValues"/>)
-        /// separated by commas, "" for none. An array of values (a file written by hand) is read as those values.</summary>
-        public static string MultiText(string[] choices, JToken value)
-        {
-            string text = value is JArray list ? string.Join(",", list.Where(item => !(item is JContainer)).Select(Invariant))
-                : value is JContainer ? "" : Invariant(value);
-            return string.Join(",", MultiValues(choices, text));
-        }
-
-        /// <summary>A time of day as it may be typed, written as "HH:mm" on the 24-hour clock: hours alone ("9",
-        /// "17"), hours and minutes with a colon, a point or an h between them ("9:5", "09:05", "9.05", "9h05", "9h"),
-        /// or three or four digits ("905", "0905"). False for anything else, 24:00 and 9:60 included.</summary>
-        public static bool TryTime(string text, out string time)
-        {
-            time = null;
-            string t = (text ?? "").Trim();
-            string hours = t, minutes = "";
-            int mark = t.IndexOfAny(new[] { ':', '.', 'h', 'H' });
-            if (mark >= 0)
+            catch (OverflowException)
             {
-                hours = t.Substring(0, mark);
-                minutes = t.Substring(mark + 1);
-                if (minutes.Length > 2) return false;
-            }
-            else if (t.Length == 3 || t.Length == 4)
-            {
-                hours = t.Substring(0, t.Length - 2);
-                minutes = t.Substring(t.Length - 2);
-            }
-            if (hours.Length < 1 || hours.Length > 2 || !IsDigits(hours) || (minutes.Length > 0 && !IsDigits(minutes))) return false;
-            int hour = int.Parse(hours, CultureInfo.InvariantCulture);
-            int minute = minutes.Length == 0 ? 0 : int.Parse(minutes, CultureInfo.InvariantCulture);
-            if (hour > 23 || minute > 59) return false;
-            time = hour.ToString("00", CultureInfo.InvariantCulture) + ":" + minute.ToString("00", CultureInfo.InvariantCulture);
-            return true;
-        }
-
-        /// <summary>Whether a time box's text can be saved: a time of day, or nothing where the field may be empty.</summary>
-        public static bool IsValidTime(FieldTag tag, string text) =>
-            string.IsNullOrWhiteSpace(text) ? tag != null && tag.AllowEmpty : TryTime(text, out _);
-
-        private static long ClampWhole(FieldTag tag, long value, long typeMin, long typeMax)
-        {
-            double min = Math.Max(tag.Min, typeMin), max = Math.Min(tag.Max, typeMax);
-            if (value < min) return min <= typeMin ? typeMin : (long)Math.Ceiling(min);
-            if (value > max) return max >= typeMax ? typeMax : (long)Math.Floor(max);
-            return value;
-        }
-
-        private static JToken ComboValue(FieldTag tag, object itemTag)
-        {
-            switch (tag.Kind)
-            {
-                case FieldKind.Int: return itemTag is int ii ? ii : 0;
-                case FieldKind.Long: return itemTag is long ll ? ll : itemTag is int il ? il : 0L;
-                case FieldKind.Double: return itemTag is double dd ? dd : 0.0;
-                case FieldKind.Bool: return itemTag is bool bb && bb;
-                default: return itemTag is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : itemTag?.ToString() ?? "";
+                return false;
             }
         }
+        return value.Type == JTokenType.String && long.TryParse(((string)value).Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
+    }
 
-        /// <summary>A value as text the same on every Windows: numbers with a point, never "0,5" on a German system.</summary>
-        public static string Invariant(JToken value)
+    /// <summary>The text a control shows for a stored value.</summary>
+    public static string Display(FieldTag tag, JToken value)
+    {
+        switch (tag.Kind)
         {
-            if (value == null || value.Type == JTokenType.Null) return "";
-            if (value.Type == JTokenType.String) return (string)value;
-            if (value is JValue v && v.Value is IFormattable f)
-                return v.Type == JTokenType.Float ? Convert.ToDouble(v.Value, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture) : f.ToString(null, CultureInfo.InvariantCulture);
-            if (value is JValue b && b.Type == JTokenType.Boolean) return (bool)b ? "true" : "false";
-            return value.ToString(Newtonsoft.Json.Formatting.None);
-        }
-
-        /// <summary>A stored value as a number whatever form it came in: a number, a string "0.5" or "0,5" (one from a
-        /// German system), false for anything else ("", "abc", an array), so a page never breaks on a bad value.</summary>
-        public static bool TryNumber(JToken value, out double number)
-        {
-            number = 0;
-            if (value == null || value.Type == JTokenType.Null) return false;
-            if (value.Type == JTokenType.Integer || value.Type == JTokenType.Float)
-            {
-                if (!ToDouble(((JValue)value).Value, out number)) return false;
-                return !double.IsNaN(number) && !double.IsInfinity(number);
-            }
-            return value.Type == JTokenType.String && TryParseFinite((string)value, out number);
-        }
-
-        /// <summary>A stored number as a double; a whole number with more digits than a long (Newtonsoft reads it as a
-        /// BigInteger, which converts to nothing) through its text, so a page never breaks on it.</summary>
-        public static bool ToDouble(object value, out double number)
-        {
-            number = 0;
-            if (value is IConvertible)
-            {
-                try { number = Convert.ToDouble(value, CultureInfo.InvariantCulture); return true; }
-                catch (Exception ex) when (ex is InvalidCastException || ex is FormatException || ex is OverflowException) { }
-            }
-            string text = value is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : value?.ToString();
-            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
-        }
-
-        /// <summary>A stored whole number exactly (a number token or digits as text); false for a fraction, anything
-        /// else or a number beyond a long.</summary>
-        public static bool TryLong(JToken value, out long number)
-        {
-            number = 0;
-            if (value == null) return false;
-            if (value.Type == JTokenType.Integer)
-            {
-                try { number = (long)value; return true; }
-                catch (Exception) { return false; }
-            }
-            return value.Type == JTokenType.String && long.TryParse(((string)value).Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
-        }
-
-        /// <summary>The text a control shows for a stored value.</summary>
-        public static string Display(FieldTag tag, JToken value)
-        {
-            switch (tag.Kind)
-            {
-                case FieldKind.Double:
+            case FieldKind.Double:
                 {
                     // A value that is no number ("", "abc", an array) shows empty instead of breaking the page; the
                     // check before saving then names the field.
-                    if (!TryNumber(value, out double d)) return value == null || value.Type == JTokenType.Null ? "0" : "";
+                    if (!TryNumber(value, out double d))
+                        return value == null || value.Type == JTokenType.Null ? "0" : "";
                     double factor = tag.Factor != 0 ? tag.Factor : 1.0;
                     // Up to ten decimals: a stored 0.005 shows (and saves back) as 0.005, not 0.01; float noise like
                     // 10.000000000000002 still reads 10.
                     return (d / factor).ToString("0.##########", CultureInfo.InvariantCulture);
                 }
-                case FieldKind.Long:
-                case FieldKind.Int:
+            case FieldKind.Long:
+            case FieldKind.Int:
                 {
                     // A whole number as it is: through a double, one past 2^53 (an id) would lose its last digits.
                     if (tag.Factor == 1.0 && TryLong(value, out long exact))
@@ -302,400 +342,461 @@ namespace UIFramework
                         long top = tag.Kind == FieldKind.Int ? int.MaxValue : long.MaxValue;
                         return tag.UnlimitedAtZero && exact >= top ? "0" : exact.ToString(CultureInfo.InvariantCulture);
                     }
-                    if (!TryNumber(value, out double d)) return value == null || value.Type == JTokenType.Null ? "0" : "";
+                    if (!TryNumber(value, out double d))
+                        return value == null || value.Type == JTokenType.Null ? "0" : "";
                     double ceiling = tag.Kind == FieldKind.Int ? int.MaxValue : long.MaxValue;
-                    if (tag.UnlimitedAtZero && d >= ceiling) return "0";
+                    if (tag.UnlimitedAtZero && d >= ceiling)
+                        return "0";
                     // A duration in minutes or hours: the seconds shown in its unit, to the second (90 s reads 1.5).
                     if (tag.Factor != 1.0 && tag.Factor > 0)
                         return (d / tag.Factor).ToString("0.####", CultureInfo.InvariantCulture);
                     // A fraction in a whole-number field is shown as it is, not cut: the check before saving names it.
-                    if (d != Math.Floor(d)) return d.ToString("0.##########", CultureInfo.InvariantCulture);
-                    if (d >= long.MaxValue) return long.MaxValue.ToString(CultureInfo.InvariantCulture);
-                    if (d <= long.MinValue) return long.MinValue.ToString(CultureInfo.InvariantCulture);
+                    if (d != Math.Floor(d))
+                        return d.ToString("0.##########", CultureInfo.InvariantCulture);
+                    if (d >= long.MaxValue)
+                        return long.MaxValue.ToString(CultureInfo.InvariantCulture);
+                    if (d <= long.MinValue)
+                        return long.MinValue.ToString(CultureInfo.InvariantCulture);
                     return ((long)d).ToString(CultureInfo.InvariantCulture);
                 }
-                case FieldKind.Time:
-                    // As it is stored, "09:05" also for a "9:5" from a file written by hand. What is no time of day
-                    // shows empty, as a number box does for what is no number: the check before saving then names the
-                    // field, unless it may be empty.
-                    return value is JContainer || !TryTime(Invariant(value), out string time) ? "" : time;
-                default:
-                    return tag.Choices != null ? MultiText(tag.Choices, value) : Invariant(value);
-            }
+            case FieldKind.Time:
+                // As it is stored, "09:05" also for a "9:5" from a file written by hand. What is no time of day
+                // shows empty, as a number box does for what is no number: the check before saving then names the
+                // field, unless it may be empty.
+                return value is JContainer || !TryTime(Invariant(value), out string time) ? "" : time;
+            default:
+                return tag.Choices != null ? MultiText(tag.Choices, value) : Invariant(value);
         }
+    }
 
-        /// <summary>Puts the values into the controls as if typed: every control takes its key's value, or, with
-        /// <paramref name="onlyPresent"/>, only the controls whose key the object names (an import). Returns the keys
-        /// a control took.</summary>
-        public static HashSet<string> Apply(UIElement page, JObject values, bool onlyPresent)
+    /// <summary>Puts the values into the controls as if typed: every control takes its key's value, or, with
+    /// <paramref name="onlyPresent"/>, only the controls whose key the object names (an import). Returns the keys
+    /// a control took.</summary>
+    public static HashSet<string> Apply(UIElement page, JObject values, bool onlyPresent)
+    {
+        var placed = new HashSet<string>(StringComparer.Ordinal);
+        VisitTree(page, node =>
         {
-            var placed = new HashSet<string>(StringComparer.Ordinal);
-            VisitTree(page, node =>
+            FieldTag tag = node is CheckBox c ? FieldTag.Of(c.Tag)
+                    : node is TextBox t ? FieldTag.Of(t.Tag)
+                    : node is ComboBox m ? FieldTag.Of(m.Tag)
+                    : node is OptionSlider s ? FieldTag.Of(s.Tag)
+                    : node is ListEditor l ? FieldTag.Of(l.Tag) : null;
+            if (tag == null || (onlyPresent && (values[tag.Key] == null || tag.Transient)))
+                return;
+            placed.Add(tag.Key);
+
+            if (node is CheckBox chk && FieldTag.Of(chk.Tag) is FieldTag ct)
             {
-                var tag = node is CheckBox c ? FieldTag.Of(c.Tag)
-                        : node is TextBox t ? FieldTag.Of(t.Tag)
-                        : node is ComboBox m ? FieldTag.Of(m.Tag)
-                        : node is OptionSlider s ? FieldTag.Of(s.Tag)
-                        : node is ListEditor l ? FieldTag.Of(l.Tag) : null;
-                if (tag == null || (onlyPresent && (values[tag.Key] == null || tag.Transient)))
-                    return;
-                placed.Add(tag.Key);
+                JToken want = values[ct.Key];
+                chk.IsChecked = want != null && (want.Type == JTokenType.Boolean ? (bool)want : string.Equals(want.ToString(), "true", StringComparison.OrdinalIgnoreCase));
+                return;
+            }
 
-                if (node is CheckBox chk && FieldTag.Of(chk.Tag) is FieldTag ct)
-                {
-                    var want = values[ct.Key];
-                    chk.IsChecked = want != null && (want.Type == JTokenType.Boolean ? (bool)want : string.Equals(want.ToString(), "true", StringComparison.OrdinalIgnoreCase));
-                    return;
-                }
+            if (node is ListEditor list && FieldTag.Of(list.Tag) is FieldTag lt)
+            {
+                list.Set(values[lt.Key] as JArray);
+                return;
+            }
 
-                if (node is ListEditor list && FieldTag.Of(list.Tag) is FieldTag lt)
-                {
-                    list.Set(values[lt.Key] as JArray);
-                    return;
-                }
+            if (node is OptionSlider slider && FieldTag.Of(slider.Tag) is FieldTag st)
+            {
+                slider.Put(values[st.Key]);
+                return;
+            }
 
-                if (node is OptionSlider slider && FieldTag.Of(slider.Tag) is FieldTag st)
-                {
-                    slider.Put(values[st.Key]);
-                    return;
-                }
+            if (node is TextBox txt && FieldTag.Of(txt.Tag) is FieldTag tt)
+            {
+                txt.Text = Display(tt, values[tt.Key]);
+                return;
+            }
 
-                if (node is TextBox txt && FieldTag.Of(txt.Tag) is FieldTag tt)
+            if (node is ComboBox cmb && FieldTag.Of(cmb.Tag) is FieldTag mt)
+            {
+                JToken want = values[mt.Key];
+                foreach (object raw in cmb.Items)
                 {
-                    txt.Text = Display(tt, values[tt.Key]);
-                    return;
-                }
-
-                if (node is ComboBox cmb && FieldTag.Of(cmb.Tag) is FieldTag mt)
-                {
-                    var want = values[mt.Key];
-                    foreach (var raw in cmb.Items)
+                    if (!(raw is ComboBoxItem item) || item.Tag == null)
+                        continue;
+                    bool hit;
+                    // A value that is no number matches no entry instead of breaking the reset.
+                    if (mt.Kind == FieldKind.Double)
+                        hit = item.Tag is double dd && TryNumber(want, out double wd) && Math.Abs(dd - wd) < 0.001;
+                    else if (mt.Kind == FieldKind.Int || mt.Kind == FieldKind.Long)
+                        hit = TryNumber(want, out double wl) && Convert.ToDouble(item.Tag, CultureInfo.InvariantCulture) == wl;
+                    else
+                        hit = string.Equals(item.Tag is IFormattable tf ? tf.ToString(null, CultureInfo.InvariantCulture) : item.Tag.ToString(), Invariant(want), StringComparison.OrdinalIgnoreCase);
+                    if (hit)
                     {
-                        if (!(raw is ComboBoxItem item) || item.Tag == null) continue;
-                        bool hit;
-                        // A value that is no number matches no entry instead of breaking the reset.
-                        if (mt.Kind == FieldKind.Double)
-                            hit = item.Tag is double dd && TryNumber(want, out double wd) && Math.Abs(dd - wd) < 0.001;
-                        else if (mt.Kind == FieldKind.Int || mt.Kind == FieldKind.Long)
-                            hit = TryNumber(want, out double wl) && Convert.ToDouble(item.Tag, CultureInfo.InvariantCulture) == wl;
-                        else
-                            hit = string.Equals(item.Tag is IFormattable tf ? tf.ToString(null, CultureInfo.InvariantCulture) : item.Tag.ToString(), Invariant(want), StringComparison.OrdinalIgnoreCase);
-                        if (hit) { cmb.SelectedItem = item; break; }
+                        cmb.SelectedItem = item;
+                        break;
                     }
                 }
-            });
-            return placed;
-        }
-
-        /// <summary>What a control holds, as text, for the change count; null for furniture and transient fields.</summary>
-        public static string ControlValue(object node)
-        {
-            if (node is CheckBox chk && chk.Tag is FieldTag ct)
-                return ct.Transient ? null : (chk.IsChecked ?? false).ToString();
-            if (node is TextBox txt && txt.Tag is FieldTag tt)
-                return tt.Transient ? null : txt.Text ?? "";
-            if (node is ComboBox cmb && cmb.Tag is FieldTag mt)
-                return mt.Transient ? null : cmb.SelectedItem is ComboBoxItem item && item.Tag != null ? (item.Tag is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : item.Tag.ToString()) : "";
-            if (node is ListEditor list && list.Tag is FieldTag lt)
-                return lt.Transient ? null : list.Serialized;
-            if (node is OptionSlider slider && slider.Tag is FieldTag st)
-                return st.Transient ? null : slider.StoredText;
-            return null;
-        }
-
-        /// <summary>The keys of the tagged controls whose value differs from the baseline, or that the baseline does
-        /// not know (a field built after it): what the user changed since the window opened or last saved.</summary>
-        public static HashSet<string> ChangedKeys(object root, Dictionary<object, string> baseline)
-        {
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            VisitTree(root, obj =>
-            {
-                string v = ControlValue(obj);
-                if (v == null) return;
-                var tag = obj is FrameworkElement fe ? FieldTag.Of(fe.Tag) : null;
-                if (tag == null) return;
-                if (baseline == null || !baseline.TryGetValue(obj, out string was) || !string.Equals(was, v, StringComparison.Ordinal))
-                    keys.Add(tag.Key);
-            });
-            return keys;
-        }
-
-        /// <summary>The keys of the number boxes whose value, as the window would save it, is not the one the settings
-        /// hold: a value outside the field's limits or not a number, which the box shows as its limit or its default.
-        /// The window writes these with the next save, so the box and the file agree. A key the settings do not have
-        /// is left to the game's own default. The same goes for a time (text that is none, or one written another
-        /// way than "HH:mm") and for the ticked values of a multi field in another spelling than the options'.</summary>
-        public static HashSet<string> Repaired(JObject settings, object root) => Repaired(settings, root, false);
-
-        /// <summary>The same; with <paramref name="shownOtherwise"/> only the keys whose box reads other than the file's
-        /// value would: a number pulled into its limits, text where a number belongs. A value that is merely stored
-        /// in another form (a ceiling's 0 for "no limit", written as the type's largest number) is nothing to tell the
-        /// user about.</summary>
-        public static HashSet<string> Repaired(JObject settings, object root, bool shownOtherwise)
-        {
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            VisitTree(root, node =>
-            {
-                if (!(node is FrameworkElement fe) || !(FieldTag.Of(fe.Tag) is FieldTag tag) || tag.Transient) return;
-                var have = settings?[tag.Key];
-                if (have == null || have.Type == JTokenType.Null) return;
-                JToken would;
-                if (node is TextBox txt)
-                {
-                    // Number boxes, a time and the ticked values of a multi field, which are written in one spelling
-                    // ("09:05", the options' own): any other text is shown as it is stored.
-                    if (!IsNumberKind(tag) && tag.Kind != FieldKind.Time && tag.Choices == null) return;
-                    would = ValueOf(tag, txt.Text);
-                    // Text that is no time of day shows as nothing, and so does the empty box of a time that may be
-                    // empty: the two read alike, yet the file's text goes with the next save, which is told.
-                    bool noTime = tag.Kind == FieldKind.Time && (have is JContainer || !IsValidTime(tag, Invariant(have)));
-                    if (shownOtherwise && !noTime && Display(tag, have) == Display(tag, would)) return;
-                }
-                else if (node is CheckBox chk) would = chk.IsChecked ?? false;                    // "yes" shown as off
-                else if (node is ComboBox cmb && cmb.SelectedItem is ComboBoxItem selected) would = ComboValue(tag, selected.Tag);
-                else if (node is OptionSlider slider) would = slider.Stored;                      // a scale pulls into its range
-                else return;
-                if (!SameValue(have, would)) keys.Add(tag.Key);
-            });
-            return keys;
-        }
-
-        /// <summary>Two stored values the same: numbers by value (in any form, float noise aside), switches by
-        /// value, anything else by its invariant text.</summary>
-        private static bool SameValue(JToken a, JToken b)
-        {
-            if (TryLong(a, out long la) && TryLong(b, out long lb)) return la == lb;
-            if (TryNumber(a, out double x) && TryNumber(b, out double y))
-                return Math.Abs(x - y) <= 1e-9 * Math.Max(1, Math.Max(Math.Abs(x), Math.Abs(y)));
-            if (a.Type == JTokenType.Boolean || b.Type == JTokenType.Boolean)
-                return a.Type == b.Type && (bool)a == (bool)b;
-            return string.Equals(Invariant(a), Invariant(b), StringComparison.Ordinal);
-        }
-
-        /// <summary>The keys the window has a field for that holds a value (not transient, not read-only): what it shows.</summary>
-        public static HashSet<string> ShownKeys(object root)
-        {
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            VisitTree(root, node =>
-            {
-                if (ControlValue(node) != null && node is FrameworkElement fe && FieldTag.Of(fe.Tag) is FieldTag tag && !tag.Transient)
-                    keys.Add(tag.Key);
-            });
-            return keys;
-        }
-
-        public static void Snapshot(UIElement root, Dictionary<object, string> into)
-        {
-            VisitTree(root, obj =>
-            {
-                string v = ControlValue(obj);
-                if (v != null)
-                    into[obj] = v;
-            });
-        }
-
-        public static int CountChanged(UIElement root, Dictionary<object, string> baseline)
-        {
-            int changed = 0;
-            VisitTree(root, obj =>
-            {
-                string v = ControlValue(obj);
-                if (v == null) return;
-                if (baseline.TryGetValue(obj, out string was) && !string.Equals(was, v, StringComparison.Ordinal))
-                    changed++;
-            });
-            return changed;
-        }
-
-        public static void HookChangeTracking(UIElement root, Action onChanged)
-        {
-            VisitTree(root, obj =>
-            {
-                if (obj is CheckBox chk && chk.Tag is FieldTag)
-                {
-                    chk.Checked += (s, e) => onChanged();
-                    chk.Unchecked += (s, e) => onChanged();
-                }
-                else if (obj is TextBox txt && txt.Tag is FieldTag)
-                    txt.TextChanged += (s, e) => onChanged();
-                else if (obj is ComboBox cmb && cmb.Tag is FieldTag)
-                    cmb.SelectionChanged += (s, e) => onChanged();
-                else if (obj is ListEditor list && list.Tag is FieldTag)
-                    list.Changed += onChanged;
-                else if (obj is OptionSlider slider && slider.Tag is FieldTag)
-                    slider.ValueChanged += (s, e) => onChanged();
-            });
-        }
-
-        /// <summary>A value from outside (an import) as the window would save it: through the field that shows its key,
-        /// so a number is pulled into the field's limits, a switch is a switch and a dropdown one of its options.
-        /// Returns why the value cannot be taken (in the window's language), or null with what to store in
-        /// <paramref name="saved"/>. A key no field shows is taken as it is.</summary>
-        public static string AsSaved(object root, string key, JToken value, out JToken saved)
-        {
-            JToken result = value;
-            string problem = null;
-            bool found = false;
-            VisitTree(root, node =>
-            {
-                if (found || !(node is FrameworkElement fe) || !(FieldTag.Of(fe.Tag) is FieldTag tag) || tag.Transient || tag.Key != key) return;
-                found = true;
-                if (node is CheckBox)
-                {
-                    if (value != null && value.Type == JTokenType.Boolean) return;
-                    string text = Invariant(value).Trim().ToLowerInvariant();
-                    if (text == "true" || text == "false") result = text == "true";
-                    else problem = Text.T("import.why.switch");
-                }
-                else if (node is TextBox && IsNumberKind(tag))
-                {
-                    string text = Display(tag, value);
-                    if (value is JContainer || !IsValidNumber(tag, text)) problem = Text.T("import.why.number");
-                    else result = ValueOf(tag, text);
-                }
-                else if (node is TextBox && tag.Kind == FieldKind.Time)
-                {
-                    // As typed into the field: "9:5" is taken as "09:05", nothing only where the field may be empty.
-                    if (value is JContainer || !IsValidTime(tag, Invariant(value))) problem = Text.T("import.why.time");
-                    else result = ValueOf(tag, Invariant(value));
-                }
-                else if (node is TextBox && tag.Choices != null)
-                {
-                    // As the file's value is read: in the options' spelling and order, a value none of them has kept
-                    // (the field shows it, to be taken out there).
-                    if (value is JObject || (value is JArray items && items.Any(item => item is JContainer))) problem = Text.T("import.why.text");
-                    else result = MultiText(tag.Choices, value);
-                }
-                else if (node is TextBox)
-                {
-                    // As a save takes the box's text: a name, path, colour or token without spaces at either end.
-                    if (value is JContainer) problem = Text.T("import.why.text");
-                    else result = ValueOf(tag, Invariant(value));
-                }
-                else if (node is ComboBox cmb)
-                {
-                    string wanted = Invariant(value);
-                    var item = cmb.Items.OfType<ComboBoxItem>().FirstOrDefault(i => string.Equals(Invariant(ComboValue(tag, i.Tag)), wanted, StringComparison.OrdinalIgnoreCase));
-                    if (item != null) result = ComboValue(tag, item.Tag);
-                    // A dropdown the project names the options of holds what the file holds, offered right now or not.
-                    else if (tag.OptionsAsked && !(value is JContainer)) result = wanted;
-                    else problem = Text.T("import.why.option");
-                }
-                else if (node is OptionSlider slider)
-                {
-                    // A twin of the slider takes the value: a number is pulled into its range, a stop must be one of its
-                    // stops. The value the slider keeps from the file (no stop has it) is taken back as it is.
-                    var twin = new OptionSlider { Options = slider.Options, Whole = slider.Whole, Minimum = slider.Minimum, Maximum = slider.Maximum };
-                    if (slider.IsKept && string.Equals(slider.StoredText, Invariant(value), StringComparison.OrdinalIgnoreCase)) result = slider.Stored;
-                    else if (twin.Put(value)) result = twin.Stored;
-                    else problem = Text.T(slider.Options != null ? "import.why.option" : "import.why.number");
-                }
-                else if (node is ListEditor && !(value is JArray))
-                    problem = Text.T("import.why.list");
-            });
-            saved = result;
-            return problem;
-        }
-
-        /// <summary>Number fields whose text is not a usable number, as "Label: 'text'" lines.</summary>
-        public static List<string> InvalidNumberFields(object root) => InvalidFields(root, IsNumberKind, IsValidNumber);
-
-        /// <summary>Time fields whose text is no time of day (or empty where the field may not be), named as
-        /// <see cref="InvalidNumberFields"/> names a number field.</summary>
-        public static List<string> InvalidTimeFields(object root) => InvalidFields(root, tag => tag.Kind == FieldKind.Time, IsValidTime);
-
-        private static List<string> InvalidFields(object root, Func<FieldTag, bool> ofKind, Func<FieldTag, string, bool> valid)
-        {
-            var invalid = new List<string>();
-            VisitTree(root, o =>
-            {
-                if (!(o is TextBox box) || !(FieldTag.Of(box.Tag) is FieldTag tag) || !ofKind(tag)) return;
-                // Never saved, or hidden by a showWhen or a section's condition: nothing to stop a save for.
-                if (tag.Transient || HiddenOnPage(box, root)) return;
-                string text = box.Text.Trim();
-                if (!valid(tag, text))
-                    invalid.Add(FieldLabel(box) + (text.Length == 0 ? ": " + Text.T("field.empty") : ": '" + text + "'"));
-            });
-            return invalid;
-        }
-
-        /// <summary>What stops a save, as the text of its dialog: the number fields without a usable number and the
-        /// time fields without a time of day, each under its own sentence. Null when nothing stops it.</summary>
-        public static string WhyNotSaved(object root, out string title)
-        {
-            var numbers = InvalidNumberFields(root);
-            var times = InvalidTimeFields(root);
-            title = numbers.Count > 0 ? Text.T("dialog.invalidNumbers.title") : times.Count > 0 ? Text.T("dialog.invalidTimes.title") : null;
-            var said = new List<string>();
-            if (numbers.Count > 0) said.Add(Text.T("dialog.invalidNumbers.text", string.Join("\n", numbers)));
-            if (times.Count > 0) said.Add(Text.T("dialog.invalidTimes.text", string.Join("\n", times)));
-            return said.Count == 0 ? null : string.Join("\n\n", said);
-        }
-
-        private static bool IsNumberKind(FieldTag tag) => tag.Kind == FieldKind.Int || tag.Kind == FieldKind.Long || tag.Kind == FieldKind.Double;
-
-        /// <summary>Whether a number box's text is a number its field takes: a decimal, a whole number (with a minus
-        /// where allowed), a duration in its unit.</summary>
-        private static bool IsValidNumber(FieldTag tag, string text)
-        {
-            text = (text ?? "").Trim();
-            return tag.Kind == FieldKind.Double ? TryParseTyped(text, out _)
-                : tag.Factor != 1.0 ? TryParseTyped(text, out double typed) && (typed >= 0 || AllowsNegative(tag))
-                : IsWhole(text, AllowsNegative(tag));
-        }
-
-        /// <summary>Whether something between the element and its page is collapsed (a showWhen, a section's condition).
-        /// The page itself being collapsed (another page is showing) does not count: its fields are still checked.</summary>
-        private static bool HiddenOnPage(FrameworkElement element, object root)
-        {
-            for (DependencyObject node = element; node != null && !ReferenceEquals(node, root); )
-            {
-                var parent = (node as FrameworkElement)?.Parent ?? (node is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(node) : null);
-                if (node is ScrollViewer || ReferenceEquals(parent, root)) return false;
-                if (node is UIElement ui && ui.Visibility != Visibility.Visible) return true;
-                node = parent;
             }
-            return false;
-        }
-
-        public static string FieldLabel(TextBox box)
-        {
-            string name = AutomationProperties.GetName(box);
-            return string.IsNullOrWhiteSpace(name) ? box.Tag?.ToString() ?? "" : name;
-        }
-
-        public static bool IsDigits(string text) => !string.IsNullOrEmpty(text) && text.All(c => c >= '0' && c <= '9');
-
-        /// <summary>A whole-number field takes a minus only when its setting declares a min below 0.</summary>
-        public static bool AllowsNegative(FieldTag tag) => tag != null && tag.Min < 0 && tag.Min > double.MinValue;
-
-        /// <summary>Digits, with a leading minus where the setting allows negatives.</summary>
-        public static bool IsWhole(string text, bool negative) =>
-            IsDigits(text) || (negative && text != null && text.Length > 1 && text[0] == '-' && IsDigits(text.Substring(1)));
-
-        /// <summary>A number as the user typed it: a point or a comma as the decimal mark, but "1,000" (a comma before
-        /// exactly three digits) or a text with both marks is ambiguous and not taken for 1.</summary>
-        public static bool TryParseTyped(string text, out double value)
-        {
-            value = 0;
-            string t = (text ?? "").Trim().TrimEnd('%').Trim();
-            if (t.Contains(",") && t.Contains(".")) return false;
-            int comma = t.LastIndexOf(',');
-            if (comma > 0 && t.Length - comma - 1 == 3 && t.Substring(comma + 1).All(char.IsDigit))
-            {
-                string before = t.Substring(0, comma).TrimStart('-');
-                if (before.Length > 0 && before.All(char.IsDigit) && before.TrimStart('0').Length > 0) return false;
-            }
-            return TryParseFinite(t, out value);
-        }
-
-        public static bool TryParseInvariantDouble(string text, out double value)
-        {
-            string normalized = (text ?? "").Trim().TrimEnd('%').Trim().Replace(",", ".");
-            return double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
-        }
-
-        public static bool TryParseFinite(string text, out double value) =>
-            TryParseInvariantDouble(text, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
+        });
+        return placed;
     }
+
+    /// <summary>What a control holds, as text, for the change count; null for furniture and transient fields.</summary>
+    public static string ControlValue(object node)
+    {
+        if (node is CheckBox chk && chk.Tag is FieldTag ct)
+            return ct.Transient ? null : (chk.IsChecked ?? false).ToString();
+        if (node is TextBox txt && txt.Tag is FieldTag tt)
+            return tt.Transient ? null : txt.Text ?? "";
+        if (node is ComboBox cmb && cmb.Tag is FieldTag mt)
+            return mt.Transient ? null : cmb.SelectedItem is ComboBoxItem item && item.Tag != null ? (item.Tag is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : item.Tag.ToString()) : "";
+        if (node is ListEditor list && list.Tag is FieldTag lt)
+            return lt.Transient ? null : list.Serialized;
+        if (node is OptionSlider slider && slider.Tag is FieldTag st)
+            return st.Transient ? null : slider.StoredText;
+        return null;
+    }
+
+    /// <summary>The keys of the tagged controls whose value differs from the baseline, or that the baseline does
+    /// not know (a field built after it): what the user changed since the window opened or last saved.</summary>
+    public static HashSet<string> ChangedKeys(object root, Dictionary<object, string> baseline)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        VisitTree(root, obj =>
+        {
+            string v = ControlValue(obj);
+            if (v == null)
+                return;
+            FieldTag tag = obj is FrameworkElement fe ? FieldTag.Of(fe.Tag) : null;
+            if (tag == null)
+                return;
+            if (baseline == null || !baseline.TryGetValue(obj, out string was) || !string.Equals(was, v, StringComparison.Ordinal))
+                keys.Add(tag.Key);
+        });
+        return keys;
+    }
+
+    /// <summary>The keys of the number boxes whose value, as the window would save it, is not the one the settings
+    /// hold: a value outside the field's limits or not a number, which the box shows as its limit or its default.
+    /// The window writes these with the next save, so the box and the file agree. A key the settings do not have
+    /// is left to the game's own default. The same goes for a time (text that is none, or one written another
+    /// way than "HH:mm") and for the ticked values of a multi field in another spelling than the options'.</summary>
+    public static HashSet<string> Repaired(JObject settings, object root) => Repaired(settings, root, false);
+
+    /// <summary>The same; with <paramref name="shownOtherwise"/> only the keys whose box reads other than the file's
+    /// value would: a number pulled into its limits, text where a number belongs. A value that is merely stored
+    /// in another form (a ceiling's 0 for "no limit", written as the type's largest number) is nothing to tell the
+    /// user about.</summary>
+    public static HashSet<string> Repaired(JObject settings, object root, bool shownOtherwise)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        VisitTree(root, node =>
+        {
+            if (!(node is FrameworkElement fe) || !(FieldTag.Of(fe.Tag) is FieldTag tag) || tag.Transient)
+                return;
+            JToken have = settings?[tag.Key];
+            if (have == null || have.Type == JTokenType.Null)
+                return;
+            JToken would;
+            if (node is TextBox txt)
+            {
+                // Number boxes, a time and the ticked values of a multi field, which are written in one spelling
+                // ("09:05", the options' own): any other text is shown as it is stored.
+                if (!IsNumberKind(tag) && tag.Kind != FieldKind.Time && tag.Choices == null)
+                    return;
+                would = ValueOf(tag, txt.Text);
+                // Text that is no time of day shows as nothing, and so does the empty box of a time that may be
+                // empty: the two read alike, yet the file's text goes with the next save, which is told.
+                bool noTime = tag.Kind == FieldKind.Time && (have is JContainer || !IsValidTime(tag, Invariant(have)));
+                if (shownOtherwise && !noTime && Display(tag, have) == Display(tag, would))
+                    return;
+            }
+            else if (node is CheckBox chk)
+                // "yes" shown as off.
+                would = chk.IsChecked ?? false;
+            else if (node is ComboBox cmb && cmb.SelectedItem is ComboBoxItem selected)
+                would = ComboValue(tag, selected.Tag);
+            else if (node is OptionSlider slider)
+                // A scale pulls into its range.
+                would = slider.Stored;
+            else
+                return;
+            if (!SameValue(have, would))
+                keys.Add(tag.Key);
+        });
+        return keys;
+    }
+
+    /// <summary>Two stored values the same: numbers by value (in any form, float noise aside), switches by
+    /// value, anything else by its invariant text.</summary>
+    private static bool SameValue(JToken a, JToken b)
+    {
+        if (TryLong(a, out long la) && TryLong(b, out long lb))
+            return la == lb;
+        if (TryNumber(a, out double x) && TryNumber(b, out double y))
+            return Math.Abs(x - y) <= 1e-9 * Math.Max(1, Math.Max(Math.Abs(x), Math.Abs(y)));
+        if (a.Type == JTokenType.Boolean || b.Type == JTokenType.Boolean)
+            return a.Type == b.Type && (bool)a == (bool)b;
+        return string.Equals(Invariant(a), Invariant(b), StringComparison.Ordinal);
+    }
+
+    /// <summary>The keys the window has a field for that holds a value (not transient, not read-only): what it shows.</summary>
+    public static HashSet<string> ShownKeys(object root)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        VisitTree(root, node =>
+        {
+            if (ControlValue(node) != null && node is FrameworkElement fe && FieldTag.Of(fe.Tag) is FieldTag tag && !tag.Transient)
+                keys.Add(tag.Key);
+        });
+        return keys;
+    }
+
+    /// <summary>Notes what each tagged control under the root holds (<see cref="ControlValue"/>): the baseline
+    /// <see cref="CountChanged"/> counts against.</summary>
+    public static void Snapshot(UIElement root, Dictionary<object, string> into)
+    {
+        VisitTree(root, obj =>
+        {
+            string v = ControlValue(obj);
+            if (v != null)
+                into[obj] = v;
+        });
+    }
+
+    /// <summary>How many tagged controls under the root hold another value than the baseline noted; one the
+    /// baseline does not know does not count.</summary>
+    public static int CountChanged(UIElement root, Dictionary<object, string> baseline)
+    {
+        int changed = 0;
+        VisitTree(root, obj =>
+        {
+            string v = ControlValue(obj);
+            if (v == null)
+                return;
+            if (baseline.TryGetValue(obj, out string was) && !string.Equals(was, v, StringComparison.Ordinal))
+                changed++;
+        });
+        return changed;
+    }
+
+    /// <summary>Calls <paramref name="onChanged"/> whenever a tagged control under the root changes: a switch
+    /// flipped, a text typed, an option picked, a list edited, a slider moved.</summary>
+    public static void HookChangeTracking(UIElement root, Action onChanged)
+    {
+        VisitTree(root, obj =>
+        {
+            if (obj is CheckBox chk && chk.Tag is FieldTag)
+            {
+                chk.Checked += (s, e) => onChanged();
+                chk.Unchecked += (s, e) => onChanged();
+            }
+            else if (obj is TextBox txt && txt.Tag is FieldTag)
+                txt.TextChanged += (s, e) => onChanged();
+            else if (obj is ComboBox cmb && cmb.Tag is FieldTag)
+                cmb.SelectionChanged += (s, e) => onChanged();
+            else if (obj is ListEditor list && list.Tag is FieldTag)
+                list.Changed += onChanged;
+            else if (obj is OptionSlider slider && slider.Tag is FieldTag)
+                slider.ValueChanged += (s, e) => onChanged();
+        });
+    }
+
+    /// <summary>A value from outside (an import) as the window would save it: through the field that shows its key,
+    /// so a number is pulled into the field's limits, a switch is a switch and a dropdown one of its options.
+    /// Returns why the value cannot be taken (in the window's language), or null with what to store in
+    /// <paramref name="saved"/>. A key no field shows is taken as it is.</summary>
+    public static string AsSaved(object root, string key, JToken value, out JToken saved)
+    {
+        JToken result = value;
+        string problem = null;
+        bool found = false;
+        VisitTree(root, node =>
+        {
+            if (found || !(node is FrameworkElement fe) || !(FieldTag.Of(fe.Tag) is FieldTag tag) || tag.Transient || tag.Key != key)
+                return;
+            found = true;
+            if (node is CheckBox)
+            {
+                if (value != null && value.Type == JTokenType.Boolean)
+                    return;
+                string text = Invariant(value).Trim().ToLowerInvariant();
+                if (text == "true" || text == "false")
+                    result = text == "true";
+                else
+                    problem = Text.T("import.why.switch");
+            }
+            else if (node is TextBox && IsNumberKind(tag))
+            {
+                string text = Display(tag, value);
+                if (value is JContainer || !IsValidNumber(tag, text))
+                    problem = Text.T("import.why.number");
+                else
+                    result = ValueOf(tag, text);
+            }
+            else if (node is TextBox && tag.Kind == FieldKind.Time)
+            {
+                // As typed into the field: "9:5" is taken as "09:05", nothing only where the field may be empty.
+                if (value is JContainer || !IsValidTime(tag, Invariant(value)))
+                    problem = Text.T("import.why.time");
+                else
+                    result = ValueOf(tag, Invariant(value));
+            }
+            else if (node is TextBox && tag.Choices != null)
+            {
+                // As the file's value is read: in the options' spelling and order, a value none of them has kept
+                // (the field shows it, to be taken out there).
+                if (value is JObject || (value is JArray items && items.Any(item => item is JContainer)))
+                    problem = Text.T("import.why.text");
+                else
+                    result = MultiText(tag.Choices, value);
+            }
+            else if (node is TextBox)
+            {
+                // As a save takes the box's text: a name, path, colour or token without spaces at either end.
+                if (value is JContainer)
+                    problem = Text.T("import.why.text");
+                else
+                    result = ValueOf(tag, Invariant(value));
+            }
+            else if (node is ComboBox cmb)
+            {
+                string wanted = Invariant(value);
+                ComboBoxItem item = cmb.Items.OfType<ComboBoxItem>().FirstOrDefault(i => string.Equals(Invariant(ComboValue(tag, i.Tag)), wanted, StringComparison.OrdinalIgnoreCase));
+                if (item != null)
+                    result = ComboValue(tag, item.Tag);
+                // A dropdown the project names the options of holds what the file holds, offered right now or not.
+                else if (tag.OptionsAsked && !(value is JContainer))
+                    result = wanted;
+                else
+                    problem = Text.T("import.why.option");
+            }
+            else if (node is OptionSlider slider)
+            {
+                // A twin of the slider takes the value: a number is pulled into its range, a stop must be one of its
+                // stops. The value the slider keeps from the file (no stop has it) is taken back as it is.
+                var twin = new OptionSlider { Options = slider.Options, Whole = slider.Whole, Minimum = slider.Minimum, Maximum = slider.Maximum };
+                if (slider.IsKept && string.Equals(slider.StoredText, Invariant(value), StringComparison.OrdinalIgnoreCase))
+                    result = slider.Stored;
+                else if (twin.Put(value))
+                    result = twin.Stored;
+                else
+                    problem = Text.T(slider.Options != null ? "import.why.option" : "import.why.number");
+            }
+            else if (node is ListEditor && !(value is JArray))
+                problem = Text.T("import.why.list");
+        });
+        saved = result;
+        return problem;
+    }
+
+    /// <summary>Number fields whose text is not a usable number, as "Label: 'text'" lines.</summary>
+    public static List<string> InvalidNumberFields(object root) => InvalidFields(root, IsNumberKind, IsValidNumber);
+
+    /// <summary>Time fields whose text is no time of day (or empty where the field may not be), named as
+    /// <see cref="InvalidNumberFields"/> names a number field.</summary>
+    public static List<string> InvalidTimeFields(object root) => InvalidFields(root, tag => tag.Kind == FieldKind.Time, IsValidTime);
+
+    private static List<string> InvalidFields(object root, Func<FieldTag, bool> ofKind, Func<FieldTag, string, bool> valid)
+    {
+        var invalid = new List<string>();
+        VisitTree(root, o =>
+        {
+            if (!(o is TextBox box) || !(FieldTag.Of(box.Tag) is FieldTag tag) || !ofKind(tag))
+                return;
+            // Never saved, or hidden by a showWhen or a section's condition: nothing to stop a save for.
+            if (tag.Transient || HiddenOnPage(box, root))
+                return;
+            string text = box.Text.Trim();
+            if (!valid(tag, text))
+                invalid.Add(FieldLabel(box) + (text.Length == 0 ? $": {Text.T("field.empty")}" : $": '{text}'"));
+        });
+        return invalid;
+    }
+
+    /// <summary>What stops a save, as the text of its dialog: the number fields without a usable number and the
+    /// time fields without a time of day, each under its own sentence. Null when nothing stops it.</summary>
+    public static string WhyNotSaved(object root, out string title)
+    {
+        List<string> numbers = InvalidNumberFields(root);
+        List<string> times = InvalidTimeFields(root);
+        title = numbers.Count > 0 ? Text.T("dialog.invalidNumbers.title") : times.Count > 0 ? Text.T("dialog.invalidTimes.title") : null;
+        var said = new List<string>();
+        if (numbers.Count > 0)
+            said.Add(Text.T("dialog.invalidNumbers.text", string.Join("\n", numbers)));
+        if (times.Count > 0)
+            said.Add(Text.T("dialog.invalidTimes.text", string.Join("\n", times)));
+        return said.Count == 0 ? null : string.Join("\n\n", said);
+    }
+
+    private static bool IsNumberKind(FieldTag tag) => tag.Kind == FieldKind.Int || tag.Kind == FieldKind.Long || tag.Kind == FieldKind.Double;
+
+    /// <summary>Whether a number box's text is a number its field takes: a decimal, a whole number (with a minus
+    /// where allowed), a duration in its unit.</summary>
+    private static bool IsValidNumber(FieldTag tag, string text)
+    {
+        text = (text ?? "").Trim();
+        return tag.Kind == FieldKind.Double ? TryParseTyped(text, out _)
+            : tag.Factor != 1.0 ? TryParseTyped(text, out double typed) && (typed >= 0 || AllowsNegative(tag))
+            : IsWhole(text, AllowsNegative(tag));
+    }
+
+    /// <summary>Whether something between the element and its page is collapsed (a showWhen, a section's condition).
+    /// The page itself being collapsed (another page is showing) does not count: its fields are still checked.</summary>
+    private static bool HiddenOnPage(FrameworkElement element, object root)
+    {
+        for (DependencyObject node = element; node != null && !ReferenceEquals(node, root);)
+        {
+            DependencyObject parent = (node as FrameworkElement)?.Parent ?? (node is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(node) : null);
+            if (node is ScrollViewer || ReferenceEquals(parent, root))
+                return false;
+            if (node is UIElement ui && ui.Visibility != Visibility.Visible)
+                return true;
+            node = parent;
+        }
+        return false;
+    }
+
+    /// <summary>A box's name in a message: its automation name (the field's label), else its tag's key.</summary>
+    public static string FieldLabel(TextBox box)
+    {
+        string name = AutomationProperties.GetName(box);
+        return string.IsNullOrWhiteSpace(name) ? box.Tag?.ToString() ?? "" : name;
+    }
+
+    /// <summary>Whether the text is one or more of the digits 0 to 9 and nothing else.</summary>
+    public static bool IsDigits(string text) => !string.IsNullOrEmpty(text) && text.All(c => c >= '0' && c <= '9');
+
+    /// <summary>A whole-number field takes a minus only when its setting declares a min below 0.</summary>
+    public static bool AllowsNegative(FieldTag tag) => tag != null && tag.Min < 0 && tag.Min > double.MinValue;
+
+    /// <summary>Digits, with a leading minus where the setting allows negatives.</summary>
+    public static bool IsWhole(string text, bool negative) =>
+        IsDigits(text) || (negative && text != null && text.Length > 1 && text[0] == '-' && IsDigits(text.Substring(1)));
+
+    /// <summary>A number as the user typed it: a point or a comma as the decimal mark, but "1,000" (a comma before
+    /// exactly three digits) or a text with both marks is ambiguous and not taken for 1.</summary>
+    public static bool TryParseTyped(string text, out double value)
+    {
+        value = 0;
+        string t = (text ?? "").Trim().TrimEnd('%').Trim();
+        if (t.Contains(",") && t.Contains("."))
+            return false;
+        int comma = t.LastIndexOf(',');
+        if (comma > 0 && t.Length - comma - 1 == 3 && t.Substring(comma + 1).All(char.IsDigit))
+        {
+            string before = t.Substring(0, comma).TrimStart('-');
+            if (before.Length > 0 && before.All(char.IsDigit) && before.TrimStart('0').Length > 0)
+                return false;
+        }
+        return TryParseFinite(t, out value);
+    }
+
+    /// <summary>A number with a point or a comma as the decimal mark, whatever the system's language; a trailing %
+    /// is ignored. Unlike <see cref="TryParseTyped"/>, "1,000" is 1.</summary>
+    public static bool TryParseInvariantDouble(string text, out double value)
+    {
+        string normalized = (text ?? "").Trim().TrimEnd('%').Trim().Replace(",", ".");
+        return double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>As <see cref="TryParseInvariantDouble"/>, but NaN and infinity are no number.</summary>
+    public static bool TryParseFinite(string text, out double value) =>
+        TryParseInvariantDouble(text, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
 }
