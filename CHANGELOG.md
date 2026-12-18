@@ -6,6 +6,21 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.0.4] - 2026-12-18
+
+A dialog of the settings action no longer keeps Streamer.bot running after it closed. The settings action is
+1.0.1 now; `MinHostStub` stays 0.1.0, so a project on an older one goes on as it is and takes the new one with its
+next update. The host block carries the new number only, so refreshing it is optional.
+
+### Fixed
+
+- **A dialog of the settings action left open at exit.** The dialogs it waits on (fetch UIFramework, take a newer
+  release, a download that failed, a window that cannot open) ran on a thread that kept Streamer.bot's process alive
+  while the box was unanswered: closing Streamer.bot then left the process running without its window until someone
+  answered the box. Such a dialog now runs on a background thread, like the note that does not wait (a save the
+  project did not hear of) already did, and closes with Streamer.bot. While Streamer.bot runs, the settings action
+  still waits for the answer as before.
+
 ## [3.0.3] - 2026-12-18
 
 Three colours in a row fit on one line again, and a placeholder in a help text stands apart from the words around

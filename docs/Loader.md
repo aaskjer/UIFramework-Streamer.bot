@@ -90,7 +90,7 @@ equal to the stub's): only one UIFramework runs in a Streamer.bot, and once the 
 project's own window could not open until a restart (an older host block took the newest DLL). This catches damage,
 not someone who can write to the Streamer.bot folder: a DLL put in by hand has no hash file and is loaded as it is.
 
-A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 1.0.0 now) is not
+A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 1.0.1 now) is not
 offered to that stub; the project has to ship the newer settings action first. The same holds for a DLL that is
 there already, installed by another project. A DLL names the stub it needs in its product version
 (`1.8.4+stub.0.1.0`, from `MinHostStub` in `UIFramework.csproj`); a stub from 0.2.1 on reads that without loading
@@ -172,7 +172,9 @@ moved it. With a stub before 0.4.0, UIFramework leaves the files next to the set
 its note, a skipped version and `autoUpdate`.
 
 **References:** none to add. The dialogs are Win32 message boxes (`user32.dll` through P/Invoke), and the download
-runs through `System.Net.WebClient` from `System.dll`; both come with the references every action has.
+runs through `System.Net.WebClient` from `System.dll`; both come with the references every action has. Each dialog
+runs on a background thread of its own, so one nobody answered closes with Streamer.bot instead of keeping its
+process alive (stub 1.0.1; before, one the stub waited on did).
 
 **Release:** a tag `vX.Y.Z` (the `<Version>` in `UIFramework.csproj` must match) makes
 `.github/workflows/release.yml` build the tag's own commit (which must be on `main`), test, create the release with
@@ -212,4 +214,5 @@ actions. 3.0.1 took that back: `MinHostStub` is 0.1.0 again, the DLL serves ever
 project on an older stub runs on 3.x once another project has installed it, until its developer ships the new
 stub. What stays gone since 3.0.0: what the settings action kept for an older partner (a host block from before
 1.0.0, a UIFramework before 1.9.0), in the DLL two readers of older files and what had no effect (the CHANGELOG
-lists it). 3.0.1 also ends the lines (above).
+lists it). 3.0.1 also ends the lines (above). 3.0.4 brings stub 1.0.1 (a dialog it waits on no longer keeps
+Streamer.bot's process alive after Streamer.bot closed) and asks no project to follow: `MinHostStub` stays 0.1.0.

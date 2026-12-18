@@ -594,7 +594,7 @@ public class CPHInline
     private const string FrameworkName = "UIFramework for streamer.bot";
     // This stub's own version: a release whose latest.json names a higher minHostStub needs a newer settings action
     // and is not offered to this one, and an installed DLL that asks for a newer one is passed over (0.2.1 and on).
-    private const string StubVersion = "1.0.0";
+    private const string StubVersion = "1.0.1";
     // Where this stub reads latest.json: lib/v3, which names every release from 3.0.0 on, a later major version too.
     // What it may take of them is said by the release's minHostStub alone (above). Up to 2.x each major line had a
     // file of its own (lib/v1, lib/v2), which the settings actions of those lines go on reading.
@@ -752,7 +752,8 @@ public class CPHInline
     }
 
     // The dialogs are Win32 message boxes (user32), so the action needs no WPF references. Each runs on a thread
-    // of its own: the action runs on Streamer.bot's thread, which is no place for a dialog.
+    // of its own: the action runs on Streamer.bot's thread, which is no place for a dialog. That thread is a
+    // background one: a dialog nobody answered must not keep Streamer.bot's process alive after it closed.
     private const uint MbOk = 0x0, MbYesNoCancel = 0x3, MbYesNo = 0x4, MbIconQuestion = 0x20, MbIconWarning = 0x30, MbIconInformation = 0x40;
     private const int IdCancel = 2, IdYes = 6, IdNo = 7;
 
@@ -761,7 +762,8 @@ public class CPHInline
 
     private static int Ask(string text, uint buttons, uint icon) => _ask(text, buttons, icon);
 
-    // The box itself, in a field like _tell: a test answers in the user's place.
+    // The box itself, in a field like _tell: a test answers in the user's place. Join waits for the answer as long
+    // as Streamer.bot runs; once it closes, the box goes with it and no answer is needed (1.0.1 and on).
     private static Func<string, uint, uint, int> _ask = (text, buttons, icon) =>
     {
         int result = 0;
@@ -769,7 +771,7 @@ public class CPHInline
         {
             try { result = MessageBoxW(IntPtr.Zero, text, FrameworkName, buttons | icon | 0x10000 /* MB_SETFOREGROUND */ | 0x40000 /* MB_TOPMOST */); }
             catch (Exception) { }
-        });
+        }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
