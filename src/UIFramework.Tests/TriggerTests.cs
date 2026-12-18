@@ -136,12 +136,14 @@ namespace UIFramework.Tests
             var buttons = all.OfType<Button>().Where(b => b.Tag as string == StandardPages.FireButtonTag).ToList();
             Assert.Equal(2, buttons.Count);
             buttons[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            PumpUntil(() => buttons[1].IsEnabled);
             Assert.Equal(new[] { "uiframework.trigger:demo_onLoss" }, hooks.Asked);
             Assert.Contains("fired", status);
 
             // A game that does not answer (an older host block) is said so, not passed off as fired.
             hooks.Answer = null;
             buttons[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            PumpUntil(() => buttons[0].IsEnabled);
             Assert.Contains("was not fired", status);
         });
 
@@ -239,6 +241,18 @@ namespace UIFramework.Tests
             thread.Start();
             thread.Join();
             if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
+        /// <summary>Runs the window thread's queue until <paramref name="done"/> holds, for up to ten seconds: on a busy
+        /// machine the answer can take longer than <see cref="Patient.QuickMs"/> and comes in through the queue.</summary>
+        private static void PumpUntil(Func<bool> done)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!done() && watch.ElapsedMilliseconds < 10000)
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                System.Threading.Thread.Sleep(10);
+            }
         }
     }
 }

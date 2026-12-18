@@ -16,6 +16,7 @@ namespace UIFramework.Tests
     /// <summary>The two log pages read their files on another thread: a large log held the window's thread at every
     /// open and rebuild. A read that is there in a moment is shown at once, as before; a slower one says it is
     /// reading and comes in when it is done.</summary>
+    [Collection("Patient.QuickMs")]
     public class BackgroundReadsTests
     {
         private static void Sta(Action body)
@@ -122,4 +123,9 @@ namespace UIFramework.Tests
             }
         });
     }
+
+    /// <summary>Tests that change <see cref="Patient.QuickMs"/> run alone: it is static, and a test of another class that
+    /// counts on a quick answer would meet the changed value.</summary>
+    [CollectionDefinition("Patient.QuickMs", DisableParallelization = true)]
+    public class QuickMsCollection { }
 }
