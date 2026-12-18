@@ -565,9 +565,11 @@ public static class Resolve
         foreach (Setting setting in settings)
         {
             LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
-            setting.SectionRow = its?.Row;
+            // The user's row, else the one the project declares; "" in the file is a line of its own all the same.
+            setting.SectionRow = its?.Row ?? (its?.OwnLine == true ? null : spec.DeclaredRowOf(setting.SectionId, setting.Page, setting.TabId));
             setting.SectionUnder = its?.Under == true;
-            setting.SectionKeepsFields = setting.SectionId != null && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page)));
+            setting.SectionKeepsFields = setting.SectionId != null
+                && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page, setting.TabId)));
             if (its?.Title != null)
                 setting.Section = its.Title;
         }
@@ -866,6 +868,8 @@ public static class Resolve
         }
         foreach (KeptSection kept in spec.KeptSections.Where(k => !declaredSections.Contains(k.Name)))
             spec.Problems.Add($"The section '{kept.Name}' keeps its fields, but no setting is in a section of that name.");
+        foreach (string name in spec.SectionRows.Select(r => r.Name).Where(n => !declaredSections.Contains(n)).Distinct(StringComparer.Ordinal))
+            spec.Problems.Add($"The section '{name}' has a row, but no setting is in a section of that name.");
         foreach (SectionTitle title in spec.SectionTitles)
         {
             CheckCondition(spec, byKey, $"The section '{title.Name}'", $"is titled '{title.Title}' when", title.When);

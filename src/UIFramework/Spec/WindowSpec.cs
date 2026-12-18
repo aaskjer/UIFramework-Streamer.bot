@@ -57,6 +57,16 @@ public sealed class WindowSpec
     /// otherwise for each section.</summary>
     public readonly List<KeptSection> KeptSections = [];
 
+    /// <summary>Sections the project puts side by side (<c>row</c>): those naming the same row, one after the other,
+    /// share a line, as the layout file's <c>sections.&lt;page&gt;.&lt;name&gt;.row</c> puts them. The user's layout has
+    /// the last word.</summary>
+    public readonly List<DeclaredRow> SectionRows = [];
+
+    /// <summary>The row the project declares for the section of that name on that page and tab (<paramref name="tab"/>
+    /// null: a page without tabs); null where it declares none. The last declaration that fits wins.</summary>
+    internal string DeclaredRowOf(string name, string page, string tab) =>
+        name == null ? null : SectionRows.LastOrDefault(r => r.Is(name, page, tab))?.Row;
+
     /// <summary>The tab a field goes on on a page (by its key and the page's id), as the declaration has it; null on a
     /// page without tabs. Set by <see cref="Resolve"/>.</summary>
     internal Func<string, string, string> TabOf;
@@ -704,11 +714,27 @@ public sealed class SectionTitle
 /// or (without a page) wherever a section of that name is.</summary>
 public sealed class KeptSection
 {
-    /// <summary>The section's declared name, and the page it is kept to (null: every page).</summary>
-    public string Name, Page;
+    /// <summary>The section's declared name, the page it is kept to (null: every page) and the tab of that page
+    /// (null: every tab).</summary>
+    public string Name, Page, Tab;
 
     /// <summary>Whether this is the section of that name on that page.</summary>
     public bool Is(string name, string page) => name == Name && (Page == null || Page == page);
+
+    /// <summary>Whether this is the section of that name on that page and tab.</summary>
+    public bool Is(string name, string page, string tab) => Is(name, page) && (Tab == null || Tab == tab);
+}
+
+/// <summary>A section the project puts on a line with others (<c>row</c> in <c>window.sections</c>).</summary>
+public sealed class DeclaredRow
+{
+    /// <summary>The section's declared name, the page it is declared for (null: every page), the tab of that page
+    /// (null: every tab) and the row: sections naming the same one, one after the other, stand side by side.</summary>
+    public string Name, Page, Tab, Row;
+
+    /// <summary>Whether this is the section of that name on that page and tab.</summary>
+    public bool Is(string name, string page, string tab) =>
+        name == Name && (Page == null || Page == page) && (Tab == null || Tab == tab);
 }
 
 /// <summary>One thing a header pill can say: its text, its tone (ok, warn, accent, else muted), its tooltip, and

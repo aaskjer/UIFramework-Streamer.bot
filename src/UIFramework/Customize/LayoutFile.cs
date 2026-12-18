@@ -411,7 +411,7 @@ public sealed class LayoutFile
         if (e == null)
             return null;
         string row = Str(e, "row");
-        return new LayoutSection { Row = string.IsNullOrEmpty(row) ? null : row, Under = Bool(e, "under") == true, Title = Str(e, "title"), KeepFields = Bool(e, "keepFields") };
+        return new LayoutSection { Row = string.IsNullOrEmpty(row) ? null : row, OwnLine = row is { Length: 0 }, Under = Bool(e, "under") == true, Title = Str(e, "title"), KeepFields = Bool(e, "keepFields") };
     }
 
     /// <summary>Sets one property of a section's entry; null removes it. The file is not written here.</summary>
@@ -558,6 +558,9 @@ public sealed class LayoutSection
     /// <summary>Row: sections naming the same one, one after the other, stand side by side. Title: the heading,
     /// where the names do not go into a language of the user's own.</summary>
     public string Row, Title;
+    /// <summary>The file says <c>"row": ""</c>: the section is on a line of its own, out of a row the extension
+    /// declares.</summary>
+    public bool OwnLine;
     /// <summary>On a line of sections side by side: the section stands under the one before it, in that one's
     /// column, instead of in a column of its own.</summary>
     public bool Under;

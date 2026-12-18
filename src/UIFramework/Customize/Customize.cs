@@ -844,16 +844,21 @@ public static class Customize
         return true;
     }
 
-    /// <summary>Writes the row of a line's sections and which of them stand under another one.</summary>
+    /// <summary>Writes the row of a line's sections and which of them stand under another one. A section on a line of
+    /// its own gets <c>""</c> where the project declares a row for it, which would put it beside others.</summary>
     private static void WriteLine(PageContext ctx, string pageId, List<SectionRun> line)
     {
         string row = line.Count > 1 ? $"row-{line[0].Fields[0].Key}" : null;
         foreach (SectionRun run in line.Where(r => r.Id != null))
         {
-            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "row", row);
+            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "row", row ?? OwnLine(ctx, pageId, run.Tab, run.Id));
             ctx.Layout.SetSection(pageId, run.Tab, run.Id, "under", run.Under ? true : null);
         }
     }
+
+    // What the layout file says for a section on a line of its own: "" against a row the project declares, else nothing.
+    private static string OwnLine(PageContext ctx, string pageId, string tab, string id) =>
+        ctx.Spec.DeclaredRowOf(id, pageId, tab) != null ? "" : null;
 
     /// <summary>Puts a section (by its first field) before or after another. Beside it: on that section's line, in a
     /// column of its own left or right of that one's. Above or below it: on a line of its own, above or below the
@@ -1007,7 +1012,9 @@ public static class Customize
         ctx.Layout.ResetSection(pageId, moved.Tab, moved.Id);
         if (title != null)
             ctx.Layout.SetSection(targetPage, tab, moved.Id, "title", title);
-        bool keptThere = ctx.Spec.KeptSections.Any(k => k.Is(moved.Id, targetPage));
+        // At the end of the page, on a line of its own, whatever row the project declares for it there.
+        ctx.Layout.SetSection(targetPage, tab, moved.Id, "row", OwnLine(ctx, targetPage, tab, moved.Id));
+        bool keptThere = ctx.Spec.KeptSections.Any(k => k.Is(moved.Id, targetPage, tab));
         ctx.Layout.SetSection(targetPage, tab, moved.Id, "keepFields", moved.KeepsFields == keptThere ? null : (JToken)moved.KeepsFields);
         var there = FieldsOn(ctx.Spec, targetPage).Where(s => !moved.Fields.Contains(s)).ToList();
         there.AddRange(moved.Fields);
@@ -1120,7 +1127,7 @@ public static class Customize
         // it differs from what the extension declares.
         MenuItem keep = Item(Text.T("cust.keepFields"), () =>
         {
-            bool declared = ctx.Spec.KeptSections.Any(k => k.Is(run.Id, pageId));
+            bool declared = ctx.Spec.KeptSections.Any(k => k.Is(run.Id, pageId, run.Tab));
             ctx.Layout.SetSection(pageId, run.Tab, run.Id, "keepFields", !run.KeepsFields == declared ? null : (JToken)!run.KeepsFields);
             _focusSection = head;
             Commit(ctx, pageId);
