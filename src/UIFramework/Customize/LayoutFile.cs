@@ -357,7 +357,8 @@ public sealed class LayoutFile
             Order = Int(e, "order"),
             Row = Str(e, "row"),
             Hidden = Bool(e, "hidden"),
-            Half = Bool(e, "half") == true
+            Half = Bool(e, "half") == true,
+            FullWidth = Bool(e, "half") == false
         };
     }
 
@@ -588,4 +589,7 @@ public sealed class LayoutField
     public bool? Hidden;
     /// <summary>The field takes half the width of its line, with nothing beside it.</summary>
     public bool Half;
+    /// <summary>A number with no other number beside it takes the whole width of its line, not half of it
+    /// (<c>"half": false</c>).</summary>
+    public bool FullWidth;
 }
