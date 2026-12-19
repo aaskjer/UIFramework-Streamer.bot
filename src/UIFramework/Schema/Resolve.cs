@@ -133,6 +133,7 @@ public static class Resolve
                 if (mine.Hidden.HasValue)
                     setting.Hidden = mine.Hidden.Value;
                 setting.Half = mine.Half;
+                setting.FullWidth = mine.FullWidth;
                 if (mine.Order.HasValue)
                 {
                     setting.Order = mine.Order.Value;

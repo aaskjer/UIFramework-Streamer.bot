@@ -27,8 +27,10 @@ fields stay the user's.
   Help, Log, Messages and pages the extension draws itself take no fields; *Move to page* leaves them out too.
   Right-click: *Rename* (a double click or F2 does the same), *Hide* / *Show*, *Half width*, *Move to page*,
   *Move to section*, *Move up*, *Move down*, *Reset this field*. *Half width* gives the field half its line with
-  nothing beside it; two such fields one after the other share a line. A field that shares a row with others has
-  the row's width, and the item is greyed for it. *Move to section* lists the other sections of the field's page (on a
+  nothing beside it; two such fields one after the other share a line. Dropped on the top or bottom half of
+  another, a field of half the width gets a line of its own, so halves can stand one under the other. A number
+  with no other number beside it is half the width by itself, and its item is ticked; taken off, the number gets
+  the whole line. A field that shares a row with others has the row's width, and the item is greyed for it. *Move to section* lists the other sections of the field's page (on a
   page with tabs, of its tab) and puts the field at the end of the one picked; *New section…* asks for a name and
   starts a section with the field, right under the section it was in. The name of a section the extension
   declares, as it is shown or as declared, brings that section back, even one whose fields were all moved out of it.
@@ -210,7 +212,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `sections.<page>.<name>.under` | `true`: on such a line the section stands under the one before it, in that one's column, instead of in a column of its own. Taken only on a line of two columns or more, and never for the first section of a line |
 | `sections.<page>.<name>.title` | the section's heading, where the layout file keeps the names (above)         |
 | `sections.<page>.<name>.keepFields` | `true`: the section's fields stay in it in the customise mode and no other field joins it; `false`: they move freely where the extension declares otherwise. Left out: as declared |
-| `fields.<key>.half`            | `true`: the field takes half the width of its line, with nothing beside it; two such fields one after the other share a line. Not taken while the field shares a row with others |
+| `fields.<key>.half`            | `true`: the field takes half the width of its line, with nothing beside it; two such fields one after the other share a line, one with `"row": ""` has its line alone. `false`: a number with no other number beside it, half the width by itself, takes the whole line. Not taken while the field shares a row with others |
 | `fields.<key>.hidden`          | `true`: the field is gone, its value stays in the settings file; `false`: a field the extension hides is shown |
 
 A value of the wrong type (`"order": "2"`, `"theme": "dark"`) is read as not set. A file that is not JSON at all

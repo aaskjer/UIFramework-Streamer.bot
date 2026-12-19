@@ -120,11 +120,13 @@ public static class Customize
         }));
         bool message = setting.Kind == "template" && setting.Page == "messages";
         // Half the width of its line with nothing beside it; two such fields one after the other share a line. A
-        // field in a row with others has the row's width.
+        // field in a row with others has the row's width. A number with no other number beside it is half the width
+        // by itself: taken off, it gets the whole line ("half": false).
         if (!message)
         {
             bool inRow = SchemaPage.SharesRow(setting.Row);
-            var half = new MenuItem { Header = Text.T("cust.half"), IsCheckable = true, IsChecked = setting.Half && !inRow, IsEnabled = !inRow };
+            (bool isHalf, bool byItself) = HalfNow(ctx, pageId, setting);
+            var half = new MenuItem { Header = Text.T("cust.half"), IsCheckable = true, IsChecked = isHalf && !inRow, IsEnabled = !inRow };
             if (inRow)
             {
                 ToolTipService.SetShowOnDisabled(half, true);
@@ -132,7 +134,8 @@ public static class Customize
             }
             half.Click += (s, e) =>
             {
-                ctx.Layout.SetField(setting.Key, "half", setting.Half ? null : true);
+                JToken value = isHalf ? (byItself ? (JToken)false : null) : (byItself ? null : (JToken)true);
+                ctx.Layout.SetField(setting.Key, "half", value);
                 Commit(ctx, pageId);
             };
             menu.Items.Add(half);
@@ -590,6 +593,17 @@ public static class Customize
     }
 
 
+    /// <summary>Whether a field is half the width in the customise mode, and whether it is by itself (a number with no
+    /// other number beside it), as the page draws it.</summary>
+    private static (bool Half, bool ByItself) HalfNow(PageContext ctx, string pageId, Setting setting)
+    {
+        SectionRun run = RunOf(RunsOn(ctx, pageId), setting.Key);
+        int at = run?.Fields.FindIndex(f => f.Key == setting.Key) ?? -1;
+        if (at < 0)
+            return (setting.Half, false);
+        return (SchemaPage.IsHalf(SchemaPage.LinesOf(run.Fields, run.Columns)[at].Kind), SchemaPage.StandsAlone(run.Fields, at, run.Columns));
+    }
+
     /// <summary>The line each field of a page sits on, as the page draws them (SchemaPage.Fill): fields naming
     /// the same row share one, and so do up to three numbers, two switches or two fields of half the width that
     /// follow each other within a section. One number per field, in the order given; the fields of one line have the same.</summary>
@@ -602,10 +616,12 @@ public static class Customize
         {
             string lineKind = null;
             int count = 0, most = 1;
-            foreach (Setting setting in run.Fields)
+            // Fewer to a line in a section that stands beside another, as the page draws it.
+            List<(string Kind, int Most)> kinds = SchemaPage.LinesOf(run.Fields, run.Columns);
+            for (int i = 0; i < run.Fields.Count; i++)
             {
-                // Fewer to a line in a section that stands beside another, as the page draws it.
-                (string kind, int max) = SchemaPage.LineOf(setting, run.Columns);
+                Setting setting = run.Fields[i];
+                (string kind, int max) = kinds[i];
                 if (lineKind == null || kind == "single" || kind != lineKind || count >= most)
                 {
                     line++;

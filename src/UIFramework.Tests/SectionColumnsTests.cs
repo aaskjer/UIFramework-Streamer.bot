@@ -240,10 +240,116 @@ namespace UIFramework.Tests
             Assert.False(half.IsEnabled);
             Assert.False(half.IsChecked);
 
-            // On a line of its own ("" in the layout) it is half again.
+            // On a line of its own ("" in the layout) it is half again, alone on that line.
             spec.Layout.SetField("a1", "row", "");
             Again(spec, schema);
-            Assert.Equal("half", SchemaPage.LineOf(spec.ResolvedSettings.First(s => s.Key == "a1"), 1).Kind);
+            string kind = SchemaPage.LineOf(spec.ResolvedSettings.First(s => s.Key == "a1"), 1).Kind;
+            Assert.Equal("half ~a1", kind);
+            Assert.True(SchemaPage.IsHalf(kind));
+        });
+
+        // ---- 3.5.0: a number by itself is a real half, and halves stand one under the other -----------------------
+
+        private static Setting Number(string key, string row = null) => new Setting { Key = key, Kind = "int", Row = row };
+        private static Setting Text1(string key) => new Setting { Key = key, Kind = "string" };
+        private static string[] Kinds(int columns, params Setting[] fields) => SchemaPage.LinesOf(fields, columns).Select(k => k.Kind).ToArray();
+
+        [Fact]
+        public void A_number_with_no_other_beside_it_is_half_the_width()
+        {
+            // Between two texts: half, not a third with two empty cells beside it.
+            Assert.Equal(new[] { "single", "half", "single" }, Kinds(1, Text1("s"), Number("n"), Text1("t")));
+            // In a section beside another the same, where it was half already without being one.
+            Assert.Equal(new[] { "single", "half", "single" }, Kinds(2, Text1("s"), Number("n"), Text1("t")));
+            // Beside two other sections a number has a line of its own anyway.
+            Assert.Equal(new[] { "single", "number", "single" }, Kinds(3, Text1("s"), Number("n"), Text1("t")));
+            // Numbers together stay together, and the last of four keeps the width of the three above it.
+            Assert.Equal(new[] { "number", "number" }, Kinds(1, Number("a"), Number("b")));
+            Assert.Equal(new[] { "number", "number", "number", "number" }, Kinds(1, Number("a"), Number("b"), Number("c"), Number("d")));
+            // On a line of its own it is half there, and leaves the one before it alone; in a row it takes the row's width.
+            Assert.Equal(new[] { "half", "half ~b" }, Kinds(1, Number("a"), Number("b", "~b")));
+            Assert.Equal(new[] { "number", "number", "half ~c" }, Kinds(1, Number("a"), Number("b"), Number("c", "~c")));
+            Assert.Equal(new[] { "row pair", "row pair" }, Kinds(1, Number("a", "pair"), new Setting { Key = "t", Kind = "string", Row = "pair" }));
+            // The user's "half": false gives it the whole line.
+            Assert.Equal(new[] { "single", "single" }, Kinds(1, Text1("s"), new Setting { Key = "n", Kind = "int", FullWidth = true }));
+            Assert.Equal(new[] { "row ~n" }, Kinds(1, new Setting { Key = "n", Kind = "int", Row = "~n", FullWidth = true }));
+            // A switch on its own is no number.
+            Assert.Equal(new[] { "single", "bool" }, Kinds(1, Text1("s"), new Setting { Key = "b", Kind = "bool" }));
+        }
+
+        [Fact]
+        public void Halves_put_on_lines_of_their_own_stand_one_under_the_other()
+        {
+            Setting Half(string key, string row = null) => new Setting { Key = key, Kind = "string", Half = true, Row = row };
+            // One after the other they share a line.
+            Assert.Equal(new[] { 0, 0 }, Customize.Lines(new List<Setting> { Half("a"), Half("b") }));
+            // Dropped above or below another ("" in the layout), each has a line of its own.
+            Assert.Equal(new[] { 0, 1, 2 }, Customize.Lines(new List<Setting> { Half("a"), Half("b", "~b"), Half("c", "~c") }));
+            // A number by itself shares a line with the half before it, as a half does.
+            Assert.Equal(new[] { 0, 0, 1 }, Customize.Lines(new List<Setting> { Half("a"), Number("n"), Half("c", "~c") }));
+            Assert.Equal(new[] { 0, 1, 2 }, Customize.Lines(new List<Setting> { Half("a"), Number("n", "~n"), Half("c", "~c") }));
+        }
+
+        private const string NumbersJson = @"{ ""host"": ""demo"", ""settings"": [
+            { ""key"": ""on"", ""default"": true, ""page"": ""p"", ""section"": ""Presence"" },
+            { ""key"": ""status"", ""default"": """", ""page"": ""p"", ""section"": ""Presence"" },
+            { ""key"": ""type"", ""default"": 0, ""page"": ""p"", ""section"": ""Presence"" },
+            { ""key"": ""title"", ""default"": """", ""page"": ""p"", ""section"": ""Presence"" } ],
+            ""window"": { ""title"": ""Demo"", ""pages"": [ { ""id"": ""p"", ""title"": ""Page"" } ] } }";
+
+        [Fact]
+        public void A_number_by_itself_shows_half_width_ticked_and_takes_the_whole_line_once_unticked() => Sta(() =>
+        {
+            string root = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "halves-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            _folders.Add(root);
+            var schema = Schema.Parse(NumbersJson);
+            var spec = Entry.SpecFor(schema, Path.Combine(root, "settings.json"));
+            spec.Customizing = true;
+            Entry.Prepare(spec, schema);
+            MenuItem Half(string key) =>
+                ((Border)Customize.Wrap(Context(spec), spec.ResolvedSettings.First(s => s.Key == key), new TextBlock(), "p")).ContextMenu
+                    .Items.OfType<MenuItem>().First(i => (string)i.Header == Text.T("cust.half"));
+            List<int> Lines() => Customize.Lines(spec.ResolvedSettings.Where(s => s.Page == "p").OrderBy(s => s.Order).ToList());
+            FieldRow Drawn()
+            {
+                spec.Customizing = false;
+                Entry.Prepare(spec, schema);
+                var page = (ScrollViewer)SchemaPage.Build(Context(spec), spec.ResolvedSettings.Where(s => s.Page == "p").ToList(), "p");
+                spec.Customizing = true;
+                Entry.Prepare(spec, schema);
+                return All<FieldRow>((DependencyObject)page.Content).SingleOrDefault(r => r.Children.Count == 2);
+            }
+
+            Assert.True(Half("type").IsChecked);
+            Assert.False(Half("status").IsChecked);
+            // Drawn as a half: two cells, the second one empty.
+            Assert.Contains(Drawn().Children.OfType<TextBlock>(), t => string.IsNullOrEmpty(t.Text));
+
+            // Unticked: the whole line, kept as "half": false.
+            Half("type").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Again(spec, schema);
+            Assert.False((bool)spec.Layout.Root["fields"]["type"]["half"]);
+            Assert.False(Half("type").IsChecked);
+            Assert.Null(Drawn());
+
+            // Ticked again: half by itself, nothing left in the layout.
+            Half("type").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Again(spec, schema);
+            Assert.Null(spec.Layout.Root["fields"]?["type"]?["half"]);
+            Assert.True(Half("type").IsChecked);
+
+            // Status made half shares a line with it; dropped under it, it stands under it on a line of its own.
+            Half("status").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Again(spec, schema);
+            Assert.Equal(Lines()[1], Lines()[2]);
+            var place = typeof(Customize).GetMethod("PlaceField", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            place.Invoke(null, new object[] { Context(spec), "p", "status", "type", false, false });
+            Again(spec, schema);
+            Assert.Equal(new[] { "on", "type", "status", "title" }, spec.ResolvedSettings.Where(s => s.Page == "p").OrderBy(s => s.Order).Select(s => s.Key));
+            Assert.Equal(new[] { 0, 1, 2, 3 }, Lines());
+            Assert.True(Half("status").IsChecked);
+            Assert.True(Half("type").IsChecked);
         });
     }
 }

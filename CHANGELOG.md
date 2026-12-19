@@ -6,6 +6,29 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.5.0] - 2026-12-20
+
+Fields of half the width stand one under the other, and a number with no other number beside it is a real half.
+The settings action stays 1.1.0 and the host block is unchanged.
+
+### Changed
+
+- **Halves one under the other.** A field of half the width dropped on the top or bottom half of another gets a
+  line of its own, half the width, as a drop there does for any other field. Before, it slid up beside the half
+  before it, so two halves could only share a line. Two halves one after the other that were never dragged still
+  share one.
+- **A number by itself is half the width.** A number with no other number before or after it was drawn as one of
+  three cells, two of them empty (a third of the line), or as one of two in a section beside another: half the
+  width in look only. It is a field of half the width now, in every section where numbers share a line: it lines
+  up with the other halves, shares a line with a half beside it, and *Half width* is ticked in its menu. Taken
+  off, the number gets the whole line, kept in the layout file as `"half": false`. Numbers that follow each other
+  still share a line, three to it.
+
+### Docs
+
+- `docs/Customize.md`: halves one under the other, a number by itself, and `"half": false` in the layout file.
+  `docs/Schema.md`: a number by itself takes half the line.
+
 ## [3.4.0] - 2026-12-18
 
 Updates say whether they are a pre-release or a stable release, and a switch offers stable releases only. The

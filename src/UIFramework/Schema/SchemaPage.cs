@@ -215,18 +215,64 @@ public static class SchemaPage
     public static bool SharesRow(string row) => !string.IsNullOrEmpty(row) && !row.StartsWith("~", StringComparison.Ordinal);
 
     /// <summary>The kind of line a field sits on and how many fields of that kind one line takes, in a section on a
-    /// line of <paramref name="columns"/> columns: half the width (<see cref="Setting.Half"/>), two to a line; a row,
-    /// all that name it, one after the other, whatever their kind; numbers three, switches two, fewer beside other
-    /// sections; anything else alone.</summary>
+    /// line of <paramref name="columns"/> columns: half the width (<see cref="Setting.Half"/>), two to a line, or
+    /// alone on a line of its own (<c>""</c> in the layout's row); a row, all that name it, one after the other,
+    /// whatever their kind; numbers three, switches two, fewer beside other sections; anything else alone. The field
+    /// by itself: <see cref="LinesOf"/> also gives a number with no other number beside it half the width.</summary>
     public static (string Kind, int Most) LineOf(Setting setting, int columns)
     {
-        if (setting.Half && !SharesRow(setting.Row))
-            return ("half", 2);
+        if (SharesRow(setting.Row))
+            return ($"row {setting.Row}", int.MaxValue);
+        if (setting.Half)
+            return (HalfKind(setting), 2);
         if (!string.IsNullOrEmpty(setting.Row))
             return ($"row {setting.Row}", int.MaxValue);
-        string kind = NumberKinds.Contains(setting.Kind ?? "") ? "number" : setting.Kind == "bool" ? "bool" : "single";
+        string kind = IsNumber(setting) ? "number" : setting.Kind == "bool" ? "bool" : "single";
         return (kind, kind == "number" ? NumbersPerLine(columns) : kind == "bool" ? SwitchesPerLine(columns) : 1);
     }
+
+    /// <summary>The line of each field of one section, in the order given, as <see cref="LineOf"/> has it; and a
+    /// number with no other number before or after it, which would sit in a line of empty cells, is a field of half
+    /// the width, unless the user gave it the whole line (<see cref="Setting.FullWidth"/>). Not where a number has a
+    /// line of its own anyway (a section beside two others).</summary>
+    public static List<(string Kind, int Most)> LinesOf(IList<Setting> fields, int columns)
+    {
+        var lines = fields.Select(f => LineOf(f, columns)).ToList();
+        var result = new List<(string Kind, int Most)>(lines);
+        for (int i = 0; i < fields.Count; i++)
+        {
+            if (fields[i].Half || !StandsAlone(fields, lines, i, columns))
+                continue;
+            if (!fields[i].FullWidth)
+                result[i] = (HalfKind(fields[i]), 2);
+            else if (lines[i].Kind == "number")
+                result[i] = ("single", 1);
+        }
+        return result;
+    }
+
+    /// <summary>Whether a field of one section is a number that no other number stands beside, where numbers share a
+    /// line: of half the width by itself.</summary>
+    internal static bool StandsAlone(IList<Setting> fields, int index, int columns) =>
+        StandsAlone(fields, fields.Select(f => LineOf(f, columns)).ToList(), index, columns);
+
+    private static bool StandsAlone(IList<Setting> fields, List<(string Kind, int Most)> lines, int index, int columns)
+    {
+        Setting field = fields[index];
+        if (!IsNumber(field) || SharesRow(field.Row) || NumbersPerLine(columns) <= 1)
+            return false;
+        // On a line of its own ("" in the layout) nothing stands beside it, whatever comes before or after it.
+        return !string.IsNullOrEmpty(field.Row)
+            || ((index == 0 || lines[index - 1].Kind != "number") && (index == fields.Count - 1 || lines[index + 1].Kind != "number"));
+    }
+
+    private static bool IsNumber(Setting setting) => NumberKinds.Contains(setting.Kind ?? "");
+
+    // Two of half the width one after the other share a line; one on a line of its own ("~key") has it alone.
+    private static string HalfKind(Setting setting) => string.IsNullOrEmpty(setting.Row) ? "half" : $"half {setting.Row}";
+
+    /// <summary>Whether a kind of <see cref="LineOf"/> is half the width.</summary>
+    public static bool IsHalf(string kind) => kind == "half" || (kind?.StartsWith("half ", StringComparison.Ordinal) ?? false);
 
     private static void Fill(PageContext ctx, StackPanel page, List<Setting> settings,
         Func<Setting, FrameworkElement, FrameworkElement> wrap = null, string pageId = null)
@@ -244,14 +290,14 @@ public static class SchemaPage
         {
             if (row.Count == 0)
                 return;
-            // A number on its own keeps a third of the width, as it would beside two others, and a field of half
-            // the width its half.
-            if (row.Count == 1 && rowKind != "bool" && rowKind != "number" && rowKind != "half")
+            // The last number of a longer run keeps its share of the width, as the numbers above it have, and a
+            // field of half the width its half.
+            if (row.Count == 1 && rowKind != "bool" && rowKind != "number" && !IsHalf(rowKind))
                 into.Children.Add(row[0]);
             else
             {
                 var cells = row.ToList();
-                while (cells.Count < rowMax && (rowKind == "number" || rowKind == "half"))
+                while (cells.Count < rowMax && (rowKind == "number" || IsHalf(rowKind)))
                     cells.Add(new TextBlock());
                 // In a named row a button takes the room it needs, and an answer box goes under the whole row.
                 var answers = new List<FrameworkElement>();
@@ -345,6 +391,7 @@ public static class SchemaPage
                 }
             }
 
+            var drawn = new List<Setting>();
             foreach (Setting setting in run.Fields)
             {
                 FrameworkElement element = Render(ctx, setting);
@@ -354,8 +401,14 @@ public static class SchemaPage
                 if (wrap != null)
                     element = wrap(setting, element);
                 sectionFields.Add(element);
-
-                (string kind, int max) = LineOf(setting, run.Columns);
+                drawn.Add(setting);
+            }
+            // Which fields share a line hangs on the fields around them, so it is read once all are drawn.
+            List<(string Kind, int Most)> kinds = LinesOf(drawn, run.Columns);
+            for (int i = 0; i < drawn.Count; i++)
+            {
+                FrameworkElement element = sectionFields[i];
+                (string kind, int max) = kinds[i];
                 if (kind.StartsWith("row ", StringComparison.Ordinal))
                     InRow(element);
                 if (kind == "single" || (rowKind != null && rowKind != kind) || row.Count >= rowMax)
