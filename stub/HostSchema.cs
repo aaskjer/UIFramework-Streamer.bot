@@ -273,6 +273,9 @@ public static class UiSchema
     public static UiLine Cmd(string command, string what) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["command"] = command, ["what"] = what });
     public static UiLine Note(string note) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["note"] = note });
     public static UiLine Link(string text, string url) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["link"] = text, ["url"] = url });
+    /// <summary>A line of the About page's credits, for UiWindow.About(credits: new[] { ... }): a label, grey in a column of
+    /// its own, and what it credits beside it, where [text](https://...) is a link ("[Streamer.bot](https://streamer.bot)").</summary>
+    public static UiLine Credit(string label, string text) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["credit"] = label, ["text"] = text });
     /// <summary>A command's cooldowns, set after every save: the command as its text ("!roll"), its name or its id in
     /// Streamer.bot, the setting of its global cooldown and the setting of its per-user cooldown (either may be null).</summary>
     public static string[] C(string command, string globalKey, string userKey) => new[] { command, globalKey, userKey };
@@ -737,13 +740,34 @@ public sealed class UiWindow
         return this;
     }
 
-    /// <summary>The About page: the game's credits under its name, sections like help, the game's own links. The page
-    /// ends with the framework's links (its page, Streamer.bot, where to report a problem); defaultLinks: false leaves
-    /// them out, streamerBotLink: false only that one.</summary>
-    public UiWindow About(string credits = null, UiSection[] sections = null, UiLine[] links = null, bool streamerBotLink = true, bool defaultLinks = true)
+    /// <summary>The About page: what the game does in a line under its version (description), its credits as a text
+    /// under its name, sections like help in the left column, the game's own links in the right one ("Project"). That
+    /// column ends with the framework's links (where to report a problem, its page, Streamer.bot); defaultLinks: false
+    /// leaves them out, streamerBotLink: false only that one. A [text](https://...) in the description is a link.</summary>
+    public UiWindow About(string credits = null, UiSection[] sections = null, UiLine[] links = null, bool streamerBotLink = true, bool defaultLinks = true, string description = null)
+    {
+        AboutOf(sections, links, streamerBotLink, defaultLinks, description);
+        if (credits != null) AboutMap["credits"] = credits;
+        return this;
+    }
+
+    /// <summary>The About page with its credits as a table in a box, one UiSchema.Credit a line: Credit("Responsible",
+    /// "aaskjer"), Credit("Built for", "[Streamer.bot](https://streamer.bot)"). Needs UIFramework 3.6.0 (requires:
+    /// "3.6.0"); an older one leaves the credits out. The rest as About(string credits, ...).</summary>
+    public UiWindow About(UiLine[] credits, string description = null, UiSection[] sections = null, UiLine[] links = null, bool streamerBotLink = true, bool defaultLinks = true)
+    {
+        AboutOf(sections, links, streamerBotLink, defaultLinks, description);
+        var rows = new Newtonsoft.Json.Linq.JArray();
+        // A UiSchema.Note among them is a line without a label.
+        foreach (var c in credits) rows.Add(new Newtonsoft.Json.Linq.JObject { ["label"] = c.Json["credit"], ["text"] = c.Json["text"] ?? c.Json["note"] });
+        AboutMap["creditRows"] = rows;
+        return this;
+    }
+
+    private void AboutOf(UiSection[] sections, UiLine[] links, bool streamerBotLink, bool defaultLinks, string description)
     {
         AboutMap = new Newtonsoft.Json.Linq.JObject();
-        if (credits != null) AboutMap["credits"] = credits;
+        if (description != null) AboutMap["description"] = description;
         // Loops, not LINQ: the block compiles in an action that has no reference to System.Core.
         if (sections != null)
         {
@@ -759,7 +783,6 @@ public sealed class UiWindow
         }
         if (!streamerBotLink) AboutMap["streamerBotLink"] = false;
         if (!defaultLinks) AboutMap["defaultLinks"] = false;
-        return this;
     }
 
     public Newtonsoft.Json.Linq.JObject ToJson()

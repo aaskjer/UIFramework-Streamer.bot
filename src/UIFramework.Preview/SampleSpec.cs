@@ -95,6 +95,9 @@ namespace UIFramework.Preview
                     ctx.Fields.LiveSwitch("FreeGame") ? "Free Game is on: nothing is staked." : $"Minimum bet {ctx.Fields.Amount(ctx.Fields.LiveNumber("MinBet", 50), "NumberSeparator")}."
                 }));
 
+            spec.About.Description = "Blackjack for the chat: bets in points, a dealer that follows the table's rules, an overlay.";
+            spec.About.CreditRows.Add(new Credit("Responsible", "aaskjer"));
+            spec.About.CreditRows.Add(new Credit("Built for", "[Streamer.bot](https://streamer.bot) by [nate1280](https://www.patreon.com/c/nate1280/home)"));
             spec.About.Sections.Add(new HelpSection("Needs a points system")
                 .Note("Hands are played with the points of a currency system. These two are picked up without any setup:")
                 .Link("Currency Core by StreamUP", "https://streamup.tips/product/currency-core")

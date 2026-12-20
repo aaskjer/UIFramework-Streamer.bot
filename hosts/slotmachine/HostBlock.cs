@@ -192,6 +192,7 @@
         public static UiLine Cmd(string command, string what) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["command"] = command, ["what"] = what });
         public static UiLine Note(string note) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["note"] = note });
         public static UiLine Link(string text, string url) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["link"] = text, ["url"] = url });
+        public static UiLine Credit(string label, string text) => new UiLine(new Newtonsoft.Json.Linq.JObject { ["credit"] = label, ["text"] = text });
         public static string[] C(string command, string globalKey, string userKey) => new[] { command, globalKey, userKey };
         public static string[] State(string when, string text, string tone = null, string tooltip = null) => new[] { when, text, tone, tooltip };
         public static string[] Tr(string name, string code, string what = null, params string[] args)
@@ -734,10 +735,26 @@
             return this;
         }
 
-        public UiWindow About(string credits = null, UiSection[] sections = null, UiLine[] links = null, bool streamerBotLink = true, bool defaultLinks = true)
+        public UiWindow About(string credits = null, UiSection[] sections = null, UiLine[] links = null, bool streamerBotLink = true, bool defaultLinks = true, string description = null)
+        {
+            AboutOf(sections, links, streamerBotLink, defaultLinks, description);
+            if (credits != null) AboutMap["credits"] = credits;
+            return this;
+        }
+
+        public UiWindow About(UiLine[] credits, string description = null, UiSection[] sections = null, UiLine[] links = null, bool streamerBotLink = true, bool defaultLinks = true)
+        {
+            AboutOf(sections, links, streamerBotLink, defaultLinks, description);
+            var rows = new Newtonsoft.Json.Linq.JArray();
+            foreach (var c in credits) rows.Add(new Newtonsoft.Json.Linq.JObject { ["label"] = c.Json["credit"], ["text"] = c.Json["text"] ?? c.Json["note"] });
+            AboutMap["creditRows"] = rows;
+            return this;
+        }
+
+        private void AboutOf(UiSection[] sections, UiLine[] links, bool streamerBotLink, bool defaultLinks, string description)
         {
             AboutMap = new Newtonsoft.Json.Linq.JObject();
-            if (credits != null) AboutMap["credits"] = credits;
+            if (description != null) AboutMap["description"] = description;
             if (sections != null)
             {
                 var list = new Newtonsoft.Json.Linq.JArray();
@@ -752,7 +769,6 @@
             }
             if (!streamerBotLink) AboutMap["streamerBotLink"] = false;
             if (!defaultLinks) AboutMap["defaultLinks"] = false;
-            return this;
         }
 
         public Newtonsoft.Json.Linq.JObject ToJson()

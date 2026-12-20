@@ -28,7 +28,7 @@ public static class LayoutDefault
         {
             ["$comment"] = $"How {title} lays out its window, in the shape of {LayoutFile.FileName}. Written anew whenever the window opens and never read: copy what you want to change into "
                 + $"{LayoutFile.FileName}. A \"name\" only says what the window calls a page, a group, a field or a section."
-                + (spec.Locked ? " This window's layout is locked: it reads the theme, the language, helpLines and updateNotices, and nothing else." : "")
+                + (spec.Locked ? " This window's layout is locked: it reads the theme, the language, helpLines, updateNotices and the window's size, and nothing else." : "")
         };
         var theme = new JObject { ["dark"] = true };
         if (!spec.Locked)
@@ -38,6 +38,8 @@ public static class LayoutDefault
             root["language"] = language;
         root["helpLines"] = false;
         root["updateNotices"] = true;
+        // The size the window opens with until it is closed at another one, which it keeps.
+        root["window"] = new JObject { ["width"] = (int)Math.Round(spec.Width), ["height"] = (int)Math.Round(spec.Height) };
         if (spec.Locked)
             return root;
 

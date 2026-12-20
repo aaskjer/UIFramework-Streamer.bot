@@ -399,21 +399,43 @@ public static class TokenStyle
             .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct();
 }
 
-/// <summary>What the About page shows besides the project's name, version and logo: credits, sections and
-/// links.</summary>
+/// <summary>What the About page shows besides the project's name, version and logo: a description, credits,
+/// sections and links.</summary>
 public sealed class AboutSpec
 {
+    /// <summary>What the project does, in a line under its version; none unless the project says so. A
+    /// <c>[text](https://…)</c> in it is a link.</summary>
+    public string Description;
     /// <summary>The game's credits under its name ("Blackjack by …"); none unless the game says so.</summary>
     public string Credits;
-    /// <summary>Sections before the links: a heading, a note, then links.</summary>
+    /// <summary>Credits as a table in a box under the name: a label, then what it credits, whose
+    /// <c>[text](https://…)</c> are links.</summary>
+    public readonly List<Credit> CreditRows = [];
+    /// <summary>Sections in the page's left column: a heading, a note, then links.</summary>
     public readonly List<HelpSection> Sections = [];
-    /// <summary>Extra links under "Links", after the repository and releases links the spec supplies.</summary>
+    /// <summary>Extra links under "Project", after the repository and releases links the spec supplies.</summary>
     public readonly List<Link> Links = [];
     /// <summary>The links every About page ends with (keys.json's <c>about.links</c>: the framework's page,
     /// Streamer.bot, the issue tracker); false leaves only the game's own.</summary>
     public bool ShowDefaultLinks = true;
     /// <summary>False leaves the Streamer.bot link out of the default links.</summary>
     public bool ShowStreamerBotLink = true;
+}
+
+/// <summary>A line of the About page's credits: a label ("Thanks") and what it credits, whose
+/// <c>[text](https://…)</c> are links.</summary>
+public sealed class Credit
+{
+    /// <summary>The label, in the box's grey column; empty: the text takes the whole line.</summary>
+    public string Label;
+    /// <summary>What it credits.</summary>
+    public string Text;
+    /// <summary>A line that credits <paramref name="text"/> under <paramref name="label"/>.</summary>
+    public Credit(string label, string text)
+    {
+        Label = label;
+        Text = text;
+    }
 }
 
 /// <summary>A link on the About page: the text it shows and the address it opens.</summary>

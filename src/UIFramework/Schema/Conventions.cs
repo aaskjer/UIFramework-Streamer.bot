@@ -27,6 +27,9 @@ public sealed class Conventions
     /// <summary>The links every About page ends with (keys.json's <c>about.links</c>): a text (a ui text key or
     /// plain text) and an address, where <c>{issues}</c> stands for the game's issue tracker, else <see cref="FrameworkIssues"/>.</summary>
     public readonly List<Link> AboutLinks = [];
+    /// <summary><see cref="AboutLinks"/> as the About page shows them, line by line: a line holds one link, or more
+    /// that belong together ("UIFramework · Streamer.bot").</summary>
+    public readonly List<List<Link>> AboutLinkLines = [];
     /// <summary>The framework's issue tracker: where <c>{issues}</c> points for a game that names no repository.</summary>
     public string FrameworkIssues = "https://github.com/aaskjer/UIFramework-Streamer.bot/issues";
 
@@ -177,9 +180,19 @@ public sealed class Conventions
             conventions.KnownPlaceholders.AddRange(known.Select(k => k.ToString()));
         if (root["about"] is JObject about)
         {
-            foreach (JObject link in (about["links"] as JArray ?? []).OfType<JObject>())
-                if (!string.IsNullOrWhiteSpace((string)link["url"]))
-                    conventions.AboutLinks.Add(new Link((string)link["text"] ?? (string)link["url"], (string)link["url"]));
+            // An entry is a link on a line of its own, or a list of links that share a line.
+            foreach (JToken entry in about["links"] as JArray ?? [])
+            {
+                IEnumerable<JObject> links = entry is JArray together ? together.OfType<JObject>() : entry is JObject alone ? [alone] : [];
+                var line = links
+                    .Where(link => !string.IsNullOrWhiteSpace((string)link["url"]))
+                    .Select(link => new Link((string)link["text"] ?? (string)link["url"], (string)link["url"]))
+                    .ToList();
+                if (line.Count == 0)
+                    continue;
+                conventions.AboutLinks.AddRange(line);
+                conventions.AboutLinkLines.Add(line);
+            }
             if (!string.IsNullOrWhiteSpace((string)about["issues"]))
                 conventions.FrameworkIssues = (string)about["issues"];
         }

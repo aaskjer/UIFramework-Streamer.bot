@@ -203,8 +203,17 @@ public static class SpecJson
 
         if (root["about"] is JObject about)
         {
-            if (about["credits"] != null)
-                spec.About.Credits = (string)about["credits"];
+            if (about["description"]?.Type == JTokenType.String)
+                spec.About.Description = (string)about["description"];
+            if (about["credits"] is JValue credits)
+                spec.About.Credits = (string)credits;
+            foreach (JToken row in about["creditRows"] as JArray ?? [])
+            {
+                if (row is JObject credit && credit["text"]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)credit["text"]))
+                    spec.About.CreditRows.Add(new Credit(credit["label"]?.Type == JTokenType.String ? (string)credit["label"] : "", (string)credit["text"]));
+                else
+                    spec.ReadProblems.Add("A credit of the About page has no text (a Link or a Note where a Credit belongs?); it is left out.");
+            }
             if (about["sections"] is JArray sections)
                 foreach (JObject section in sections.OfType<JObject>())
                     spec.About.Sections.Add(ParseSection(section, spec, "About"));

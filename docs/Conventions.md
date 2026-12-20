@@ -34,10 +34,11 @@ The language files also have labels, some with help, for keys that `keys.json` d
 declares one of them gets these texts, translated, and nothing more. The *Keys* column under *Languages* counts
 them too.
 
-`keys.json`'s `about` section holds the links every About page ends with: the UIFramework page, Streamer.bot, and
-where to report a problem (`{issues}` is the project's issue tracker when it names its repository, else the
-framework's). Edit them there; a link's text is a key of the `ui` section or the text itself. A project turns them
-off with `About(defaultLinks: false)` and adds its own credits and links.
+`keys.json`'s `about` section holds the links the *Project* column of every About page ends with: where to report a
+problem (`{issues}` is the project's issue tracker when it names its repository, else the framework's), then the
+UIFramework page beside Streamer.bot. Edit them there: an entry is a link on a line of its own, or a list of links
+that share a line; a link's text is a key of the `ui` section or the text itself. A project turns them off with
+`About(defaultLinks: false)` and adds its own credits and links.
 
 ## Adding a language
 
@@ -220,9 +221,9 @@ is read and written back under the key.
 
 | File | Keys | Pages | Placeholders | Texts | Window texts |
 |---|---|---|---|---|---|
-| `lang/de.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 391 of 391 |
-| `lang/en.json` | 82 | 15 | 16 | 0 | 391 |
-| `lang/es.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 391 of 391 |
-| `lang/fr.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 391 of 391 |
-| `lang/pt-BR.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 391 of 391 |
+| `lang/de.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 398 of 398 |
+| `lang/en.json` | 82 | 15 | 16 | 0 | 398 |
+| `lang/es.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 398 of 398 |
+| `lang/fr.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 398 of 398 |
+| `lang/pt-BR.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 398 of 398 |
 <!-- generated:end -->
