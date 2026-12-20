@@ -35,7 +35,8 @@ fields and the window's size stay the user's.
   starts a section with the field, right under the section it was in. The name of a section the extension
   declares, as it is shown or as declared, brings that section back, even one whose fields were all moved out of it.
   Values cannot be edited in the mode.
-- **Sections** have a handle `⋮⋮` at their heading, which moves the heading with every field under it. Dropped on
+- **Sections** stand in a light frame, which shows the fields that belong to them, and have a handle `⋮⋮` at their
+  heading, which moves the heading with every field under it. Dropped on
   the left or right edge of another section, a section goes beside it, the two in columns of the same width (an
   accent edge shows which side); dropped on its top or bottom half, above or under it. Where that section stands
   beside others, that is in its column: beside a tall section, two short ones stand one under the other. The last

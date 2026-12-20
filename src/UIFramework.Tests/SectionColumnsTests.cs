@@ -297,6 +297,34 @@ namespace UIFramework.Tests
             { ""key"": ""title"", ""default"": """", ""page"": ""p"", ""section"": ""Presence"" } ],
             ""window"": { ""title"": ""Demo"", ""pages"": [ { ""id"": ""p"", ""title"": ""Page"" } ] } }";
 
+        /// <summary>3.7.1: in the customise mode a section stands in a light frame, so it shows which fields belong to
+        /// it; its heading sits at the frame's top, the room above the heading outside the frame.</summary>
+        [Fact]
+        public void In_the_customise_mode_a_section_stands_in_a_light_frame() => Sta(() =>
+        {
+            string root = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "frames-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            _folders.Add(root);
+            var schema = Schema.Parse(NumbersJson);
+            var spec = Entry.SpecFor(schema, Path.Combine(root, "settings.json"));
+            spec.Customizing = true;
+            Entry.Prepare(spec, schema);
+            var page = (ScrollViewer)SchemaPage.Build(Context(spec), spec.ResolvedSettings.Where(s => s.Page == "p").ToList(), "p");
+            Border frame = All<Border>((DependencyObject)page.Content).Single(b => b.Tag?.GetType().Name == "SectionMark");
+            Assert.Equal(new Thickness(1), frame.BorderThickness);
+            Assert.Equal(Theme.Line, ((SolidColorBrush)frame.BorderBrush).Color);
+            Assert.True(frame.Margin.Top > 0);
+            var heading = (FrameworkElement)((Panel)frame.Child).Children[0];
+            Assert.Equal("Presence", System.Windows.Automation.AutomationProperties.GetName(heading));
+            Assert.Equal(0, heading.Margin.Top);
+
+            // Outside the customise mode the section has no frame.
+            spec.Customizing = false;
+            Entry.Prepare(spec, schema);
+            page = (ScrollViewer)SchemaPage.Build(Context(spec), spec.ResolvedSettings.Where(s => s.Page == "p").ToList(), "p");
+            Assert.DoesNotContain(All<Border>((DependencyObject)page.Content), b => b.Tag?.GetType().Name == "SectionMark");
+        });
+
         [Fact]
         public void A_number_by_itself_shows_half_width_ticked_and_takes_the_whole_line_once_unticked() => Sta(() =>
         {

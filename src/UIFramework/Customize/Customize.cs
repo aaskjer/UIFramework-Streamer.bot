@@ -1209,22 +1209,41 @@ public static class Customize
         return box;
     }
 
-    /// <summary>A section with its fields in the customise mode: what a dragged section is dropped on. An accent
-    /// edge shows where it would go: left or right of this one on the same line, above or under it (in its column
-    /// where it stands beside others, else on a line of its own). The drop itself is taken by the page (see AcceptDrops).</summary>
+    /// <summary>A section with its fields in the customise mode, in a light frame that shows what belongs to it: what
+    /// a dragged section is dropped on. An accent edge shows where it would go: left or right of this one on the same
+    /// line, above or under it (in its column where it stands beside others, else on a line of its own). The drop
+    /// itself is taken by the page (see AcceptDrops).</summary>
     public static FrameworkElement WrapSection(PageContext ctx, SectionRun run, Panel content)
     {
         string head = run.Fields[0].Key;
+        // The room above the heading goes outside the frame, so the heading sits at the frame's top.
+        double above = 0;
+        if (content.Children.Count > 0 && content.Children[0] is NamedFrame heading)
+        {
+            above = heading.Margin.Top;
+            heading.Margin = new Thickness(heading.Margin.Left, 0, heading.Margin.Right, heading.Margin.Bottom);
+        }
+        var room = new Thickness(6, 4, 6, 6);
         var block = new Border
         {
             Tag = new SectionMark { Head = head },
             Child = content,
             Background = Brushes.Transparent,
-            BorderBrush = new SolidColorBrush(Theme.Accent),
-            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(8),
+            Margin = new Thickness(0, above, 0, 0),
             AllowDrop = true
         };
-        void Plain() => block.BorderThickness = new Thickness(0);
+        // The edge a drop would go to is thicker and in the accent colour; the padding gives back what it takes, so
+        // nothing inside moves.
+        void Edge(Thickness edge)
+        {
+            bool plain = edge == new Thickness(1);
+            block.BorderBrush = new SolidColorBrush(plain ? Theme.Line : Theme.Accent);
+            block.BorderThickness = edge;
+            block.Padding = new Thickness(room.Left + 1 - edge.Left, room.Top + 1 - edge.Top, room.Right + 1 - edge.Right, room.Bottom + 1 - edge.Bottom);
+        }
+        void Plain() => Edge(new Thickness(1));
+        Plain();
         block.DragOver += (s, e) =>
         {
             string over = Dragged(ctx, e.Data, SectionFormat);
@@ -1241,16 +1260,16 @@ public static class Customize
             switch (Zone(block, e.GetPosition(block)))
             {
                 case DropZone.Left:
-                    block.BorderThickness = new Thickness(4, 0, 0, 0);
+                    Edge(new Thickness(4, 1, 1, 1));
                     break;
                 case DropZone.Right:
-                    block.BorderThickness = new Thickness(0, 0, 4, 0);
+                    Edge(new Thickness(1, 1, 4, 1));
                     break;
                 case DropZone.Above:
-                    block.BorderThickness = new Thickness(0, 4, 0, 0);
+                    Edge(new Thickness(1, 4, 1, 1));
                     break;
                 default:
-                    block.BorderThickness = new Thickness(0, 0, 0, 4);
+                    Edge(new Thickness(1, 1, 1, 4));
                     break;
             }
         };
