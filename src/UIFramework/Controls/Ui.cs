@@ -11,6 +11,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using Ellipse = System.Windows.Shapes.Ellipse;
 using Hyperlink = System.Windows.Documents.Hyperlink;
+using InlineCollection = System.Windows.Documents.InlineCollection;
 using Run = System.Windows.Documents.Run;
 using TextElement = System.Windows.Documents.TextElement;
 
@@ -269,24 +270,41 @@ public static class Ui
     public static TextBlock NoteWithLinks(string text, Action<string> open)
     {
         TextBlock note = Note("");
+        AddLinked(note.Inlines, text, open, AddHelpText);
+        return note;
+    }
+
+    /// <summary>A text whose http(s) addresses and <c>[words](https://…)</c> are links, each with its address as
+    /// its tooltip; the rest is plain text, in the block's own colour.</summary>
+    public static TextBlock TextWithLinks(string text, Action<string> open)
+    {
+        var block = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        AddLinked(block.Inlines, text, open, (inlines, plain) => inlines.Add(new Run(plain)));
+        return block;
+    }
+
+    /// <summary>Adds <paramref name="text"/> to <paramref name="inlines"/>, its links as links and the rest through
+    /// <paramref name="plain"/>.</summary>
+    private static void AddLinked(InlineCollection inlines, string text, Action<string> open, Action<InlineCollection, string> plain)
+    {
+        text ??= "";
         int at = 0;
         // An address is a link as it stands; "[words](https://...)" is one that reads as the words.
-        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text ?? "",
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text,
             @"\[(?<words>[^\[\]\r\n]+)\]\((?<to>https?://[^\s)]+)\)|https?://[^\s)\]>""']+"))
         {
             if (m.Index > at)
-                AddHelpText(note.Inlines, text.Substring(at, m.Index - at));
+                plain(inlines, text.Substring(at, m.Index - at));
             bool worded = m.Groups["to"].Success;
             string url = worded ? m.Groups["to"].Value : m.Value.TrimEnd('.', ',', ';', ':');
             var link = new Hyperlink { Foreground = new SolidColorBrush(Theme.AccentText), Cursor = Cursors.Hand, ToolTip = url };
             link.Inlines.Add(new Run(worded ? m.Groups["words"].Value : url));
             link.Click += (s, e) => open?.Invoke(url);
-            note.Inlines.Add(link);
+            inlines.Add(link);
             at = m.Index + (worded ? m.Length : url.Length);
         }
-        if (at < (text ?? "").Length)
-            AddHelpText(note.Inlines, text.Substring(at));
-        return note;
+        if (at < text.Length)
+            plain(inlines, text.Substring(at));
     }
 
     /// <summary>A link on a line of its own, the address as its tooltip (<see cref="LinkText"/>).</summary>
@@ -294,6 +312,32 @@ public static class Ui
     {
         TextBlock line = LinkText(text, url, null, open);
         line.Margin = new Thickness(0, 3, 0, 3);
+        return line;
+    }
+
+    /// <summary>Links that belong together on one line, " · " between them, each with its arrow and its address as
+    /// its tooltip ("GitHub · Releases"); a line of one link has the address as the line's tooltip, as
+    /// <see cref="LinkLine"/>. A link's name for a screen reader is its text, or its <c>Name</c> where it has
+    /// one.</summary>
+    public static TextBlock LinksLine(IEnumerable<(string Text, string Url, string Name)> links, Action<string> open)
+    {
+        var line = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) };
+        var names = new List<string>();
+        foreach ((string text, string url, string name) in links)
+        {
+            if (line.Inlines.Count > 0)
+                line.Inlines.Add(new Run(" · ") { Foreground = Theme.MutedFg });
+            var link = new Hyperlink { Foreground = new SolidColorBrush(Theme.AccentText), Cursor = Cursors.Hand, ToolTip = url };
+            link.Inlines.Add(new Run(text));
+            link.Inlines.Add(new Run($" {Icons.Open}") { FontFamily = Icons.Font, FontSize = 10 });
+            link.Click += (s, e) => open(url);
+            AutomationProperties.SetName(link, name ?? text);
+            line.Inlines.Add(link);
+            names.Add(name ?? text);
+        }
+        AutomationProperties.SetName(line, string.Join(" · ", names));
+        if (names.Count == 1)
+            line.ToolTip = ((Hyperlink)line.Inlines.FirstInline).ToolTip;
         return line;
     }
 

@@ -6,6 +6,49 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.6.0] - 2026-12-20
+
+The window opens at the size it was closed with, and the customise mode shows and sets that size. Its hint is
+shorter. The About page says what the project does, has its credits as a table with links, and its sections beside
+the project's links. The settings action stays 1.1.0. The host block's `About` takes `description` and credits as
+`Credit` lines; a project refreshes it only to use them, and then sets `requires: "3.6.0"`.
+
+### Added
+
+- **The window keeps its size.** Closed, it writes its size into the layout file (`window.width`, `window.height`,
+  and `window.maximized` where it was maximized) and opens with it next time, a locked window too. Closed at the
+  size the extension declares, the file keeps none. A kept size is never smaller than the window's least, nor
+  larger than the screen. Before, every window opened at the declared size.
+- **The window's size in the customise mode.** Beside *Help under fields* the bar shows the window's width and
+  height, following it while it is resized. A size typed there the window takes at once (Enter, or leaving the
+  box); the arrow beside it goes back to the declared size. `uiframework.layout.default.json` names the declared
+  size under `window`.
+- **What the project does, on its About page.** `About(description: "…")` (in the schema `about.description`) is a
+  line under the version.
+- **Credits as a table.** `About(credits: new[] { Credit("Responsible", "aaskjer"), Credit("Built for", "…") })` (in
+  the schema `about.creditRows: [ { label, text } ]`) puts them in a box headed *Credits*, the labels grey in a
+  column of their own, like an action's answer. Credits as one text under the name stay as they were.
+- **Links in the description and the credits.** `[Streamer.bot](https://streamer.bot)` in them is a link with its
+  address as its tooltip.
+
+### Changed
+
+- **The About page's links in two columns.** The project's sections stand on the left; on the right, under
+  *Project* (before: *Links*), *GitHub · Releases*, the project's own links, *Report something that looks wrong* and
+  *UIFramework · Streamer.bot*, links that belong together on one line. A window too narrow for both has them under
+  each other, and a project with only one of them has it over the full width. In `conventions/keys.json` an entry
+  of `about.links` can be a list of links that share a line.
+- **A shorter hint in the customise mode.** It says that fields, headings and pages are dragged and have a menu
+  (right-click or the Menu key); how a drop lands, the shortcuts and what the menus hold were said in the tooltips
+  and the menus already. Four lines in a narrow window became two.
+
+### Docs
+
+- `docs/Customize.md`: the window's size in the bar, `window.width`, `window.height` and `window.maximized` in the
+  layout file and in the declared layout. `docs/Schema.md`: the declared `width` and `height` are where the window
+  starts, and the About page as it is now. `docs/Conventions.md`: links that share a line. The example game shows
+  the description and the credits table.
+
 ## [3.5.0] - 2026-12-20
 
 Fields of half the width stand one under the other, and a number with no other number beside it is a real half.

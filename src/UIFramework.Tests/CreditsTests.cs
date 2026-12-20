@@ -7,13 +7,15 @@ namespace UIFramework.Tests
     public class CreditsTests
     {
         [Fact]
-        public void TheDefaultLinksAreTheFrameworkStreamerBotAndTheIssues()
+        public void TheDefaultLinksAreTheIssuesThenTheFrameworkBesideStreamerBot()
         {
             var links = Conventions.Default.AboutLinks;
-            Assert.Equal(new[] { "about.framework", "Streamer.bot", "about.report" }, links.Select(l => l.Text).ToArray());
-            Assert.Equal("https://aaskjer.github.io/projects/uiframework/", links[0].Url);
-            Assert.Equal("https://streamer.bot", links[1].Url);
-            Assert.Equal("{issues}", links[2].Url);
+            Assert.Equal(new[] { "about.report", "about.framework", "Streamer.bot" }, links.Select(l => l.Text).ToArray());
+            Assert.Equal("{issues}", links[0].Url);
+            Assert.Equal("https://aaskjer.github.io/projects/uiframework/", links[1].Url);
+            Assert.Equal("https://streamer.bot", links[2].Url);
+            // Line by line: the report alone, the framework and Streamer.bot on one.
+            Assert.Equal(new[] { 1, 2 }, Conventions.Default.AboutLinkLines.Select(line => line.Count).ToArray());
             Assert.EndsWith("/issues", Conventions.Default.FrameworkIssues);
             Assert.DoesNotContain(links, l => l.Url.Contains("twitch.tv"));
         }

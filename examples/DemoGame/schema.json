@@ -111,7 +111,17 @@
       }
     ],
     "about": {
-      "credits": "An example game for UIFramework for streamer.bot."
+      "description": "An example game for UIFramework for streamer.bot: one command, one die.",
+      "creditRows": [
+        {
+          "label": "Made by",
+          "text": "you"
+        },
+        {
+          "label": "Built with",
+          "text": "[UIFramework](https://aaskjer.github.io/projects/uiframework/) for [Streamer.bot](https://streamer.bot)"
+        }
+      ]
     },
     "tour": [
       {

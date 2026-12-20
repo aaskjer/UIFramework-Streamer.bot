@@ -32,8 +32,8 @@ public static class StandardPages
 
     // ---- About ----------------------------------------------------------------------------------------
 
-    /// <summary>The About page: name and versions, the update notices switch, credits, the declared sections, the
-    /// links, and the framework's logo as a watermark.</summary>
+    /// <summary>The About page: name, versions and what the project does, the update switches, the credits, then the
+    /// declared sections beside the project's links, and the framework's logo as a watermark.</summary>
     public static UIElement BuildAbout(PageContext ctx)
     {
         WindowSpec spec = ctx.Spec;
@@ -57,6 +57,15 @@ public static class StandardPages
             Foreground = Theme.SubFg,
             Margin = new Thickness(0, 2, 0, 0)
         });
+        // What the project does, in a line of its own under the version.
+        if (!string.IsNullOrWhiteSpace(spec.About.Description))
+        {
+            TextBlock description = Ui.TextWithLinks(T(spec.About.Description), ctx.OpenUrl);
+            description.FontSize = 12.5;
+            description.Foreground = Theme.LabelFg;
+            description.Margin = new Thickness(0, 6, 0, 0);
+            names.Children.Add(description);
+        }
         // Whether this game takes part in the one update notice in chat per Streamer.bot start.
         if (ctx.Layout != null)
         {
@@ -124,39 +133,60 @@ public static class StandardPages
         head.Children.Add(names);
         page.Children.Add(head);
 
-        foreach (HelpSection section in spec.About.Sections)
-            AddSection(page, section, ctx, false);
+        // The credits as a table in a box, like an action's answer: the labels grey in a column of their own.
+        if (spec.About.CreditRows.Count > 0)
+        {
+            page.Children.Add(Ui.Section(Text.T("about.credits")));
+            var rows = new StackPanel();
+            Grid.SetIsSharedSizeScope(rows, true);
+            foreach (Credit credit in spec.About.CreditRows)
+                rows.Children.Add(CreditRow(string.IsNullOrWhiteSpace(credit.Label) ? "" : T(credit.Label), T(credit.Text), ctx));
+            page.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Theme.Surface),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(12, 8, 12, 8),
+                Child = rows
+            });
+        }
 
-        page.Children.Add(Ui.Section(Text.T("about.links")));
-        // Every address once: a game that lists its repository or releases among its own links (as the
+        // Two columns: the project's own sections on the left, its links and the framework's on the right. A window
+        // too narrow for both has them under each other; a project with only one of them has it over the full width.
+        var own = new StackPanel();
+        foreach (HelpSection section in spec.About.Sections)
+            AddSection(own, section, ctx, false);
+        var project = new StackPanel();
+        // Every address once: a project that lists its repository or releases among its own links (as the
         // framework already does from `releases`) does not get them twice.
         var shown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        void Link(string text, string url)
+        void Line(params (string Text, string Url, string Name)[] links)
         {
-            if (string.IsNullOrWhiteSpace(url) || !shown.Add(url.Trim().TrimEnd('/')))
-                return;
-            page.Children.Add(ctx.Fields.LinkLine(text, url));
+            var fresh = links.Where(link => !string.IsNullOrWhiteSpace(link.Url) && shown.Add(link.Url.Trim().TrimEnd('/'))).ToList();
+            if (fresh.Count > 0)
+                project.Children.Add(Ui.LinksLine(fresh, ctx.OpenUrl));
         }
         if (spec.RepoUrl != null)
-        {
-            Link(Text.T("about.onGitHub", spec.Title), spec.RepoUrl);
-            Link(Text.T("about.releases"), spec.ReleasesUrl);
-        }
+            Line(("GitHub", spec.RepoUrl, Text.T("about.onGitHub", spec.Title)), (Text.T("about.releases"), spec.ReleasesUrl, null));
         foreach (Link link in spec.About.Links)
-            Link(T(link.Text), link.Url);
-        // Then the links every window ends with, as conventions/keys.json lists them (the framework's page,
-        // Streamer.bot, where to report a problem): a text is a window text's key or the text itself.
+            Line((T(link.Text), link.Url, null));
+        // Then the links every window ends with, line by line as conventions/keys.json lists them (where to report a
+        // problem, the framework's page beside Streamer.bot's): a text is a window text's key or the text itself.
         if (spec.About.ShowDefaultLinks)
         {
             Conventions conventions = spec.Conventions ?? Conventions.Default;
-            foreach (Link link in conventions.AboutLinks)
-            {
-                if (!spec.About.ShowStreamerBotLink && link.Url.IndexOf("streamer.bot", StringComparison.OrdinalIgnoreCase) >= 0)
-                    continue;
-                string url = link.Url.Trim() == "{issues}" ? (spec.RepoUrl != null ? $"{spec.RepoUrl}/issues" : conventions.FrameworkIssues) : link.Url;
-                Link(Text.T(link.Text), url);
-            }
+            foreach (List<Link> line in conventions.AboutLinkLines)
+                Line(line
+                    .Where(link => spec.About.ShowStreamerBotLink || link.Url.IndexOf("streamer.bot", StringComparison.OrdinalIgnoreCase) < 0)
+                    .Select(link => (Text.T(link.Text), link.Url.Trim() == "{issues}" ? (spec.RepoUrl != null ? $"{spec.RepoUrl}/issues" : conventions.FrameworkIssues) : link.Url, (string)null))
+                    .ToArray());
         }
+        if (project.Children.Count > 0)
+            project.Children.Insert(0, Ui.Section(Text.T("about.project")));
+        FrameworkElement[] columns = new[] { own, project }.Where(column => column.Children.Count > 0).ToArray<FrameworkElement>();
+        if (columns.Length > 1)
+            page.Children.Add(Ui.Columns(columns, least: 240, gap: 24));
+        else if (columns.Length == 1)
+            page.Children.Add(columns[0]);
 
         // The framework's logo, faint like a watermark, in the bottom right corner: this window is the original
         // UIFramework. Under the content, never over it: the page is at least as tall as the view, the logo in
@@ -173,6 +203,40 @@ public static class StandardPages
         ScrollViewer scroll = Ui.Scroll(body);
         body.SetBinding(FrameworkElement.MinHeightProperty, new Binding("ViewportHeight") { Source = scroll });
         return scroll;
+    }
+
+    /// <summary>A line of the credits: the label in the box's grey column, what it credits beside it with its links;
+    /// without a label the text takes the whole line.</summary>
+    private static FrameworkElement CreditRow(string label, string text, PageContext ctx)
+    {
+        TextBlock value = Ui.TextWithLinks(text, ctx.OpenUrl);
+        value.FontSize = 12.5;
+        value.Foreground = Theme.LabelFg;
+        value.VerticalAlignment = VerticalAlignment.Center;
+        var row = new Grid { Margin = new Thickness(0, 2, 0, 2), MinHeight = 22 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "CreditLabel" });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (label.Length > 0)
+        {
+            // A long label (another language's) wraps rather than pushing the text out of the box.
+            row.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontSize = 12.5,
+                Foreground = Theme.SubFg,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 180,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 24, 0)
+            });
+            Grid.SetColumn(value, 1);
+            // Read out as its words: "Built for: Streamer.bot by nate1280", not the addresses behind them.
+            AutomationProperties.SetName(value, $"{label}: {System.Text.RegularExpressions.Regex.Replace(text, @"\[([^\[\]\r\n]+)\]\(https?://[^\s)]+\)", "$1")}");
+        }
+        else
+            Grid.SetColumnSpan(value, 2);
+        row.Children.Add(value);
+        return row;
     }
 
     /// <summary>The name of the watermark on the About page, for tests and screen readers.</summary>

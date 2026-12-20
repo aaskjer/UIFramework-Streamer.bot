@@ -21,11 +21,13 @@
   },
 
   "about": {
-    "$comment": "Die Links, mit denen jede About-Seite endet, solange das Spiel sie nicht abschaltet (UiWindow.About(defaultLinks: false), im Schema about.defaultLinks). text: ein Key aus dem ui-Abschnitt der Sprachdateien oder fester Text; url: eine Adresse, {issues} ist der Issue-Tracker des Spiels, wenn es sein Repository nennt (releases), sonst der des Frameworks (issues).",
+    "$comment": "Die Links, mit denen die Spalte Project jeder About-Seite endet, solange das Projekt sie nicht abschaltet (UiWindow.About(defaultLinks: false), im Schema about.defaultLinks), Zeile für Zeile: ein Link allein, oder eine Liste von Links, die sich eine Zeile teilen. text: ein Key aus dem ui-Abschnitt der Sprachdateien oder fester Text; url: eine Adresse, {issues} ist der Issue-Tracker des Projekts, wenn es sein Repository nennt (releases), sonst der des Frameworks (issues).",
     "links": [
-      { "text": "about.framework", "url": "https://aaskjer.github.io/projects/uiframework/" },
-      { "text": "Streamer.bot",    "url": "https://streamer.bot" },
-      { "text": "about.report",    "url": "{issues}" }
+      { "text": "about.report", "url": "{issues}" },
+      [
+        { "text": "about.framework", "url": "https://aaskjer.github.io/projects/uiframework/" },
+        { "text": "Streamer.bot",    "url": "https://streamer.bot" }
+      ]
     ],
     "issues": "https://github.com/aaskjer/UIFramework-Streamer.bot/issues"
   },

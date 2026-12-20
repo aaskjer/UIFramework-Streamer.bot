@@ -232,6 +232,41 @@ public sealed class Shell
         pump?.Invoke();
     }
 
+    /// <summary>The size a window opens with: the one its layout file keeps (<see cref="LayoutFile.WindowSize"/>), else
+    /// the one the project declares. A kept size is never smaller than the window's least, nor larger than
+    /// <paramref name="screen"/>: a smaller screen than the one it was kept on, a hand edit. The preview's screenshots
+    /// take the project's.</summary>
+    public static Size OpeningSize(WindowSpec spec, LayoutFile layout, Size screen)
+    {
+        Size? kept = Capture == null ? layout?.WindowSize : null;
+        if (kept is not Size size)
+            return new Size(spec.Width, spec.Height);
+        return new Size(Math.Max(spec.MinWidth, Math.Min(size.Width, screen.Width)), Math.Max(spec.MinHeight, Math.Min(size.Height, screen.Height)));
+    }
+
+    /// <summary>The room a window has: the work area where there is one screen, all screens together where there
+    /// are more, since the window opens on the one with the mouse.</summary>
+    public static Size ScreenRoom()
+    {
+        bool one = Math.Abs(SystemParameters.VirtualScreenWidth - SystemParameters.PrimaryScreenWidth) < 1
+            && Math.Abs(SystemParameters.VirtualScreenHeight - SystemParameters.PrimaryScreenHeight) < 1;
+        return one ? SystemParameters.WorkArea.Size : new Size(SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+    }
+
+    /// <summary>Puts the size a window closed with into its layout, in whole pixels, to open with it next time; the
+    /// project's own size is left out, so the layout keeps none. False where the layout says that already.</summary>
+    public static bool Keep(WindowSpec spec, LayoutFile layout, Size closed, bool maximized)
+    {
+        var size = new Size(Math.Round(closed.Width), Math.Round(closed.Height));
+        bool declared = size.Width == Math.Round(spec.Width) && size.Height == Math.Round(spec.Height);
+        Size? wanted = declared && !maximized ? null : size;
+        if (Nullable.Equals(layout.WindowSize, wanted) && layout.WindowMaximized == maximized)
+            return false;
+        layout.WindowSize = wanted;
+        layout.WindowMaximized = maximized;
+        return true;
+    }
+
     /// <summary>The window as the project declares it, beside the layout file (<see cref="LayoutDefault"/>): written
     /// when the window opens and after a rebuild outside the customise mode, where its text changed.</summary>
     private void WriteDeclaredLayout(LayoutFile layout)
@@ -360,11 +395,14 @@ public sealed class Shell
             });
         }
 
+        // The size it had when it last closed, or the one typed into the customise mode's bar; the project's where the
+        // layout file keeps none.
+        Size opening = OpeningSize(_spec, layout, ScreenRoom());
         var window = new Window
         {
             Title = _spec.Title + Text.T("title.settings"),
-            Width = _spec.Width,
-            Height = _spec.Height,
+            Width = opening.Width,
+            Height = opening.Height,
             MinWidth = _spec.MinWidth,
             MinHeight = _spec.MinHeight,
             FontSize = 13,
@@ -372,6 +410,12 @@ public sealed class Shell
             Background = new SolidColorBrush(Theme.ContentBg),
             Tag = this
         };
+        if (Capture == null && layout.WindowMaximized)
+            window.WindowState = WindowState.Maximized;
+        // The size to keep, read while the window still has one: its size before it was made larger or smaller,
+        // where it is maximized or minimized.
+        Size closingSize = Size.Empty;
+        bool closingMaximized = false;
         Ui.WrapToolTips(window);
         lock (Gate)
             OpenWindows[_gateKey] = window;
@@ -1849,6 +1893,8 @@ public sealed class Shell
 
         window.Closing += (s, e) =>
         {
+            closingSize = window.RestoreBounds.Size;
+            closingMaximized = window.WindowState == WindowState.Maximized;
             if (_shuttingDown)
                 return;
             // The game is being asked before a save: the answer comes within seconds, and the save it belongs to
@@ -1907,17 +1953,22 @@ public sealed class Shell
             rainbowTimer?.Stop();
             Theme.IsRainbow = false;
 
-            if (layout.Rainbow)
+            // Rainbow is a one-off, like the games' Egg: off again once the window closes.
+            bool rainbow = layout.Rainbow;
+            if (rainbow)
+                layout.Rainbow = false;
+            // The size it closes with is the size it opens with next time. The preview's screenshots keep none.
+            bool resized = Capture == null && !closingSize.IsEmpty && Keep(_spec, layout, closingSize, closingMaximized);
+            if (rainbow || resized)
             {
-                // Rainbow is a one-off, like the games' Egg: off again once the window closes.
                 try
                 {
-                    layout.Rainbow = false;
                     layout.Save();
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
-                    _log.Warn($"{_spec.LogPrefix} Rainbow mode not turned off: {ex.Message}");
+                    string lost = string.Join(", ", new[] { rainbow ? "rainbow mode stays on" : null, resized ? "the window's size is not kept" : null }.Where(t => t != null));
+                    _log.Warn($"{_spec.LogPrefix} {LayoutFile.FileName} not written ({lost}): {ex.Message}");
                 }
             }
         };

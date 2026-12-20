@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -235,6 +236,55 @@ public sealed class LayoutFile
             else
                 Root.Remove("helpLines");
         }
+    }
+
+    /// <summary><c>window.width</c> and <c>window.height</c>: the size the window opens with, kept when it closes and
+    /// set in the customise mode's bar, in whole pixels. Null where the file names none (or one of them is missing
+    /// or not above 0): the window opens at the size the project declares. Null removes both.</summary>
+    public Size? WindowSize
+    {
+        get
+        {
+            int? width = Int(Root["window"], "width"), height = Int(Root["window"], "height");
+            return width > 0 && height > 0 ? new Size(width.Value, height.Value) : null;
+        }
+        set
+        {
+            if (value is Size size && !size.IsEmpty)
+            {
+                WindowObject["width"] = (int)Math.Round(size.Width);
+                WindowObject["height"] = (int)Math.Round(size.Height);
+                return;
+            }
+            (Root["window"] as JObject)?.Remove("width");
+            (Root["window"] as JObject)?.Remove("height");
+            PruneWindow();
+        }
+    }
+
+    /// <summary><c>window.maximized</c>: the window was closed maximized and opens so again, at
+    /// <see cref="WindowSize"/> once it is made smaller. Off (and missing): it opens at that size.</summary>
+    public bool WindowMaximized
+    {
+        get => Bool(Root["window"], "maximized") == true;
+        set
+        {
+            if (value)
+                WindowObject["maximized"] = true;
+            else
+            {
+                (Root["window"] as JObject)?.Remove("maximized");
+                PruneWindow();
+            }
+        }
+    }
+
+    private JObject WindowObject => Root["window"] as JObject ?? (JObject)(Root["window"] = new JObject());
+
+    private void PruneWindow()
+    {
+        if (Root["window"] is JObject window && !window.HasValues)
+            Root.Remove("window");
     }
 
     /// <summary>The window's tour has been shown here once: it no longer starts by itself (the ? button still

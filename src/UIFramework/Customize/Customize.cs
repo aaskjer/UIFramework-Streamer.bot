@@ -1820,6 +1820,112 @@ public static class Customize
         return row;
     }
 
+    /// <summary>The window's size in the bar, width and height as it is now: the size it opens with next time, since
+    /// it keeps the one it closes with. A size typed in (Enter, or leaving the box) it takes at once; the arrow gives
+    /// it the size the project declares, and the layout file keeps none.</summary>
+    private static FrameworkElement SizeControl(PageContext ctx)
+    {
+        TextBox Box(string name)
+        {
+            var box = new TextBox { Width = 52, FontSize = 11, ToolTip = Text.T("cust.size.tip") };
+            Ui.StyleInput(box);
+            box.Height = 24;
+            Ui.DigitsOnly(box);
+            System.Windows.Automation.AutomationProperties.SetName(box, name);
+            return box;
+        }
+        TextBox width = Box(Text.T("cust.size.width")), height = Box(Text.T("cust.size.height"));
+        var times = new TextBlock { Text = "×", Foreground = Theme.SubFg, Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+        int declaredWidth = (int)Math.Round(ctx.Spec.Width), declaredHeight = (int)Math.Round(ctx.Spec.Height);
+        Button reset = Ui.IconButton(Icons.Reset, Icons.Font, Text.T("cust.size.reset", declaredWidth, declaredHeight));
+        reset.Margin = new Thickness(2, 0, 0, 0);
+        reset.Foreground = Theme.LabelFg;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(width);
+        row.Children.Add(times);
+        row.Children.Add(height);
+        row.Children.Add(reset);
+
+        Window window = null;
+        Size Now() => window.WindowState == WindowState.Normal ? new Size(window.ActualWidth, window.ActualHeight) : window.RestoreBounds.Size;
+        void Show()
+        {
+            if (window == null)
+                return;
+            Size now = Now();
+            if (now.IsEmpty)
+                return;
+            if (!width.IsKeyboardFocused)
+                width.Text = Math.Round(now.Width).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!height.IsKeyboardFocused)
+                height.Text = Math.Round(now.Height).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        void Resize(double w, double h)
+        {
+            if (window.WindowState != WindowState.Normal)
+                window.WindowState = WindowState.Normal;
+            Size room = Shell.ScreenRoom();
+            window.Width = Math.Max(window.MinWidth, Math.Min(w, room.Width));
+            window.Height = Math.Max(window.MinHeight, Math.Min(h, room.Height));
+        }
+        void Take()
+        {
+            if (window == null)
+                return;
+            // Only a size that differs: a maximized window passed through by Tab stays maximized.
+            Size now = Now();
+            if (int.TryParse(width.Text.Trim(), out int w) && int.TryParse(height.Text.Trim(), out int h) && w > 0 && h > 0
+                && (w != Math.Round(now.Width) || h != Math.Round(now.Height)))
+                Resize(w, h);
+            Show();
+        }
+        SizeChangedEventHandler changed = (s, e) => Show();
+        // The bar is built anew with every change in the mode: the old one lets go of the window.
+        row.Loaded += (s, e) =>
+        {
+            window = Window.GetWindow(row);
+            if (window == null)
+                return;
+            window.SizeChanged -= changed;
+            window.SizeChanged += changed;
+            Show();
+        };
+        row.Unloaded += (s, e) =>
+        {
+            if (window != null)
+                window.SizeChanged -= changed;
+        };
+        foreach (TextBox box in new[] { width, height })
+        {
+            box.KeyDown += (s, e) =>
+            {
+                if (e.Key != Key.Enter)
+                    return;
+                e.Handled = true;
+                Take();
+            };
+            box.LostKeyboardFocus += (s, e) => Take();
+        }
+        reset.Click += (s, e) =>
+        {
+            if (window == null)
+                return;
+            Resize(declaredWidth, declaredHeight);
+            ctx.Layout.WindowSize = null;
+            ctx.Layout.WindowMaximized = false;
+            try
+            {
+                ctx.Layout.Save();
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+            {
+                ctx.Log?.Warn($"{ctx.Spec.LogPrefix} {LayoutFile.FileName} not written (the window's size): {ex.Message}");
+            }
+            Show();
+        };
+        return Beside(Text.T("cust.size"), row, 0);
+    }
+
     /// <summary>The swatch beside the accent box shows the colour the window takes for the box's text: a code or a
     /// name ("red") as itself, an empty box as the default blue, and what is no solid colour (a code with an
     /// alpha, a typo) as the accent in use, since that text is not taken.</summary>
@@ -2005,10 +2111,15 @@ public static class Customize
         Grid.SetColumn(controls, 1);
         top.Children.Add(choices);
         top.Children.Add(controls);
-        // Under the row: the help switch, then the hint with the count of changes, wrapping beside it.
+        // Under the row: the help switch, the window's size, then the hint with the count of changes, wrapping beside
+        // them.
         var second = new DockPanel { Margin = new Thickness(0, 8, 0, 0), LastChildFill = true };
         DockPanel.SetDock(helpLines, Dock.Left);
         second.Children.Add(helpLines);
+        FrameworkElement size = SizeControl(ctx);
+        size.Margin = new Thickness(0, 0, 16, 0);
+        DockPanel.SetDock(size, Dock.Left);
+        second.Children.Add(size);
         text.Margin = new Thickness(0);
         text.VerticalAlignment = VerticalAlignment.Center;
         second.Children.Add(text);
