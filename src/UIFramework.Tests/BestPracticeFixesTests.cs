@@ -79,28 +79,35 @@ namespace UIFramework.Tests
             var settings = new JObject { ["birthdays"] = JArray.Parse("[{'Date':'05-01','Name':'anna','Note':'cake'}," + Ben + "]") };
             var loaded = new Dictionary<string, JArray> { { "birthdays", JArray.Parse("[" + Anna + "," + Ben + "]") } };
 
-            // The project has the file open while the window swaps its new one in, so the swap fails; then it writes a
-            // row a chat command added, and lets go. The window has read the file before that, and tries again.
+            // The project has the file open while the window swaps its new one in, so the swap fails. The window has
+            // read the file by then; before it tries again, the project lets go and writes a row a chat command added.
+            // That happens in the pause between the tries, not on a thread of its own: timed against the pause, the
+            // row could land between the next try's read and its swap, and be written over.
             var holder = new FileStream(listPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var project = new Thread(() =>
+            bool projectWrote = false;
+            Action<string> beforeRetry = SettingsStore.BeforeRetry;
+            SettingsStore.BeforeRetry = path =>
             {
-                var until = DateTime.UtcNow.AddSeconds(10);
-                while (!File.Exists(listPath + ".tmp") && DateTime.UtcNow < until) Thread.Sleep(1);
-                Thread.Sleep(20);
+                if (projectWrote || !string.Equals(Path.GetFullPath(path), Path.GetFullPath(listPath), StringComparison.OrdinalIgnoreCase))
+                {
+                    beforeRetry(path);
+                    return;
+                }
                 holder.Dispose();
                 File.WriteAllText(listPath, JObject.Parse("{'birthdays':[" + Anna + "," + Ben + "," + Cleo + "]}").ToString());
-            }) { IsBackground = true };
-            project.Start();
+                projectWrote = true;
+            };
             try
             {
                 Sidecars.Split(settings, new[] { Birthdays }, settingsPath, new HashSet<string> { "birthdays" }, null, loaded);
             }
             finally
             {
-                project.Join(15000);
+                SettingsStore.BeforeRetry = beforeRetry;
                 holder.Dispose();
             }
 
+            Assert.True(projectWrote, "the first swap went through, so the save was not tried again");
             var written = (JArray)JObject.Parse(File.ReadAllText(listPath))["birthdays"];
             Assert.Equal(new[] { "anna", "ben", "cleo" }, written.Select(row => (string)row["Name"]));
             Assert.Equal("cake", (string)written[0]["Note"]);
