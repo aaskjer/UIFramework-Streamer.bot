@@ -6,6 +6,28 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.7.1] - 2026-12-20
+
+In the customise mode every section stands in a light frame. The settings action stays 1.1.0 and the host block is
+unchanged.
+
+### Changed
+
+- **Sections framed in the customise mode.** A section's heading and its fields stand in a light frame, so it shows
+  at a glance which fields belong to which section, also where sections stand side by side. The edge a dragged
+  section would go to is still marked in the accent colour, and nothing inside the frame moves for it. Outside the
+  customise mode nothing changes.
+
+### Fixed
+
+- **A test of a retried save failed now and then.** Its helper thread raced the save's retry. The test now does the
+  project's part between the failed swap and the retry, through `SettingsStore.BeforeRetry`, a hook for tests that
+  waits 40 ms as before.
+
+### Docs
+
+- `docs/Customize.md`: the frame around a section.
+
 ## [3.7.0] - 2026-12-20
 
 On the About page, what a project needs or how to support it stands over the full width between the credits and
