@@ -67,7 +67,8 @@ first use, checked against its published SHA-256, and offers new releases when t
   form, and French and Brazilian Portuguese need it most: both are new, and no native speaker has read them yet.
 - 🎨 **A customise mode.** Users drag fields into a new order or onto another page, move whole sections and set
   them side by side, sort the pages, and rename or hide fields and pages with a right-click. They also pick the
-  theme and the accent colour, and can have each field's help as a line under it instead of a tooltip. All of it
+  theme, the accent colour and the size the window opens at (it keeps the last one anyway), and can have each
+  field's help as a line under it instead of a tooltip. All of it
   lives in the project's `uiframework.layout.json`, the names they give in a language file of their own beside
   it, and both survive every import of the project; `Lock()` turns the mode off for a project that wants its window exactly
   as declared.
@@ -80,7 +81,8 @@ first use, checked against its published SHA-256, and offers new releases when t
   methods for *Execute C# Method* once; the Help page lists them with their arguments, and a button fires a
   trigger with sample values.
 - 📜 **Log, help and about pages.** A filterable log reader for the project's log files, a help page from your
-  notes and commands, an about page with your links. Mistakes in the schema sit behind a red **i** in the header.
+  notes and commands, an about page with what the project does, its credits as a table, sections of your own (a
+  points system, how to support you) and your links. Mistakes in the schema sit behind a red **i** in the header.
 - 🔔 **Tells you about updates.** Once per Streamer.bot start, one notice names new releases of the extensions
   built on it and of UIFramework, in every connected chat or, while no broadcaster account is connected, as a
   Windows notification. Each project picks the texts and where they go; the switch on its About page leaves
@@ -90,8 +92,9 @@ first use, checked against its published SHA-256, and offers new releases when t
   UIFramework out.
 
 <p align="center">
-  <img src="docs/images/customize-dark.png" width="40%" alt="The customise mode">
-  <img src="docs/images/emotes-youtube-dark.png" width="48%" alt="A list of emotes with their pictures">
+  <img src="docs/images/customize-dark.png" width="30%" alt="The customise mode, every section in a frame">
+  <img src="docs/images/about-dark.png" width="34%" alt="An About page with a description and credits as a table">
+  <img src="docs/images/emotes-youtube-dark.png" width="34%" alt="A list of emotes with their pictures">
 </p>
 
 ## 🎮 Built on it
@@ -177,7 +180,7 @@ examples/Tabs/            a window with tabs and preview buttons, as its host bl
 hosts/<name>/             for each of the eight games: schema.json, what it answers, with the window (read by the
                           tests and the screenshots), and HostBlock.cs, the game's table and window in the current host
                           block, without the block's comments (a game takes it over with its next release);
-                          hosts/gamecheck has the schema.json alone
+                          hosts/gamecheck, hosts/obsnotes and hosts/suto have the schema.json alone
 conventions/              keys.json, lang/<code>.json and emotes/, embedded into the DLL
 assets/logo/              the logo, the wordmark and the mark in several sizes (its README says which file is for
                           what); the two logo PNGs are embedded into the DLL for the About page

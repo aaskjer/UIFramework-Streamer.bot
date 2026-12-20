@@ -13,7 +13,7 @@ says about pages, fields, sections and the accent colour. Dark or light theme, t
 fields and the window's size stay the user's.
 
 <p align="center"><img src="images/customize-dark.png" width="420" alt="Blackjack's Table page in the customise mode"></p>
-<p align="center"><sub>The customise mode: a handle on every field, the bar with accent colour, language and the layout buttons.</sub></p>
+<p align="center"><sub>The customise mode: every section in a frame, a handle on every field, the bar with accent colour, language, the window's size and the layout buttons.</sub></p>
 
 ## In the mode
 
