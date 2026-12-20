@@ -293,6 +293,9 @@ public sealed class SettingsStore
         }
     }
 
+    /// <summary>What <see cref="WriteAllTextAtomic(string, string)"/> does between a swap that failed and its next
+    /// try, given the file's path: it waits 40 ms. Tests put their own in.</summary>
+    public static Action<string> BeforeRetry = _ => Thread.Sleep(40);
 
     /// <summary>Writes the text beside the file (.tmp) and swaps it in, keeping the replaced file as .bak when it
     /// holds JSON. A file another program holds is tried again a few times.</summary>
@@ -318,7 +321,7 @@ public sealed class SettingsStore
             }
             catch (IOException) when (attempt < 5)
             {
-                Thread.Sleep(40);
+                BeforeRetry(path);
             }
         }
     }
