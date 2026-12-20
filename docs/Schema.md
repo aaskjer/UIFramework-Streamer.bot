@@ -258,6 +258,9 @@ public static readonly UiWindow Window = new UiWindow("Blackjack Game", releases
 | `Actions(Act(name, id, title), …)` | the actions of Streamer.bot the window watches while it is open: a condition asks about one as `action:name`, and a switch is bound to one with `followsAction` or `setsAction`; see *Actions of Streamer.bot* below |
 | `AdoptExcept(values…)` | what the old version shipped where the user was to put a value of their own (`"<< YOUR_* >>"`): `Adopt` leaves out a value that still reads so |
 
+<p align="center"><img src="images/about-dark.png" width="420" alt="The demo's About page: its description, its credits as a table, the links and the framework's mark in the corner"></p>
+<p align="center"><sub>The demo's About page: a <code>description</code>, <code>Credit</code> rows in a box, the links under <i>Project</i>, the mark in the corner.</sub></p>
+
 ### The colours of the results
 
 The Log page shows each line's result as a pill. Unless the project says otherwise, it colours a result by the words

@@ -36,25 +36,43 @@ function Shoot([string] $name, [string] $schema, [string] $settingsJson, [string
     if ($p.ExitCode -ne 0) { throw "$name : the preview ended with $($p.ExitCode)" }
 }
 
-$bj = Join-Path $repo 'hosts\blackjack\schema.json'
+# Newtonsoft.Json is the one the preview's build has beside it: the Streamer.bot folder it came from was this tool's
+# default on one machine only, and elsewhere the run stopped here after seven of its eight windows.
+Add-Type -Path (Join-Path (Split-Path -Parent $exe) 'Newtonsoft.Json.dll') -ErrorAction SilentlyContinue
+function Read-Schema([string] $path) {
+    $reader = New-Object Newtonsoft.Json.JsonTextReader (New-Object IO.StringReader ([IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)))
+    $reader.DateParseHandling = [Newtonsoft.Json.DateParseHandling]::None
+    # The comma keeps PowerShell from handing out the object's properties one by one instead of the object.
+    , [Newtonsoft.Json.Linq.JObject]::Load($reader)
+}
+
+# Blackjack without its repository: the window would ask GitHub for its latest release, and a newer one puts an
+# update pill into the header of every picture. Its two cooldown replies go into the group 'Cooldown', where the
+# Messages page looks for them: Blackjack 17.5.6 declares them without one, and the page shows the cooldown's bot
+# and /me switches as fields above the message picker, beside its own pair.
+$bjSchema = Read-Schema (Join-Path $repo 'hosts\blackjack\schema.json')
+$null = $bjSchema.SelectToken('window').Remove('releases')
+foreach ($key in 'globalCooldownMessage', 'userCooldownMessage') {
+    $setting = $bjSchema.SelectToken("settings[?(@.key == '$key')]")
+    if ($setting -and -not $setting.SelectToken('group')) {
+        $setting['group'] = [Newtonsoft.Json.Linq.JValue]::CreateString('Cooldown')
+    }
+}
+$bj = Join-Path $work 'blackjack-schema.json'
+[IO.File]::WriteAllText($bj, $bjSchema.ToString(), $utf8)
 $demo = Join-Path $repo 'examples\DemoGame\schema.json'
 $bjSettings = '{ "defaultBet": 100 }'
 
 Shoot 'bj-dark' $bj $bjSettings $null @('-theme', 'dark', '-pages', 'table,messages')
 Shoot 'bj-light' $bj $bjSettings $null @('-theme', 'light', '-pages', 'table,log')
 Shoot 'bj-customize' $bj $bjSettings $null @('-theme', 'dark', '-pages', 'table', '-customize')
-Shoot 'demo-dark' $demo $null $null @('-theme', 'dark', '-pages', 'game,messages')
+Shoot 'demo-dark' $demo $null $null @('-theme', 'dark', '-pages', 'game,messages,about')
 Shoot 'demo-light' $demo $null $null @('-theme', 'light', '-pages', 'game')
 Shoot 'demo-tour' $demo $null $null @('-theme', 'dark', '-tour')
 Shoot 'demo-helplines' $demo $null '{ "dark": true, "helpLines": true }' @('-pages', 'game')
 
 # The problems panel: the demo with four mistakes in its declaration, and a layout file that does not parse.
-# Newtonsoft.Json is the one the preview's build has beside it: the Streamer.bot folder it came from was this tool's
-# default on one machine only, and elsewhere the run stopped here after seven of its eight windows.
-Add-Type -Path (Join-Path (Split-Path -Parent $exe) 'Newtonsoft.Json.dll') -ErrorAction SilentlyContinue
-$reader = New-Object Newtonsoft.Json.JsonTextReader (New-Object IO.StringReader ([IO.File]::ReadAllText($demo, [Text.Encoding]::UTF8)))
-$reader.DateParseHandling = [Newtonsoft.Json.DateParseHandling]::None
-$schema = [Newtonsoft.Json.Linq.JObject]::Load($reader)
+$schema = Read-Schema $demo
 $settings = $schema.SelectToken('settings')
 foreach ($extra in @(
     '{ "key": "diceColour", "default": "#F1C40F", "kind": "colr", "page": "game", "section": "Look", "label": "Dice colour" }',
@@ -74,6 +92,7 @@ $pictures = [ordered]@{
     'customize-dark.png'          = 'bj-customize\table.png'
     'demo-game-dark.png'          = 'demo-dark\game.png'
     'demo-messages-dark.png'      = 'demo-dark\messages.png'
+    'about-dark.png'              = 'demo-dark\about.png'
     'demo-game-light.png'         = 'demo-light\game.png'
     'demo-tour-dark.png'          = 'demo-tour\tour-03.png'
     'help-lines-dark.png'         = 'demo-helplines\game.png'

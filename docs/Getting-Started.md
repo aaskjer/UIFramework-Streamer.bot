@@ -149,7 +149,7 @@ The demo becomes your own project in `DemoGame.cs` (save it under your project's
        .Pages(P("game", "Game", "dice"), "messages", "help", "about")
        .Cooldowns(C("!roll", "globalCooldown", "userCooldown"))
        .Help(H("Playing", Cmd("!roll", "Rolls the die once.")))
-       .About(credits: "By you.");
+       .About(credits: new[] { Credit("Made by", "you") }, description: "One command, one die.");
    ```
 
    `releases` is your GitHub repository. It gives the About page its links, the window its check for a new
@@ -158,7 +158,8 @@ The demo becomes your own project in `DemoGame.cs` (save it under your project's
    every save, the settings action sets its global and per-user cooldown from those two keys. Without it they are
    just numbers in the file. Name the command by its text (`"!roll"`), its name, or its id (right-click the
    command in Streamer.bot to copy it). For a project you ship, the id is the safer choice: an export and import
-   keep it, and it still holds when a streamer renames the command.
+   keep it, and it still holds when a streamer renames the command. `About` puts what the project does under its
+   version and the credits in a table, one `Credit(label, text)` a row; `[text](https://…)` in either is a link.
 4. **Your code,** in `CPHInline`: read the settings with `UiSettings.Load(SettingsFile, CPH.LogWarn)`, then
    `s.Int("sides")`, `s.Bool("useBot")`, `s.String("msgRoll")`. A damaged file gives the backup of the last save,
    and the log says so.
