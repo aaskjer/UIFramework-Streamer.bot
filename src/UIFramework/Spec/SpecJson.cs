@@ -451,6 +451,8 @@ public static class SpecJson
     private static HelpSection ParseSection(JObject o, WindowSpec spec = null, string where = null)
     {
         var section = new HelpSection((string)o["heading"]);
+        if (o["wide"]?.Type == JTokenType.Boolean)
+            section.Wide = (bool)o["wide"];
         if (o["lines"] is JArray lines)
             foreach (JToken line in lines)
             {

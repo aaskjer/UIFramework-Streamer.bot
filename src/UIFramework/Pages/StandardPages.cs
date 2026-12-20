@@ -32,8 +32,9 @@ public static class StandardPages
 
     // ---- About ----------------------------------------------------------------------------------------
 
-    /// <summary>The About page: name, versions and what the project does, the update switches, the credits, then the
-    /// declared sections beside the project's links, and the framework's logo as a watermark.</summary>
+    /// <summary>The About page: name, versions and what the project does, the update switches, the credits, the
+    /// project's wide sections, then its sections of links beside the project's links, and the framework's logo as a
+    /// watermark under all of it, which nothing a project declares can take away or cover.</summary>
     public static UIElement BuildAbout(PageContext ctx)
     {
         WindowSpec spec = ctx.Spec;
@@ -150,10 +151,15 @@ public static class StandardPages
             });
         }
 
-        // Two columns: the project's own sections on the left, its links and the framework's on the right. A window
-        // too narrow for both has them under each other; a project with only one of them has it over the full width.
+        // The project's sections with more than links (what it needs, how to support it) over the full width, in the
+        // order it declares them. Then two columns: its sections of links on the left, its links and the framework's
+        // on the right. A window too narrow for both has them under each other; a project with only one of them has
+        // it over the full width.
+        static bool Wide(HelpSection section) => section.Wide ?? section.Lines.Any(line => line.LinkText == null);
+        foreach (HelpSection section in spec.About.Sections.Where(Wide))
+            AddSection(page, section, ctx, false);
         var own = new StackPanel();
-        foreach (HelpSection section in spec.About.Sections)
+        foreach (HelpSection section in spec.About.Sections.Where(section => !Wide(section)))
             AddSection(own, section, ctx, false);
         var project = new StackPanel();
         // Every address once: a project that lists its repository or releases among its own links (as the
