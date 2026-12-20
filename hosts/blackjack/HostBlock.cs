@@ -846,8 +846,8 @@ public static class UiSchema
         S("numberSeparator", ".", page: "messages", label: "Numbers", help: "The thousands separator used in every amount the game posts.", options: new[] { ".|12.345", ",|12,345", " |12 345", "|12345" }, aliases: new[] { "NumberSeparator" }),
         // Msg, not S, for the four below: they are conventions keys, and S would hand them the conventions' placeholders
         // ({user}, {remaining}, {amount}, ...), which this game does not fill.
-        Msg(null, "globalCooldownMessage", "On cooldown for everyone - {0} seconds to go.", "Everyone", "Sent while the cooldown for everyone is still running. This one numbers its placeholder instead of naming it: {0} is the seconds left.", new[] { "0" }, alias: "GlobalCooldownMsg"),
-        Msg(null, "userCooldownMessage", "{0}, your cooldown has {1} seconds left.", "Per player", "Sent while that viewer's own cooldown is still running. Numbered placeholders: {0} is the viewer, {1} the seconds left.", new[] { "0", "1" }, alias: "UserCooldownMsg"),
+        Msg("Cooldown", "globalCooldownMessage", "On cooldown for everyone - {0} seconds to go.", "Everyone", "Sent while the cooldown for everyone is still running. This one numbers its placeholder instead of naming it: {0} is the seconds left.", new[] { "0" }, alias: "GlobalCooldownMsg"),
+        Msg("Cooldown", "userCooldownMessage", "{0}, your cooldown has {1} seconds left.", "Per player", "Sent while that viewer's own cooldown is still running. Numbered placeholders: {0} is the viewer, {1} the seconds left.", new[] { "0", "1" }, alias: "UserCooldownMsg"),
         // ---- (conventions) ----
         Msg(null, "reasonInsufficientFunds", "Not enough {points} - you have {available} and need {required}.", "Not enough points", "Sent when the bet is bigger than the balance, typed out or from a shortcut.", new[] { "points", "available", "required" }, alias: "MsgNotEnoughPoints"),
         // ---- messages ----

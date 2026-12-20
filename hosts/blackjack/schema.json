@@ -1,6 +1,6 @@
 {
   "host": "blackjack",
-  "version": "v17.5.5",
+  "version": "v17.5.7",
   "settingsFile": "Chat Games/Blackjack Game/BJG-Settings.json",
   "settings": [
     {
@@ -3757,6 +3757,7 @@
       "default": "On cooldown for everyone - {0} seconds to go.",
       "kind": "template",
       "page": "messages",
+      "group": "Cooldown",
       "label": "Everyone",
       "help": "Sent while the cooldown for everyone is still running. This one numbers its placeholder instead of naming it: {0} is the seconds left.",
       "placeholders": [
@@ -3771,6 +3772,7 @@
       "default": "{0}, your cooldown has {1} seconds left.",
       "kind": "template",
       "page": "messages",
+      "group": "Cooldown",
       "label": "Per player",
       "help": "Sent while that viewer's own cooldown is still running. Numbered placeholders: {0} is the viewer, {1} the seconds left.",
       "placeholders": [
