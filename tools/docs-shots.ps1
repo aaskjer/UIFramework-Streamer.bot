@@ -47,17 +47,9 @@ function Read-Schema([string] $path) {
 }
 
 # Blackjack without its repository: the window would ask GitHub for its latest release, and a newer one puts an
-# update pill into the header of every picture. Its two cooldown replies go into the group 'Cooldown', where the
-# Messages page looks for them: Blackjack 17.5.6 declares them without one, and the page shows the cooldown's bot
-# and /me switches as fields above the message picker, beside its own pair.
+# update pill into the header of every picture.
 $bjSchema = Read-Schema (Join-Path $repo 'hosts\blackjack\schema.json')
 $null = $bjSchema.SelectToken('window').Remove('releases')
-foreach ($key in 'globalCooldownMessage', 'userCooldownMessage') {
-    $setting = $bjSchema.SelectToken("settings[?(@.key == '$key')]")
-    if ($setting -and -not $setting.SelectToken('group')) {
-        $setting['group'] = [Newtonsoft.Json.Linq.JValue]::CreateString('Cooldown')
-    }
-}
 $bj = Join-Path $work 'blackjack-schema.json'
 [IO.File]::WriteAllText($bj, $bjSchema.ToString(), $utf8)
 $demo = Join-Path $repo 'examples\DemoGame\schema.json'
