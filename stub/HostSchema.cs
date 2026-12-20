@@ -741,7 +741,9 @@ public sealed class UiWindow
     }
 
     /// <summary>The About page: what the game does in a line under its version (description), its credits as a text
-    /// under its name, sections like help in the left column, the game's own links in the right one ("Project"). That
+    /// under its name, then its sections: one with more than links (what the game needs, how to support it) over the
+    /// full width, one of links only in the left column (UiSection.Wide says either way), the game's own links in the
+    /// right one ("Project"). That
     /// column ends with the framework's links (where to report a problem, its page, Streamer.bot); defaultLinks: false
     /// leaves them out, streamerBotLink: false only that one. A [text](https://...) in the description is a link.</summary>
     public UiWindow About(string credits = null, UiSection[] sections = null, UiLine[] links = null, bool streamerBotLink = true, bool defaultLinks = true, string description = null)
@@ -901,12 +903,20 @@ public sealed class UiTab
 public sealed class UiSection
 {
     public string Heading; public object[] Lines;
+    // On the About page: true over the full width under the credits, false in the column beside the project's links;
+    // null: over the full width when it has more than links (a note, a command), in the column when it has only links.
+    public bool? IsWide;
     public UiSection(string heading, object[] lines) { Heading = heading; Lines = lines; }
+    /// <summary>On the About page, over the full width under the credits (true) or in the column beside the project's
+    /// links (false), whatever its lines are. Needs UIFramework 3.7.0; an older one keeps it in the column.</summary>
+    public UiSection Wide(bool wide = true) { IsWide = wide; return this; }
     public Newtonsoft.Json.Linq.JObject ToJson()
     {
         var lines = new Newtonsoft.Json.Linq.JArray();
         foreach (var l in Lines) lines.Add(l is UiLine ? ((UiLine)l).Json : (Newtonsoft.Json.Linq.JToken)l.ToString());
-        return new Newtonsoft.Json.Linq.JObject { ["heading"] = Heading, ["lines"] = lines };
+        var json = new Newtonsoft.Json.Linq.JObject { ["heading"] = Heading, ["lines"] = lines };
+        if (IsWide.HasValue) json["wide"] = IsWide.Value;
+        return json;
     }
 }
 

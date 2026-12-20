@@ -127,6 +127,43 @@ namespace UIFramework.Tests
             }
         });
 
+        /// <summary>3.7.0: a section with more than links stands over the full width under the credits, one of links
+        /// only in the left column; <c>wide</c> says either way.</summary>
+        [Fact]
+        public void Sections_with_more_than_links_stand_over_the_full_width_under_the_credits() => Sta(() =>
+        {
+            PageContext ctx = Context(@"{ ""host"": ""demo"", ""settings"": [ { ""key"": ""a"", ""default"": 1 } ],
+                ""window"": { ""title"": ""Demo"", ""releases"": ""someone/demo"",
+                    ""about"": { ""creditRows"": [ { ""label"": ""Responsible"", ""text"": ""someone"" } ], ""sections"": [
+                        { ""heading"": ""Help"", ""lines"": [ { ""link"": ""FAQ"", ""url"": ""https://example.com/faq"" } ] },
+                        { ""heading"": ""Needs a points system"", ""lines"": [ ""Points come from a currency system."", { ""link"": ""Currency Core"", ""url"": ""https://example.com/cc"" } ] },
+                        { ""heading"": ""Support"", ""wide"": true, ""lines"": [ { ""link"": ""Ko-fi"", ""url"": ""https://example.com/kofi"" } ] },
+                        { ""heading"": ""Commands"", ""wide"": false, ""lines"": [ ""Type !play."" ] } ] } } }");
+            var page = (StackPanel)Find<StackPanel>(StandardPages.BuildAbout(ctx)).First();
+            var headings = page.Children.OfType<TextBlock>().Where(t => t.FontWeight == FontWeights.SemiBold).Select(t => t.Text).ToList();
+            // Over the full width, in the order declared, after the credits' heading.
+            Assert.Equal(new[] { Text.T("about.credits"), "Needs a points system", "Support" }, headings);
+            Grid columns = page.Children.OfType<Grid>().Last();
+            StackPanel left = columns.Children.OfType<StackPanel>().First();
+            Assert.Equal(new[] { "Help", "Commands" }, left.Children.OfType<TextBlock>().Where(t => t.FontWeight == FontWeights.SemiBold).Select(t => t.Text).ToArray());
+        });
+
+        /// <summary>3.7.0: the About page is the framework's own, its watermark with it; tabs a project declares for it
+        /// are left out instead of putting a page of fields in its place.</summary>
+        [Fact]
+        public void Tabs_on_the_About_page_leave_it_and_its_watermark_as_they_are() => Sta(() =>
+        {
+            var schema = Schema.Parse(@"{ ""host"": ""demo"", ""settings"": [ { ""key"": ""a"", ""default"": 1, ""page"": ""about"", ""tab"": ""more"" } ],
+                ""window"": { ""title"": ""Demo"", ""pages"": [ { ""id"": ""about"", ""tabs"": [ { ""id"": ""more"", ""title"": ""More"" } ] } ] } }");
+            var spec = Entry.SpecFor(schema, null);
+            Entry.Prepare(spec, schema);
+            Assert.Contains(spec.Problems, p => p.Contains("'about' declares tabs"));
+            PageSpec about = spec.Pages.Single(p => p.Id == "about");
+            Assert.Empty(about.Tabs);
+            PageContext ctx = Entry.ContextFor(spec, (JObject)spec.Defaults.DeepClone(), new WindowParts(), new QuietLog(), null);
+            Assert.Contains(Find<System.Windows.Controls.Image>(about.Build(ctx)), i => AutomationProperties.GetName(i) == StandardPages.WatermarkName);
+        });
+
         [Fact]
         public void Without_sections_the_projects_links_stand_alone_and_each_address_once() => Sta(() =>
         {

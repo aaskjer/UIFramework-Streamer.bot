@@ -528,6 +528,12 @@ public static class Resolve
                     string tabTitle = string.IsNullOrWhiteSpace(tab.Title) ? Conventions.Humanize(tab.Id) : lang.Translates ? lang.Text(tab.Title) : tab.Title;
                     shownTabs.Add(new PageTab { Id = tab.Id, Title = tabTitle, Preview = Worded(tab.Preview) ?? pagePreview });
                 }
+            // The About page is the framework's own, its watermark with it: tabs would put a page of fields in its place.
+            if (page.Id == "about" && shownTabs.Count > 0)
+            {
+                spec.Problems.Add("The page 'about' declares tabs, but the framework draws it; the tabs are left out.");
+                shownTabs.Clear();
+            }
             if (shownTabs.Count > 0 || pagePreview != null)
             {
                 List<Setting> captured = fields;

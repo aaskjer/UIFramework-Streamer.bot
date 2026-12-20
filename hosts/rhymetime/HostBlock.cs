@@ -871,12 +871,16 @@ public sealed class UiTab
 public sealed class UiSection
 {
     public string Heading; public object[] Lines;
+    public bool? IsWide;
     public UiSection(string heading, object[] lines) { Heading = heading; Lines = lines; }
+    public UiSection Wide(bool wide = true) { IsWide = wide; return this; }
     public Newtonsoft.Json.Linq.JObject ToJson()
     {
         var lines = new Newtonsoft.Json.Linq.JArray();
         foreach (var l in Lines) lines.Add(l is UiLine ? ((UiLine)l).Json : (Newtonsoft.Json.Linq.JToken)l.ToString());
-        return new Newtonsoft.Json.Linq.JObject { ["heading"] = Heading, ["lines"] = lines };
+        var json = new Newtonsoft.Json.Linq.JObject { ["heading"] = Heading, ["lines"] = lines };
+        if (IsWide.HasValue) json["wide"] = IsWide.Value;
+        return json;
     }
 }
 

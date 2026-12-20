@@ -411,7 +411,8 @@ public sealed class AboutSpec
     /// <summary>Credits as a table in a box under the name: a label, then what it credits, whose
     /// <c>[text](https://…)</c> are links.</summary>
     public readonly List<Credit> CreditRows = [];
-    /// <summary>Sections in the page's left column: a heading, a note, then links.</summary>
+    /// <summary>The project's sections: a heading, notes, links. One with more than links stands over the full width
+    /// under the credits, one of links only in the left column (<see cref="HelpSection.Wide"/> says either way).</summary>
     public readonly List<HelpSection> Sections = [];
     /// <summary>Extra links under "Project", after the repository and releases links the spec supplies.</summary>
     public readonly List<Link> Links = [];
@@ -470,6 +471,10 @@ public sealed class HelpSection
     public string Heading;
     /// <summary>The section's lines, in order.</summary>
     public readonly List<HelpLine> Lines = [];
+    /// <summary>On the About page: true over the full width, between the credits and the two columns; false in the
+    /// left column, beside the project's links. Null: over the full width when it has more than links (a note, a
+    /// command), in the column when it has only links.</summary>
+    public bool? Wide;
 
     /// <summary>A section under <paramref name="heading"/>, without lines yet.</summary>
     public HelpSection(string heading)

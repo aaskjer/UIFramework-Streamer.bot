@@ -6,6 +6,29 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.7.0] - 2026-12-20
+
+On the About page, what a project needs or how to support it stands over the full width between the credits and
+the two columns of links. The settings action stays 1.1.0. The host block's `UiSection` takes `Wide()`; a project
+refreshes it only to declare that.
+
+### Added
+
+- **Wide sections on the About page.** A section with more than links (a note, a command), such as *Needs a points
+  system*, stands over the full width under the credits, in the order the project declares them; as many as it
+  likes. A section of links only, such as *Help*, stays in the left column beside *Project*. `H(...).Wide()` puts a
+  section over the full width whatever its lines, `.Wide(false)` in the column (in the schema `"wide"` on the
+  section). An older UIFramework leaves every section in the column.
+
+### Fixed
+
+- **Tabs declared for the About page** put a page of fields in its place, without the framework's watermark. They
+  are left out now, with a problem that says so.
+
+### Docs
+
+- `docs/Schema.md`: wide sections, and that nothing a project declares removes or covers the watermark.
+
 ## [3.6.0] - 2026-12-20
 
 The window opens at the size it was closed with, and the customise mode shows and sets that size. Its hint is
