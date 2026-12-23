@@ -1,0 +1,41 @@
+# Once a week: counts the projects of other people that are built on UIFramework (tools/count-community.ps1) and
+# writes the number for the README's badge to main when it changed.
+name: Community badge
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: community-badge
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Count
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/count-community.ps1
+
+      - name: Write the badge to main
+        run: |
+          git add .github/badges/community.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Community badge: the new number' --quiet
+          for try in 1 2 3; do
+            git pull --rebase origin main --quiet
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
