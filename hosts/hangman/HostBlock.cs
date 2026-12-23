@@ -1472,8 +1472,10 @@ public static class UiUpdateNotice
             }
             if (string.IsNullOrEmpty(answer)) return;
             var notice = Newtonsoft.Json.Linq.JObject.Parse(answer);
-            foreach (var line in notice["log"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
-                CPH.LogInfo("[" + actionName + "] Update: " + (string)line);
+            var log = notice["log"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray();
+            var names = notice["logNames"] as Newtonsoft.Json.Linq.JArray;
+            for (int i = 0; i < log.Count; i++)
+                CPH.LogInfo("[" + (names != null && i < names.Count ? (string)names[i] : actionName) + "] Update: " + (string)log[i]);
 
             bool twitch = false, youtube = false, kick = false;
             for (int i = 0; i < _connectTries; i++)

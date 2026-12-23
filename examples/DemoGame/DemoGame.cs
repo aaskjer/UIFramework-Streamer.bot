@@ -1199,8 +1199,12 @@ public static class UiUpdateNotice
             }
             if (string.IsNullOrEmpty(answer)) return;
             var notice = Newtonsoft.Json.Linq.JObject.Parse(answer);
-            foreach (var line in notice["log"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
-                CPH.LogInfo("[" + actionName + "] Update: " + (string)line);
+            // Each line under the name of the project it is about, not of the one that happens to deliver the notice;
+            // a UIFramework.dll that does not say whose line it is leaves this action's name.
+            var log = notice["log"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray();
+            var names = notice["logNames"] as Newtonsoft.Json.Linq.JArray;
+            for (int i = 0; i < log.Count; i++)
+                CPH.LogInfo("[" + (names != null && i < names.Count ? (string)names[i] : actionName) + "] Update: " + (string)log[i]);
 
             // Streamer.bot connects its accounts while it starts: up to a minute for the first one.
             bool twitch = false, youtube = false, kick = false;
