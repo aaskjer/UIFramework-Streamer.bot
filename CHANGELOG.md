@@ -6,6 +6,23 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.7.2] - 2026-12-23
+
+In Streamer.bot's log each line of the update notice stands under the project it is about. The settings action stays
+1.1.0. The new prefix needs the refreshed host block; a project takes it with its own next update.
+
+### Fixed
+
+- **Updates in the log under the wrong project.** One project delivers the notice for all of them, and its action's
+  name stood in front of every line, so an update of Hangman Game read `[PresencePoints] Update: …`. Now it reads
+  `[Hangman Game] Update: …`, by the title of the project's window, and UIFramework's own update
+  `[UIFramework] Update: …`. While the project that delivers the notice still has an older host block, its action's
+  name stays in front. The notice in chat and the Windows toast are unchanged.
+
+### Docs
+
+- `docs/Schema.md`: what stands in front of the update lines in the log.
+
 ## [3.7.1] - 2026-12-20
 
 In the customise mode every section stands in a light frame. The settings action stays 1.1.0 and the host block is
