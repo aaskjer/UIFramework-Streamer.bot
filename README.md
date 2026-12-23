@@ -23,8 +23,8 @@
   <a href="https://github.com/aaskjer/UIFramework-Streamer.bot/releases"><img src="https://img.shields.io/github/downloads/aaskjer/UIFramework-Streamer.bot/total?label=downloads" alt="Total downloads"></a>
   <a href="https://github.com/aaskjer/UIFramework-Streamer.bot/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/aaskjer/UIFramework-Streamer.bot/ci.yml?branch=main&label=build" alt="Build"></a>
   <img src="https://img.shields.io/github/license/aaskjer/UIFramework-Streamer.bot" alt="License">
-  <img src="https://img.shields.io/badge/chat%20games-8-orange" alt="Eight chat games built on it">
-  <img src="https://img.shields.io/badge/extensions-4-teal" alt="Four other extensions built on it">
+  <img src="https://img.shields.io/badge/in--house%20extensions-12-orange" alt="Twelve in-house extensions built on it">
+  <a href="https://github.com/search?q=aaskjer%2FUIFramework-Streamer.bot+in%3Areadme+-user%3Aaaskjer&type=repositories"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faaskjer%2FUIFramework-Streamer.bot%2Fmain%2F.github%2Fbadges%2Fcommunity.json" alt="Community extensions built on it"></a>
 </p>
 
 <p align="center">
@@ -116,6 +116,10 @@ first use, checked against its published SHA-256, and offers new releases when t
 | [Better Stream Announcements](https://github.com/aaskjer/Better-Stream-Announcements) | Your streams and your friends' announced on Discord, Stoat and GameVox |
 | [Suggestions To](https://github.com/aaskjer/SuTo) | Your chat's ideas written down on Discord, Stoat or GameVox |
 | [OBS Notes](https://github.com/aaskjer/OBSNotes) | Your chat leaves notes in OBS for you |
+
+Built something on it yourself? Link to this repository in your project's README, or give your repository the topic
+`uiframework-streamerbot`. The *community extensions* badge counts public repositories on GitHub once a week; forks
+do not count.
 
 ## 🚀 Use it in your own project
 
