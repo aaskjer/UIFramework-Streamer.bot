@@ -85,7 +85,8 @@ public static class UpdateNotices
     /// <summary>
     /// Null: nothing more this Streamer.bot run (said already, nothing new, or this game does not want notices); stop
     /// asking. Empty: not yet; ask again in a few seconds. Otherwise the notice as JSON, for this game to deliver:
-    /// <c>{ "chat": [ "line", ... ], "toast": [ { "title", "text", "always" } ], "log": [ "line with link", ... ] }</c>,
+    /// <c>{ "chat": [ "line", ... ], "toast": [ { "title", "text", "always" } ], "log": [ "line with link", ... ],
+    /// "logNames": [ "whose update that line is", ... ] }</c>,
     /// in this game's window language unless a game gave texts of its own.
     /// </summary>
     /// <param name="host">The game's host id ("hangman").</param>
@@ -144,7 +145,7 @@ public static class UpdateNotices
                 JObject games = Obj(run, "games");
                 var me = games[host ?? ""] as JObject;
                 // The game whose texts say it, what the notice says, and what its line in the log adds to that.
-                var items = new List<(JObject Game, string Says, string Detail)>();
+                var items = new List<(JObject Game, string Name, string Says, string Detail)>();
 
                 foreach (JObject game in games.Properties().Select(p => p.Value).OfType<JObject>().Where(g => (bool?)g["wants"] != false))
                 {
@@ -154,18 +155,18 @@ public static class UpdateNotices
                     bool? prerelease = stableOnly ? false : (bool?)(check?["prerelease"] as JValue);
                     if (tag != null && Web.IsNewerVersion(tag, running))
                     {
-                        items.Add((game, Kind(lang, $"{name} {tag}", prerelease), $" - this Streamer.bot runs {running}: {ReleaseUrl(repo, tag)}"));
+                        items.Add((game, name, Kind(lang, $"{name} {tag}", prerelease), $" - this Streamer.bot runs {running}: {ReleaseUrl(repo, tag)}"));
                     }
                     Version stub = Web.ParseVersion((string)Obj(state, "stubs")[(string)game["host"] ?? ""]);
                     if (latest != null && needs != null && stub != null && needs > stub)
                     {
-                        items.Add((game, Format(lang, "update.chat.reimport", name), $" - its settings action is {Tag(stub)}, UIFramework {Tag(latest)} needs {Tag(needs)}"
+                        items.Add((game, name, Format(lang, "update.chat.reimport", name), $" - its settings action is {Tag(stub)}, UIFramework {Tag(latest)} needs {Tag(needs)}"
                             + (string.IsNullOrWhiteSpace(repo) ? "" : $": {ReleaseUrl(repo, tag)}")));
                     }
                 }
                 if (latest != null && installed != null && latest > installed && Offered(latest, games))
                 {
-                    items.Add((me, Kind(lang, $"UIFramework {Tag(latest)}", frameworkPrerelease),
+                    items.Add((me, "UIFramework", Kind(lang, $"UIFramework {Tag(latest)}", frameworkPrerelease),
                         $" - installed: {Tag(installed)}; open the settings of any extension to update it: {ReleaseUrl(FrameworkRepo, Tag(latest))}"));
                 }
 
@@ -178,7 +179,7 @@ public static class UpdateNotices
                 var chat = new List<KeyValuePair<string, List<string>>>();
                 var toast = new List<KeyValuePair<string, List<string>>>();
                 var toastShape = new Dictionary<string, JObject>(StringComparer.Ordinal);
-                foreach ((JObject Game, string Says, string Detail) item in items)
+                foreach ((JObject Game, string Name, string Says, string Detail) item in items)
                 {
                     var o = item.Game?["options"] as JObject;
                     if ((bool?)o?["chat"] != false)
@@ -200,7 +201,7 @@ public static class UpdateNotices
                 // An update's line in the log starts as the chat line that names it does, in the game's language and
                 // its own words, so a search for them finds the line beside Streamer.bot's copy of the chat message.
                 // What the line adds (the version that runs, the link) is in English, as the rest of the log.
-                string Words((JObject Game, string Says, string Detail) item)
+                string Words((JObject Game, string Name, string Says, string Detail) item)
                 {
                     var o = item.Game?["options"] as JObject;
                     if ((bool?)o?["chat"] != false)
@@ -210,7 +211,7 @@ public static class UpdateNotices
                     return Text(lang, "update.chat");
                 }
                 var log = new JArray();
-                foreach ((JObject Game, string Says, string Detail) item in items)
+                foreach ((JObject Game, string Name, string Says, string Detail) item in items)
                 {
                     string words = Words(item);
                     log.Add(Head(words, items.Count(i => Words(i) == words)) + item.Says + item.Detail);
@@ -224,7 +225,9 @@ public static class UpdateNotices
                         ["text"] = Fill((string)toastShape[g.Key]["text"], g.Value),
                         ["always"] = toastShape[g.Key]["always"]
                     }).ToArray()),
-                    ["log"] = log
+                    ["log"] = log,
+                    // Beside the lines, not in them: an older host block puts its own action's name in front.
+                    ["logNames"] = new JArray(items.Select(i => (object)i.Name).ToArray())
                 };
                 return answer.ToString(Formatting.None);
             }

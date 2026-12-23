@@ -180,6 +180,8 @@ namespace UIFramework.Tests
                 "Hangman news: Hangman Game v13.2.0 (pre-release) - this Streamer.bot runs v13.1.1: https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0",
                 "🔔 Updates are out: UIFramework v1.3.0 - installed: v1.2.0; open the settings of any extension to update it: https://github.com/aaskjer/UIFramework-Streamer.bot/releases/tag/v1.3.0"
             }, notice["log"].Select(l => (string)l).ToArray());
+            // Whose update each line is, whichever game delivers it.
+            Assert.Equal(new[] { "Hangman Game", "UIFramework" }, notice["logNames"].Select(l => (string)l).ToArray());
             var toast = (JObject)notice["toast"].Single();
             Assert.Equal("Hangman", (string)toast["title"]);
             Assert.Equal("Hangman Game v13.2.0 (pre-release)", (string)toast["text"]);
@@ -277,7 +279,7 @@ namespace UIFramework.Tests
             var cph = Started(new FakeCph { Twitch = new object(), Kick = new object() }, Settings("demo"));
             Assert.Equal(new[] { "twitch 🔔 Updates are out: UIFramework v1.3.0. Details are in Streamer.bot's log.", "kick 🔔 Updates are out: UIFramework v1.3.0. Details are in Streamer.bot's log." }, cph.Sent);
             Assert.Empty(cph.Toasts);                      // a broadcaster account is connected: no toast
-            Assert.Contains(cph.Log, l => l.Contains("Update: 🔔 Updates are out: UIFramework v1.3.0 - installed: v1.2.0;") && l.EndsWith("/releases/tag/v1.3.0"));
+            Assert.Contains(cph.Log, l => l.StartsWith("info [UIFramework] Update: 🔔 Updates are out: UIFramework v1.3.0 - installed: v1.2.0;") && l.EndsWith("/releases/tag/v1.3.0"));
         }
 
         [Fact]

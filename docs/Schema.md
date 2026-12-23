@@ -751,7 +751,9 @@ Streamers who do not open the settings every day still hear of updates: once per
 names what is new, for example *🔔 Updates are out: Hangman Game v13.2.0 (pre-release), UIFramework v3.4.0
 (stable). Details are in Streamer.bot's log.* The log has one line per update with its link. Each starts as the notice that names it does
 (the words before `{updates}` in the project's `chatText`, in its language, then the update), so a search for the
-chat line's words finds the lines beside Streamer.bot's copy of the message.
+chat line's words finds the lines beside Streamer.bot's copy of the message. In front stands the project the update is
+for, by its window's title (`[Hangman Game] Update: …`, `[UIFramework] Update: …`), whichever project delivers the
+notice; with an older host block or UIFramework it is the delivering project's action name.
 
 - **Start it from `Init()`.** Call `UiUpdateNotice.Startup(CPH, ActionName, "mygame", CurrentVersion, SettingsFile)`
   in your action's `Init()` and tick *Precompile on Application Start* on its Execute Code sub-action:
