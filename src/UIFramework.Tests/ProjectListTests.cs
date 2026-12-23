@@ -285,9 +285,9 @@ namespace UIFramework.Tests
             Assert.Equal(3, ((JArray)merged[0]["Tags"]).Count);
             Assert.Equal("p", (string)merged[1]["Note"]);
 
-            // A list of the user's own is written as before: a cell per column, typed by its kind.
+            // A list of the user's own: a cell per column, typed by its kind, and what no column shows as it was loaded.
             var plain = new ListEditor("words", "Words", Columns, loaded, null, "");
-            Assert.Null(plain.Value[0]["Seen"]);
+            Assert.Equal(3, (int)plain.Value[0]["Seen"]);
             Assert.Equal("05-01", (string)plain.Value[0]["Date"]);
             Assert.Equal("", (string)plain.Value[0]["Note"]);
         });

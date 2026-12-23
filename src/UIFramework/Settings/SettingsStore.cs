@@ -268,11 +268,13 @@ public sealed class SettingsStore
     }
 
     /// <summary>Writes the settings to the file, indented, as <see cref="WriteAllTextAtomic(string, string)"/> does; makes its folder
-    /// first.</summary>
+    /// first. The replaced file becomes the .bak only when it holds settings: another JSON value ("null", an array) is
+    /// damage to <see cref="Load"/>, which reads the .bak then, so it must not take the .bak's place.</summary>
     public void Save(JObject settings)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
-        WriteAllTextAtomic(Path, settings.ToString(Formatting.Indented));
+        string text = settings.ToString(Formatting.Indented);
+        WriteAllTextAtomic(Path, () => text, HoldsObject);
     }
 
     /// <summary>Copies the file to <see cref="BrokenPath"/>, over an older copy; never throws.</summary>
@@ -303,9 +305,11 @@ public sealed class SettingsStore
 
     /// <summary>The same, with the text made again for every try: a list merged with its file merges again with
     /// what the file holds after a swap failed, which mostly means the project was writing it. A text that cannot
-    /// be made (the file held open) stops the write at once.</summary>
-    internal static void WriteAllTextAtomic(string path, Func<string> text)
+    /// be made (the file held open) stops the write at once. <paramref name="worthKeeping"/> says whether the replaced
+    /// file becomes the .bak; without it, any JSON does (<see cref="IsReadable"/>).</summary>
+    internal static void WriteAllTextAtomic(string path, Func<string> text, Func<string, bool> worthKeeping = null)
     {
+        worthKeeping ??= IsReadable;
         string temp = $"{path}.tmp";
         for (int attempt = 1; ; attempt++)
         {
@@ -314,7 +318,7 @@ public sealed class SettingsStore
             {
                 File.WriteAllText(temp, content);
                 if (File.Exists(path))
-                    File.Replace(temp, path, IsReadable(path) ? $"{path}.bak" : null);
+                    File.Replace(temp, path, worthKeeping(path) ? $"{path}.bak" : null);
                 else
                     File.Move(temp, path);
                 return;
@@ -323,6 +327,20 @@ public sealed class SettingsStore
             {
                 BeforeRetry(path);
             }
+        }
+    }
+
+    // Read as LoadFile reads it: what Load would take is what is worth keeping.
+    private static bool HoldsObject(string path)
+    {
+        try
+        {
+            JsonText.Object(File.ReadAllText(path));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
+        {
+            return false;
         }
     }
 

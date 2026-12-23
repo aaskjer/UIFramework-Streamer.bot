@@ -397,7 +397,7 @@ namespace UIFramework.Tests
         /// <summary>Shell.Run on a thread of its own, as the settings action opens the window. The host keeps its
         /// globals in a dictionary and remembers every request and every log line, so a test can look for a value
         /// where it must not be.</summary>
-        private sealed class Opened : NoHooks, IHostLog, IDisposable
+        internal sealed class Opened : NoHooks, IHostLog, IDisposable
         {
             public readonly string Folder, SettingsPath;
             public readonly Dictionary<string, string> Globals = new Dictionary<string, string>();
@@ -506,7 +506,9 @@ namespace UIFramework.Tests
                 var question = Dialog(5000);
                 Assert.NotEqual(IntPtr.Zero, question);
                 var text = new StringBuilder(4096);
-                GetDlgItemText(question, 0xFFFF, text, text.Capacity);   // a message box's text is its static with id -1
+                // A message box's text is its static with id -1; the box can be found before it has one.
+                for (var watch = Stopwatch.StartNew(); GetDlgItemText(question, 0xFFFF, text, text.Capacity) == 0 && watch.ElapsedMilliseconds < 5000;)
+                    Thread.Sleep(20);
                 PostMessage(question, 0x0111 /* WM_COMMAND */, (IntPtr)button, IntPtr.Zero);
                 Assert.True(done.Wait(15000), "the window did not go on after the answer");
                 Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);

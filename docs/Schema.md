@@ -162,7 +162,7 @@ settings action passes itself.
 | `colour`    | string      | colour field with a picker                 | `#rrggbb` or `#aarrggbb`; the kind `color` is read too |
 | `emote`     | string      | text field with the emote's picture beside | `platform` says `twitch`, `youtube` or `kick`; Twitch's global emotes show without a Twitch login, the channel's once Streamer.bot has one |
 | `slider`    | string/int/double | slider                               | with `options` a slider over the stops (the stop's value is stored, the labels sit under the stops); otherwise from `min` to `max` in `step`, the value beside the label; a default with a decimal makes it a `double` |
-| `list`      | array       | row editor: a cell per column, remove, *Add row*, *Restore defaults*; with a `text` column or more than three columns a table instead, edited in place: one line per row, a click into a cell edits it, a `bool` column is a checkbox in every row, a search box above, Delete removes the picked rows | `columns` required; empty rows are dropped on save; with `file`/`field` in a file of its own; in the table a row keeps the properties no column shows |
+| `list`      | array       | row editor: a cell per column, remove, *Add row*, *Restore defaults*; with a `text` column or more than three columns a table instead, edited in place: one line per row, a click into a cell edits it, a `bool` column is a checkbox in every row, a search box above, Delete removes the picked rows | `columns` required; empty rows are dropped on save; with `file`/`field` in a file of its own; a row keeps the properties no column shows |
 | `table`     | array       | a table, read-only                         | for statistics the project writes; rows from its `table` answer |
 | `note`      | –           | a paragraph on the page (`help`, else a text `default`); with a `label`, a fold: the label as a heading with an arrow, the text hidden until it is clicked | no value; explains what follows; http(s) addresses are links, and `[words](https://…)` is a link that reads as the words. A fold suits an explanation only some users need (how to make a webhook); it starts closed each time the page is built, and Enter or Space on its heading opens it too. A UIFramework before 2.13.0 shows the text open, without the label |
 | `action`    | –           | a button                                   | no value; asks the project (`test` with the key); the answer is the footer line, with `panel` a box under the button, with `live` from the current values, with `auto` without a button and by itself. See *Answers* below |
@@ -972,7 +972,7 @@ The project still fires its triggers itself, where the events happen. In the sch
 The customise mode's bar (the pen, bottom left) has *Export* and *Import*: Export writes the saved settings
 (transient ones left out, values from files of their own included) as
 `{ "uiframework": "settings", "host", "version", "exported", "settings": { … } }` to a file of the user's
-choosing; Import takes the settings of such a file, or of a settings file itself, into the saved ones after asking
+choosing, but not over the settings file, a list's own file, a `.bak` of these or the layout file; Import takes the settings of such a file, or of a settings file itself, into the saved ones after asking
 (old keys through the aliases, read as the settings file is read), keeps the file as it was as `.bak` and rebuilds
 the window on them. What the imported file does not name keeps its value, also what the project wrote while the
 window was open. A file of another host asks; what the window does not know is skipped.
@@ -980,6 +980,8 @@ window was open. A file of another host asks; what the window does not know is s
 An import is checked like a save. Every value goes through the field that shows its key: a number beyond the
 field's or the slider's limits is pulled into them, a token, path, colour or emote loses the spaces at either end as
 a save drops them, and a value the field could not hold (text for a number, an option the dropdown or a stop the
-slider does not have, anything but a list for a list) is not taken. Neither is a `readOnly` setting, which the
-project writes and the user only reads. The dialog names what is not taken and why. Then the project's `validate`
-is asked, as before a save, and the user may decline what it warns of.
+slider does not have, anything but a list for a list, a row whose cell its column could not hold) is not taken. A
+setting no field shows, such as a `hidden` one, is held to its declaration in the same way: its kind, `min` and `max`,
+its options, its columns. Not taken either is a `readOnly` setting, which the project writes and the user only
+reads. The dialog names what is not taken and why. Then the project's `validate` is asked, as before a save, and the
+user may decline what it warns of.

@@ -220,6 +220,9 @@ public sealed class ListEditor : Border
     /// at the window while the user is typing.</summary>
     public JArray Peek => _table != null ? _table.Peek : Value;
 
+    /// <summary>The columns the rows are edited in.</summary>
+    internal IList<SettingColumn> Columns => _columns;
+
     /// <summary>The rows as they stand, empty rows left out.</summary>
     public JArray Value
     {
@@ -236,8 +239,9 @@ public sealed class ListEditor : Border
     private bool Filled(Row row) =>
         (_fixedRows && row.Source != null) || row.Cells.Values.Any(control => control is CheckBox check ? check.IsChecked == true : !string.IsNullOrWhiteSpace((control as TextBox)?.Text));
 
-    /// <summary>The row as it is saved: a cell per column. In a list the project fills as well, the row as it was
-    /// loaded with the cells that read otherwise now laid over it. An array a read-only cell shows goes back as it came.</summary>
+    /// <summary>The row as it is saved: a cell per column, then the properties no column shows as they were loaded. In
+    /// a list the project fills as well, the row as it was loaded with the cells that read otherwise now laid over it.
+    /// An array a read-only cell shows goes back as it came.</summary>
     private JObject Item(Row row)
     {
         bool kept = _asLoaded && row.Source != null;
@@ -251,6 +255,9 @@ public sealed class ListEditor : Border
             else if (!kept || ListMerge.Canon(column.Kind, source) != ListMerge.Canon(column.Kind, typed))
                 item[column.Key] = typed;
         }
+        if (!kept && row.Source != null)
+            foreach (JProperty unseen in row.Source.Properties().Where(p => !item.ContainsKey(p.Name)))
+                item[unseen.Name] = unseen.Value.DeepClone();
         return item;
     }
 
