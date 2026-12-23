@@ -221,9 +221,9 @@ is read and written back under the key.
 
 | File | Keys | Pages | Placeholders | Texts | Window texts |
 |---|---|---|---|---|---|
-| `lang/de.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 398 of 398 |
-| `lang/en.json` | 82 | 15 | 16 | 0 | 398 |
-| `lang/es.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 398 of 398 |
-| `lang/fr.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 398 of 398 |
-| `lang/pt-BR.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 398 of 398 |
+| `lang/de.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 401 of 401 |
+| `lang/en.json` | 82 | 15 | 16 | 0 | 401 |
+| `lang/es.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 401 of 401 |
+| `lang/fr.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 401 of 401 |
+| `lang/pt-BR.json` | 82 of 82 | 15 of 15 | 16 of 16 | 140 | 401 of 401 |
 <!-- generated:end -->

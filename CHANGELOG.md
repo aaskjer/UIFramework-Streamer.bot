@@ -6,6 +6,29 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.7.3] - 2026-12-23
+
+Export and import no longer lose settings or save wrong ones. The settings action stays 1.1.0 and the host block is
+unchanged.
+
+### Fixed
+
+- **An export over the settings file destroyed the settings.** Export no longer writes over the settings file, a
+  list's own file, a `.bak` of these or the layout file; a dialog asks for another name.
+- **An import saved values it should refuse.** A setting no field shows (a `hidden` one) is held to its declaration:
+  its kind, `min` and `max`, its options, its columns. A list with a row or a cell it cannot hold is refused as a
+  whole, and the dialog names the row and the column.
+- **An import refused a `pairs` list from a settings file.** There it is stored as text, and is now taken as that.
+- **An import of a file whose `host` is no text failed without a message.** It counts as no host name now.
+- **A damaged settings file could replace a good `.bak`.** One that is JSON but no object (`[1,2]`, `null`) no longer
+  becomes the `.bak` on the next save.
+- **Editing a row in a small list dropped what no column shows, in every row.** The row editor keeps these properties
+  now, as the table does.
+
+### Docs
+
+- `docs/Schema.md`: what an export does not write over, what an import checks, and what a list's row keeps.
+
 ## [3.7.2] - 2026-12-23
 
 In Streamer.bot's log each line of the update notice stands under the project it is about. The settings action stays

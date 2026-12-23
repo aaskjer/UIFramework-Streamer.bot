@@ -602,7 +602,21 @@ public static class FieldBinding
     /// so a number is pulled into the field's limits, a switch is a switch and a dropdown one of its options.
     /// Returns why the value cannot be taken (in the window's language), or null with what to store in
     /// <paramref name="saved"/>. A key no field shows is taken as it is.</summary>
-    public static string AsSaved(object root, string key, JToken value, out JToken saved)
+    public static string AsSaved(object root, string key, JToken value, out JToken saved) =>
+        AsSaved(root, key, value, out saved, out _);
+
+    /// <summary>The same for a declared setting: one no field shows (hidden, or on a page that is) is checked against
+    /// its declaration instead: its kind, limits, options and columns.</summary>
+    public static string AsSaved(object root, Setting declared, JToken value, out JToken saved)
+    {
+        // A settings file holds a list of pairs as text; the check and the window want its rows.
+        if (PairList.Applies(declared) && value?.Type == JTokenType.String)
+            value = PairList.Rows(value, declared.Columns);
+        string why = AsSaved(root, declared.Key, value, out saved, out bool shown);
+        return shown ? why : AsDeclared(declared, value, out saved);
+    }
+
+    private static string AsSaved(object root, string key, JToken value, out JToken saved, out bool shown)
     {
         JToken result = value;
         string problem = null;
@@ -614,11 +628,8 @@ public static class FieldBinding
             found = true;
             if (node is CheckBox)
             {
-                if (value != null && value.Type == JTokenType.Boolean)
-                    return;
-                string text = Invariant(value).Trim().ToLowerInvariant();
-                if (text == "true" || text == "false")
-                    result = text == "true";
+                if (TrySwitch(value, out bool on))
+                    result = on;
                 else
                     problem = Text.T("import.why.switch");
             }
@@ -679,11 +690,154 @@ public static class FieldBinding
                 else
                     problem = Text.T(slider.Options != null ? "import.why.option" : "import.why.number");
             }
-            else if (node is ListEditor && !(value is JArray))
-                problem = Text.T("import.why.list");
+            else if (node is ListEditor list)
+                problem = RowsAsSaved(value, list.Columns, out result);
         });
         saved = result;
+        shown = found;
         return problem;
+    }
+
+    private static bool TrySwitch(JToken value, out bool on)
+    {
+        string text = Invariant(value).Trim();
+        on = string.Equals(text, "true", StringComparison.OrdinalIgnoreCase);
+        return on || string.Equals(text, "false", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A value from outside for a setting no field shows, held to what the setting declares: its kind, its
+    /// limits, its options, its columns. The project may keep a state of its own in such a setting, so what is not
+    /// declared is no reason to refuse: a minus without a <c>min</c>, any value where there is no default to go by.</summary>
+    private static string AsDeclared(Setting setting, JToken value, out JToken saved)
+    {
+        saved = value;
+        if (value == null || value.Type == JTokenType.Null)
+            return null;
+        bool hasOptions = setting.Options != null && setting.Options.Count > 0 && setting.OptionsFrom == null;
+        switch (setting.Kind)
+        {
+            case "bool":
+                if (!TrySwitch(value, out bool on))
+                    return Text.T("import.why.switch");
+                saved = on;
+                return null;
+            case "list":
+                return RowsAsSaved(value, setting.Columns, out saved);
+            case "time":
+                var time = new FieldTag(setting.Key, FieldKind.Time) { AllowEmpty = Invariant(setting.Default).Trim().Length == 0 };
+                if (value is JContainer || !IsValidTime(time, Invariant(value)))
+                    return Text.T("import.why.time");
+                saved = ValueOf(time, Invariant(value));
+                return null;
+            case "int" or "long" or "duration" or "double" or "percent" or "slider" or "options" when hasOptions:
+                SettingOption option = value is JContainer ? null
+                    : setting.Options.FirstOrDefault(o => string.Equals(o.Value, Invariant(value), StringComparison.OrdinalIgnoreCase));
+                if (option == null)
+                    return Text.T("import.why.option");
+                if (setting.Kind is not ("slider" or "options"))
+                    return NumberAsDeclared(setting, value, out saved);
+                if (value.Type == JTokenType.String)
+                    saved = option.Value;
+                return null;
+            case "int" or "long" or "duration" or "double" or "percent" or "slider":
+                return NumberAsDeclared(setting, value, out saved);
+            case "multi" or "namelist" or "grouplist":
+                // An array of values is read as those values, as a field of the kind reads it.
+                return value is JObject || (value is JArray items && items.Any(item => item is JContainer)) ? Text.T("import.why.text") : null;
+            default:
+                bool anything = setting.Default == null || setting.Default.Type == JTokenType.Null || setting.Default is JContainer;
+                return value is JContainer && !anything ? Text.T("import.why.text") : null;
+        }
+    }
+
+    private static string NumberAsDeclared(Setting setting, JToken value, out JToken saved)
+    {
+        saved = value;
+        if (!TryNumber(value, out double number))
+            return Text.T("import.why.number");
+        // The limits of a percent are in the unit that is typed, the value in the one that is stored.
+        double factor = setting.Kind == "percent" ? setting.Factor ?? 1.0 : 1.0;
+        double min = setting.Min * factor ?? double.MinValue, max = setting.Max * factor ?? double.MaxValue;
+        bool slider = setting.Kind == "slider";
+        if (setting.Kind is "double" or "percent" || (slider && setting.Default?.Type != JTokenType.Integer))
+        {
+            double kept = Math.Max(min, Math.Min(max, number));
+            if (kept != number || value.Type == JTokenType.String)
+                saved = Math.Round(kept, 10);
+            return null;
+        }
+        if (slider)
+            number = Math.Round(number, MidpointRounding.AwayFromZero);
+        if (number != Math.Floor(number))
+            return Text.T("import.why.number");
+        long top = setting.Kind == "long" ? long.MaxValue : int.MaxValue, bottom = setting.Kind == "long" ? long.MinValue : int.MinValue;
+        // Through the double only where the token is no exact whole number: one past 2^53 would lose its last digits.
+        if (!TryLong(value, out long whole))
+            whole = number >= long.MaxValue ? long.MaxValue : number <= long.MinValue ? long.MinValue : (long)number;
+        saved = setting.UnlimitedAtZero && (whole == 0 || whole >= top)
+            ? top
+            : ClampWhole(new FieldTag(setting.Key, FieldKind.Long) { Min = min, Max = max }, whole, bottom, top);
+        return null;
+    }
+
+    /// <summary>A list from outside as its editor would save it, or why it is not taken. Every row is an object, and
+    /// a cell holds what its column does: a number written as text becomes one, an empty cell is 0 or off. A column
+    /// the user only reads and a property no column shows are the project's, and stay as they come.</summary>
+    private static string RowsAsSaved(JToken value, IList<SettingColumn> columns, out JToken saved)
+    {
+        saved = value;
+        if (!(value is JArray))
+            return Text.T("import.why.list");
+        if (columns == null || columns.Count == 0)
+            return null;
+        var rows = (JArray)value.DeepClone();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (!(rows[i] is JObject row))
+                return Text.T("import.why.rowShape", i + 1);
+            foreach (SettingColumn column in columns.Where(c => !c.ReadOnly && row[c.Key] != null))
+            {
+                string why = CellAsSaved(column.Kind, row[column.Key], out JToken cell);
+                if (why != null)
+                    return Text.T("import.why.row", i + 1, column.Label ?? column.Key, why);
+                if (!ReferenceEquals(cell, row[column.Key]))
+                    row[column.Key] = cell;
+            }
+        }
+        saved = rows;
+        return null;
+    }
+
+    private static string CellAsSaved(string kind, JToken value, out JToken saved)
+    {
+        saved = value;
+        string text = Invariant(value).Trim();
+        switch (kind)
+        {
+            case "bool":
+                bool on = false;
+                if (text.Length > 0 && !TrySwitch(value, out on))
+                    return Text.T("import.why.switch");
+                if (value.Type != JTokenType.Boolean)
+                    saved = on;
+                return null;
+            case "int" or "long":
+                long whole = 0;
+                if (text.Length > 0 && !long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out whole))
+                    return Text.T("import.why.number");
+                if (value.Type != JTokenType.Integer)
+                    saved = whole;
+                return null;
+            case "double":
+                double number = 0;
+                if (text.Length > 0 && !TryParseTyped(text, out number))
+                    return Text.T("import.why.number");
+                if (value.Type != JTokenType.Integer && value.Type != JTokenType.Float)
+                    saved = number;
+                return null;
+            default:
+                return value is JContainer ? Text.T("import.why.text") : null;
+        }
     }
 
     /// <summary>Number fields whose text is not a usable number, as "Label: 'text'" lines.</summary>

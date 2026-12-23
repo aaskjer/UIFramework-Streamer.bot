@@ -113,6 +113,16 @@ public static class Sidecars
         return main;
     }
 
+    /// <summary>Whether a path names a file the window works with: the settings file, a list's own file, the .bak of
+    /// either, or the layout file. An export is never written over one of them.</summary>
+    internal static bool IsOwnFile(string file, string settingsPath, IEnumerable<Setting> schema, string layoutPath)
+    {
+        string wanted = Path.GetFullPath(file);
+        IEnumerable<string> data = Of(schema).Select(s => PathOf(s, settingsPath)).Concat([settingsPath]);
+        return data.SelectMany(path => new[] { path, $"{path}.bak" }).Concat([layoutPath])
+            .Any(path => !string.IsNullOrEmpty(path) && string.Equals(Path.GetFullPath(path), wanted, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>One file's text: what it holds now, with the window's values put in.</summary>
     private static string Compose(string path, List<(Setting Setting, JToken Value)> held, JObject settings, IDictionary<string, JArray> loaded,
         IHostLog log, string prefix)

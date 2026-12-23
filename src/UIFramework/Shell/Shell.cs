@@ -1049,6 +1049,14 @@ public sealed class Shell
             // leaves it out, as it does for the settings file.
             void ExportTo(string file)
             {
+                // The dialog opens in the settings file's folder, so one of the window's own files is a click away.
+                if (Sidecars.IsOwnFile(file, _spec.SettingsPath, _spec.ResolvedSettings, ctx.Layout?.Path))
+                {
+                    string own = Text.T("export.ownFile", Path.GetFileName(file));
+                    SetStatus(Text.T("status.notExported"), Theme.DangerText, own);
+                    MessageBox.Show(own, Text.T("export.failed.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
                 var live = (JObject)settings.DeepClone();
                 Sidecars.DropTransient(live, _spec.ResolvedSettings);
                 var export = new JObject
@@ -1117,7 +1125,8 @@ public sealed class Shell
                 }
                 // An export carries the settings under "settings"; a settings file itself is the settings.
                 JObject incoming = root["settings"] as JObject ?? root;
-                string from = (string)root["host"];
+                // A host that is no text names no project: a settings file may have a setting of that name.
+                string from = root["host"] is JValue { Type: JTokenType.String } named ? (string)named : null;
                 if (from != null && !string.Equals(from, hostName, StringComparison.OrdinalIgnoreCase) &&
                     MessageBox.Show(Text.T("import.otherHost", from, hostName), Text.T("import.dialog.title"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                     return;
@@ -1151,7 +1160,7 @@ public sealed class Shell
                         refused.Add($"{label} ({Text.T("import.why.readOnly")})");
                         continue;
                     }
-                    string why = FieldBinding.AsSaved(pageHost, key, read[key], out JToken value);
+                    string why = FieldBinding.AsSaved(pageHost, declared, read[key], out JToken value);
                     if (why != null)
                     {
                         refused.Add($"{label} ({why})");
