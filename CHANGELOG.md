@@ -6,10 +6,24 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
-## [3.7.4] - 2026-12-24
+## [3.8.0] - 2026-12-24
 
-The window's release check gives GitHub ten seconds instead of three. The settings action stays 1.1.0 and the host
-block is unchanged.
+A name list can ask what a name belongs to, a platform for one, and its names stand under its box. The window's
+release check gives GitHub ten seconds instead of three. The settings action stays 1.1.0 and the host block is
+unchanged.
+
+### Added
+
+- **A dropdown before a name list's box.** A `namelist` or a `grouplist` whose `options` have values of more than one
+  character (`"twitch|Twitch"`, `"youtube|YouTube"`, `"kick|Kick"`) shows them in a dropdown before the box, on one
+  line with it. A name is stored with the value picked (`kick:alice`) and shown as `Kick: alice`; a group taken for one
+  is still suggested for the others. Names stored without one stay as they are. Options of one character name symbols,
+  as before.
+
+### Changed
+
+- **The names of a list stand under its box.** They stood before it and pushed the box on, to the side and down a line,
+  with every name added. Now the box stays where it is, in every `namelist` and `grouplist`.
 
 ### Fixed
 
@@ -17,6 +31,10 @@ block is unchanged.
   could log `Version check failed` with a cancelled task and show no update, though GitHub had answered at once:
   Streamer.bot is busy then, and the answer was handled after the three seconds the check waited. It waits ten now.
   The check runs beside the window, so the window opens as fast as before.
+
+### Docs
+
+- `docs/Schema.md`: the `options` that say what the names of a `namelist` or a `grouplist` belong to.
 
 ## [3.7.3] - 2026-12-23
 
