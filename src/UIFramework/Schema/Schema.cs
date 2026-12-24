@@ -151,7 +151,8 @@ public sealed class Setting
     /// <summary>For int, long and duration: 0 in the field means "no limit" and is stored as MaxValue.</summary>
     public bool UnlimitedAtZero;
     /// <summary>The choices of a dropdown, a slider over stops, a <c>multi</c> or a <c>country</c>; the symbols of
-    /// a <c>namelist</c>.</summary>
+    /// a <c>namelist</c>, or what the names of one or of a
+    /// <c>grouplist</c> belong to.</summary>
     public List<SettingOption> Options;
     /// <summary>For a template: the placeholders it offers, without braces, shown as chips.</summary>
     public List<string> Placeholders;
