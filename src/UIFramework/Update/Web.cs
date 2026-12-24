@@ -80,6 +80,11 @@ public static class Web
         });
     }
 
+    /// <summary>How long the release check waits for GitHub's answer. It runs beside the window and holds nothing
+    /// up, so the wait is a generous one: in Streamer.bot's first minute after a start, an answer GitHub gives at
+    /// once can take seconds to be handled, and three were too few.</summary>
+    public static TimeSpan ReleaseCheckTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>Asks GitHub for the newest release and returns its tag only when it is genuinely newer than
     /// the running version. Comparing the strings instead would announce an "update" for every tag that is
     /// merely different, an older one included.</summary>
@@ -94,7 +99,7 @@ public static class Web
             return null;
         try
         {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+            using var client = new HttpClient { Timeout = ReleaseCheckTimeout };
             client.DefaultRequestHeaders.Add("User-Agent", "StreamerbotVersionChecker/1.0");
             client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
             string json = client.GetStringAsync(ReleasesUrl(gitHubRepo)).GetAwaiter().GetResult();

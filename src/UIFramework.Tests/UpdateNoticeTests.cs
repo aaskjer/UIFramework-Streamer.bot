@@ -166,6 +166,14 @@ namespace UIFramework.Tests
             Assert.Null(Web.NewestRelease("[ { \"tag_name\": \"v1.0.0\", \"prerelease\": true } ]", true));
         }
 
+        // With three seconds the window's release check failed ("Version check failed", a task cancelled) when the
+        // window was opened in Streamer.bot's first minute after a start, though GitHub answered at once.
+        [Fact]
+        public void The_window_s_release_check_waits_ten_seconds_for_its_answer()
+        {
+            Assert.True(Web.ReleaseCheckTimeout >= TimeSpan.FromSeconds(10));
+        }
+
         [Fact]
         public void Each_game_says_it_its_own_way_and_games_with_the_same_texts_share_a_message()
         {
