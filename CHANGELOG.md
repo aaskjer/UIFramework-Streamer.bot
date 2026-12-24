@@ -6,6 +6,17 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.1] - 2026-12-24
+
+A group taken out of a `grouplist` no longer opens the list of groups over the names left. The settings action stays
+1.1.0 and the host block is unchanged.
+
+### Fixed
+
+- **Taking a group out opened the list of groups.** Since 3.8.0 the names stand under the box, so the list lay over
+  them and had to be closed before the next one could be taken out. The cursor still goes to the box; the list stays
+  closed until the box is typed in or clicked, or Down is pressed.
+
 ## [3.8.0] - 2026-12-24
 
 A name list can ask what a name belongs to, a platform for one, and its names stand under its box. The window's

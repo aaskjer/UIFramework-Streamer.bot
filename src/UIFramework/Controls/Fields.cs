@@ -720,14 +720,20 @@ public sealed class Fields
             line.Children.Add(inputHost);
         }
 
+        NameSuggestions offered = null;
         void Draw()
         {
             wrap.Children.Clear();
             foreach (string name in SplitNames(store.Text))
                 wrap.Children.Add(NameChip(prefixes?.Shown(name) ?? name, () =>
                 {
+                    // The cursor goes to the box, as before, but a list of names to add stays closed: it would lie
+                    // over the names left.
+                    if (offered == null)
+                        input.Focus();
+                    else
+                        offered.Rest();
                     store.Text = string.Join(",", SplitNames(store.Text).Where(n => !string.Equals(n, name, StringComparison.OrdinalIgnoreCase)));
-                    input.Focus();
                 }));
         }
 
@@ -749,7 +755,7 @@ public sealed class Fields
             store.Text = string.Join(",", names);
         }
 
-        NameSuggestions offered = suggest == null ? null : new NameSuggestions(input, inputHost, store, name => { input.Text = name; Commit(); }, suggest,
+        offered = suggest == null ? null : new NameSuggestions(input, inputHost, store, name => { input.Text = name; Commit(); }, suggest,
             () => prefixes == null ? store.Text : prefixes.Chosen(store.Text, prefix.SelectedIndex));
         // The list takes the keys it uses while it is open; Enter without a name picked in it adds what is typed.
         input.PreviewKeyDown += (sender, e) =>
@@ -817,7 +823,9 @@ public sealed class Fields
 
     /// <summary>The list under a name list's box, in the look of a dropdown: the names not added yet, narrowed by
     /// what is typed. Up and Down pick one, Enter or a click adds it, Esc closes the list; what is typed is added as
-    /// before. It shows while the box has the cursor and closes when the window moves or loses the keyboard.</summary>
+    /// before. It shows while the box has the cursor and closes when the window moves or loses the keyboard. A name
+    /// taken out of the list puts the cursor in the box with the list closed, so the names under the box stay in
+    /// reach: it is back when the box is typed in or clicked, on Down, or when the cursor comes to the box anew.</summary>
     private sealed class NameSuggestions
     {
         private readonly TextBox _input;
@@ -827,7 +835,7 @@ public sealed class Fields
         private readonly EventHandler _hide;
         private List<string> _known, _shown = [];
         private int _selected = -1;
-        private bool _asked, _active;
+        private bool _asked, _active, _resting;
         private Window _window;
         // Where the pointer was on the screen when it last counted: a row drawn or moved under a pointer at rest (the
         // list redrawn, the box moved on by a new chip) gets a mouse move too, and must not take the pick, or Enter
@@ -874,15 +882,33 @@ public sealed class Fields
                 _asked = true;
                 ask(names => { _known = names; Refresh(); });
             };
-            input.LostKeyboardFocus += (sender, e) => { _active = false; Close(); };
-            input.TextChanged += (sender, e) => Refresh();
+            input.LostKeyboardFocus += (sender, e) => { _active = _resting = false; Close(); };
+            input.TextChanged += (sender, e) => { _resting = false; Refresh(); };
+            input.PreviewMouseLeftButtonDown += (sender, e) =>
+            {
+                if (!_resting)
+                    return;
+                _resting = false;
+                Refresh();
+            };
             store.TextChanged += (sender, e) => Refresh();
+        }
+
+        /// <summary>A name is taken out of the list: puts the cursor in the box with the list closed, and keeps it
+        /// closed while the cursor stays there, until the box is typed in or clicked or Down is pressed.</summary>
+        public void Rest()
+        {
+            _resting = true;
+            Close();
+            _input.Focus();
+            // The cursor did not come (the window is not in front): the list shows when it does.
+            _resting = _active;
         }
 
         /// <summary>Lists what fits what is typed, or closes the list when nothing does.</summary>
         public void Refresh()
         {
-            _shown = _active && _known != null ? Suggested(_known, _chosen(), _input.Text) : [];
+            _shown = _active && !_resting && _known != null ? Suggested(_known, _chosen(), _input.Text) : [];
             _rows.Children.Clear();
             _selected = -1;
             _pointerAt = OnScreen(Mouse.GetPosition(_input));
@@ -899,9 +925,10 @@ public sealed class Fields
         {
             if (!Popup.IsOpen)
             {
-                // Down brings back a list Esc closed.
+                // Down brings back a list that Esc or a name taken out closed.
                 if (key != Key.Down || !_active)
                     return false;
+                _resting = false;
                 Refresh();
                 return Popup.IsOpen;
             }
