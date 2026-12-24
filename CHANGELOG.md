@@ -6,6 +6,18 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.7.4] - 2026-12-24
+
+The window's release check gives GitHub ten seconds instead of three. The settings action stays 1.1.0 and the host
+block is unchanged.
+
+### Fixed
+
+- **`Version check failed` in the log after a Streamer.bot start.** A window opened in Streamer.bot's first minute
+  could log `Version check failed` with a cancelled task and show no update, though GitHub had answered at once:
+  Streamer.bot is busy then, and the answer was handled after the three seconds the check waited. It waits ten now.
+  The check runs beside the window, so the window opens as fast as before.
+
 ## [3.7.3] - 2026-12-23
 
 Export and import no longer lose settings or save wrong ones. The settings action stays 1.1.0 and the host block is
