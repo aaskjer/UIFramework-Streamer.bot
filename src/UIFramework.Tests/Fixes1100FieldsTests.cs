@@ -216,6 +216,16 @@ namespace UIFramework.Tests
                 var row = Find<Border>(List.Child).Single(b => Equals(b.Tag, Fields.SuggestionTag) && ((TextBlock)b.Child).Text == name);
                 row.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent });
             }
+
+            /// <summary>The cross of the chip of a name added.</summary>
+            public Button Cross(string name) =>
+                Find<Button>(Element).Single(b => ((StackPanel)b.Parent).Children.OfType<TextBlock>().Single().Text == name);
+
+            public void Remove(string name) =>
+                Cross(name).RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent });
+
+            public void ClickBox() =>
+                Input.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent });
         }
 
         private static IEnumerable<T> Find<T>(object node) where T : class
@@ -336,6 +346,99 @@ namespace UIFramework.Tests
                 Assert.False(field.Press(Key.Escape));                      // closed: Esc is the window's again
                 Assert.True(field.Press(Key.Down));                         // and Down brings the list back
                 Assert.True(field.List.IsOpen);
+            }
+            finally { window.Close(); }
+        });
+
+        [Fact]
+        public void AGroupTakenOutLeavesTheListClosedOverTheNamesLeft() => Sta(() =>
+        {
+            var spec = Prepared(GroupSchema);
+            var ctx = Entry.ContextFor(spec, (JObject)spec.Defaults.DeepClone(), new WindowParts(), null, new GroupHooks());
+            var field = new GroupField(ctx, spec, "vipGroups");
+            var window = Shown(field.Element);
+            try
+            {
+                // The cursor elsewhere: the group goes and nothing opens. The cursor come to the box anew brings the
+                // list as ever.
+                field.Remove("Regulars");
+                Assert.Equal("", field.Store.Text);
+                Pump(300, () => field.List.IsOpen);
+                Assert.False(field.List.IsOpen);
+                field.Leave();
+                field.Focus();
+                Pump(2000, () => field.List.IsOpen);
+                Assert.Equal(new[] { "Moderators", "Regulars", "VIP", "Vip Plus" }, field.Offered);
+
+                // The list open, with the cursor in the box: a group taken out closes it, and so does the next.
+                field.Click("VIP");
+                field.Click("Moderators");
+                field.Click("Regulars");
+                Assert.True(field.List.IsOpen);
+                field.Remove("VIP");
+                Assert.Equal("Moderators,Regulars", field.Store.Text);
+                Assert.False(field.List.IsOpen);
+                field.Remove("Moderators");
+                Assert.Equal("Regulars", field.Store.Text);
+                Assert.False(field.List.IsOpen);
+
+                // Down, a click into the box and a letter typed each bring it back.
+                Assert.True(field.Press(Key.Down));
+                Assert.Equal(new[] { "Moderators", "VIP", "Vip Plus" }, field.Offered);
+                field.Click("Moderators");
+                field.Remove("Regulars");
+                Assert.False(field.List.IsOpen);
+                field.ClickBox();
+                Assert.Equal(new[] { "Regulars", "VIP", "Vip Plus" }, field.Offered);
+                field.Remove("Moderators");
+                Assert.False(field.List.IsOpen);
+                field.Input.Text = "mod";
+                Assert.Equal(new[] { "Moderators" }, field.Offered);
+
+                // And the cursor come anew.
+                field.Click("Moderators");
+                field.Remove("Moderators");
+                field.Leave();
+                field.Focus();
+                Assert.True(field.List.IsOpen);
+            }
+            finally { window.Close(); }
+        });
+
+        [Fact]
+        public void AGroupTakenOutPutsTheCursorInTheBoxWithTheListClosed() => Sta(() =>
+        {
+            var spec = Prepared(GroupSchema);
+            var ctx = Entry.ContextFor(spec, (JObject)spec.Defaults.DeepClone(), new WindowParts(), null, new GroupHooks());
+            var field = new GroupField(ctx, spec, "vipGroups");
+            var window = Shown(field.Element);
+            try
+            {
+                // A click on a chip's cross, the cursor elsewhere.
+                window.Activate();
+                field.Remove("Regulars");
+                Assert.Equal("", field.Store.Text);
+                // Where Windows gives this process no keyboard (a build agent without a desktop in front), the rest
+                // cannot be checked.
+                if (!ReferenceEquals(Keyboard.FocusedElement, field.Input)) return;
+                Pump(1000, () => field.List.IsOpen);
+                Assert.False(field.List.IsOpen);
+                Assert.True(field.Press(Key.Down));
+                Assert.Equal(new[] { "Moderators", "Regulars", "VIP", "Vip Plus" }, field.Offered);
+
+                // The cross reached and pressed with the keyboard.
+                field.Click("VIP");
+                Button cross = field.Cross("VIP");
+                cross.Focus();
+                Assert.Same(cross, Keyboard.FocusedElement);
+                Assert.False(field.List.IsOpen);
+                cross.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.Equal("", field.Store.Text);
+                Assert.Same(field.Input, Keyboard.FocusedElement);
+                Pump(1000, () => field.List.IsOpen);
+                Assert.False(field.List.IsOpen);
+                field.Input.Text = "v";
+                Assert.Equal(new[] { "VIP", "Vip Plus" }, field.Offered);
             }
             finally { window.Close(); }
         });
