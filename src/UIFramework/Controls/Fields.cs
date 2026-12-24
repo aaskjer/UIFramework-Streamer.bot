@@ -673,7 +673,8 @@ public sealed class Fields
         names.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A comma-separated setting shown as removable chips. The real value lives in a hidden box
-    /// carrying the tag, so saving, resetting and change tracking all work on it unchanged.</summary>
+    /// carrying the tag, so saving, resetting and change tracking all work on it unchanged. The chips stand under
+    /// the box, which stays where it is as the list grows.</summary>
     /// <param name="label">The box's name for a screen reader; the field shows no label of its own.</param>
     /// <param name="key">The setting's key.</param>
     /// <param name="hint">Grey text inside the box while it is empty.</param>
@@ -684,7 +685,10 @@ public sealed class Fields
     /// <param name="symbols">The symbols the setting's options name: one typed on its own goes in as its name, and
     /// a comma, a semicolon or an @ typed into the empty box is taken as the symbol, not as a separator. A name
     /// that means a symbol the list has already is not added again. Null: names go in as typed.</param>
-    public FrameworkElement NameList(string label, string key, string hint, string tooltip, Action<Action<List<string>>> suggest = null, SymbolNames symbols = null)
+    /// <param name="prefixes">What a name belongs to (a platform): a dropdown on one line with the box, before it,
+    /// picks it for the names typed after that. Null: no dropdown.</param>
+    public FrameworkElement NameList(string label, string key, string hint, string tooltip, Action<Action<List<string>>> suggest = null, SymbolNames symbols = null,
+        NamePrefixes prefixes = null)
     {
         var store = new TextBox { Text = String(key), Tag = new FieldTag(key, FieldKind.String), Visibility = Visibility.Collapsed };
         _parts.Boxes[key] = store;
@@ -697,16 +701,30 @@ public sealed class Fields
         inputHost.Margin = new Thickness(0, 0, 0, 6);
 
         var wrap = new WrapPanel();
-        wrap.Children.Add(inputHost);
+        ComboBox prefix = null;
+        Grid line = null;
+        if (prefixes == null)
+            inputHost.HorizontalAlignment = HorizontalAlignment.Left;
+        else
+        {
+            prefix = Ui.PlainCombo(label, prefixes.Labels);
+            prefix.Height = input.Height;
+            prefix.MinWidth = 110;
+            prefix.ToolTip = tooltip;
+            prefix.Margin = new Thickness(0, 0, 8, 6);
+            line = new Grid();
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            Grid.SetColumn(inputHost, 1);
+            line.Children.Add(prefix);
+            line.Children.Add(inputHost);
+        }
 
         void Draw()
         {
-            for (int i = wrap.Children.Count - 1; i >= 0; i--)
-                if (wrap.Children[i] != inputHost)
-                    wrap.Children.RemoveAt(i);
-            int at = 0;
+            wrap.Children.Clear();
             foreach (string name in SplitNames(store.Text))
-                wrap.Children.Insert(at++, NameChip(name, () =>
+                wrap.Children.Add(NameChip(prefixes?.Shown(name) ?? name, () =>
                 {
                     store.Text = string.Join(",", SplitNames(store.Text).Where(n => !string.Equals(n, name, StringComparison.OrdinalIgnoreCase)));
                     input.Focus();
@@ -718,6 +736,8 @@ public sealed class Fields
             string symbol = symbols?.Named(input.Text);
             List<string> added = symbol != null ? [symbol]
                 : SplitNames(input.Text.Replace(';', ',')).Select(n => symbols?.Named(n) ?? n.TrimStart('@').Trim()).Where(n => n.Length > 0).ToList();
+            if (prefixes != null)
+                added = added.Select(n => prefixes.Stored(n, prefix.SelectedIndex)).Where(n => n != null).ToList();
             if (input.Text.Length > 0)
                 input.Text = "";
             if (added.Count == 0)
@@ -729,7 +749,8 @@ public sealed class Fields
             store.Text = string.Join(",", names);
         }
 
-        NameSuggestions offered = suggest == null ? null : new NameSuggestions(input, inputHost, store, name => { input.Text = name; Commit(); }, suggest);
+        NameSuggestions offered = suggest == null ? null : new NameSuggestions(input, inputHost, store, name => { input.Text = name; Commit(); }, suggest,
+            () => prefixes == null ? store.Text : prefixes.Chosen(store.Text, prefix.SelectedIndex));
         // The list takes the keys it uses while it is open; Enter without a name picked in it adds what is typed.
         input.PreviewKeyDown += (sender, e) =>
         {
@@ -748,12 +769,21 @@ public sealed class Fields
             Commit();
             e.Handled = true;
         };
-        input.LostKeyboardFocus += (sender, e) => Commit();
+        // On the way from the box to its dropdown the name waits: what it belongs to is about to be picked.
+        if (line == null)
+            input.LostKeyboardFocus += (sender, e) => Commit();
+        else
+            line.IsKeyboardFocusWithinChanged += (sender, e) =>
+            {
+                if (!line.IsKeyboardFocusWithin)
+                    Commit();
+            };
         store.TextChanged += (sender, e) => Draw();
         _parts.AddNameCommit(Commit);
         Draw();
 
         var panel = new StackPanel();
+        panel.Children.Add(line ?? inputHost);
         panel.Children.Add(wrap);
         panel.Children.Add(store);
         if (offered != null)
@@ -790,7 +820,8 @@ public sealed class Fields
     /// before. It shows while the box has the cursor and closes when the window moves or loses the keyboard.</summary>
     private sealed class NameSuggestions
     {
-        private readonly TextBox _input, _store;
+        private readonly TextBox _input;
+        private readonly Func<string> _chosen;
         private readonly Action<string> _add;
         private readonly StackPanel _rows = new();
         private readonly EventHandler _hide;
@@ -805,10 +836,10 @@ public sealed class Fields
 
         public readonly Popup Popup;
 
-        public NameSuggestions(TextBox input, FrameworkElement anchor, TextBox store, Action<string> add, Action<Action<List<string>>> ask)
+        public NameSuggestions(TextBox input, FrameworkElement anchor, TextBox store, Action<string> add, Action<Action<List<string>>> ask, Func<string> chosen)
         {
             _input = input;
-            _store = store;
+            _chosen = chosen;
             _add = add;
             _hide = (sender, e) => Close();
             AutomationProperties.SetName(_rows, AutomationProperties.GetName(input));
@@ -851,7 +882,7 @@ public sealed class Fields
         /// <summary>Lists what fits what is typed, or closes the list when nothing does.</summary>
         public void Refresh()
         {
-            _shown = _active && _known != null ? Suggested(_known, _store.Text, _input.Text) : [];
+            _shown = _active && _known != null ? Suggested(_known, _chosen(), _input.Text) : [];
             _rows.Children.Clear();
             _selected = -1;
             _pointerAt = OnScreen(Mouse.GetPosition(_input));
