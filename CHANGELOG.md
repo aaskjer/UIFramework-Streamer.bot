@@ -6,6 +6,26 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.2] - 2026-12-26
+
+On a page the user sorted, what a project adds in an update shows where the project declares it. The settings action
+stays 1.1.0 and the host block is unchanged.
+
+### Fixed
+
+- **A new field stood at the end of its section on a page the user had sorted.** Whoever had dragged a field on a page
+  found a switch an update puts on top of a section below the fields it switches, and a new section at the end of the
+  page. A new field now goes behind the nearest one the project declares before it in its section, or on top when it is
+  declared first; a new section goes behind the one declared before it, or above the first. What the user sorted keeps
+  its order, and nothing new goes between two fields or sections that stand side by side. *Reset this field* gives a
+  field back to the same place.
+- **On a page with tabs, a new field could go by a section of the same name on another tab.** Each tab is placed on its
+  own now.
+
+### Docs
+
+- `docs/Customize.md`: where a field without an order goes.
+
 ## [3.8.1] - 2026-12-24
 
 A group taken out of a `grouplist` no longer opens the list of groups over the names left. The settings action stays
