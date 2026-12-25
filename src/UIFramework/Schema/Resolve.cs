@@ -374,11 +374,27 @@ public static class Resolve
             }
             pageFields[pageId].Add(setting);
         }
+        // The fields the user's layout puts on another page or in another section than the project does: they say
+        // nothing about where the project wants a field without an order.
+        var movedByUser = new HashSet<string>(StringComparer.Ordinal);
+        foreach ((Setting setting, (string Key, string Page, int Order, string Section, bool Hidden) home) in settings.Zip(asDeclared, (s, d) => (s, d)))
+        {
+            string homePage = claimedByWindow.TryGetValue(setting.Key, out string claimedBy) ? claimedBy : home.Page;
+            if (setting.Page != homePage || setting.Section != home.Section)
+                movedByUser.Add(setting.Key);
+        }
+        // The line a field's section shares with others: the user's row, else the one the project declares; "" in the
+        // file is a line of its own all the same.
+        string RowOf(Setting setting, string tab)
+        {
+            LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, tab, setting.SectionId);
+            return its?.Row ?? (its?.OwnLine == true ? null : spec.DeclaredRowOf(setting.SectionId, setting.Page, tab));
+        }
         // A field the user never placed on a page the user sorted: by the page the field ends up on, hidden ones
         // included, as the customise mode counts a page's fields; not by what the Messages and Log pages draw.
         foreach (IGrouping<string, Setting> page in settings.Where(s => !drawn.Contains(s.Key) && s.Key != spec.Log.WriteLogKey && !(s.Kind == "template" && s.Page == "messages"))
             .GroupBy(s => s.Page))
-            PlaceUnsorted(page.ToList(), placedByUser, declaredOrder);
+            PlaceUnsorted(page.ToList(), placedByUser, movedByUser, declaredOrder, s => TabOf(s.Key, s.Page), s => RowOf(s, TabOf(s.Key, s.Page)));
 
         // The tab each field ends up on, by the page it ends up on: a field the user moved to another page goes on
         // that page's tab of its name, or its first.
@@ -572,8 +588,7 @@ public static class Resolve
         foreach (Setting setting in settings)
         {
             LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
-            // The user's row, else the one the project declares; "" in the file is a line of its own all the same.
-            setting.SectionRow = its?.Row ?? (its?.OwnLine == true ? null : spec.DeclaredRowOf(setting.SectionId, setting.Page, setting.TabId));
+            setting.SectionRow = RowOf(setting, setting.TabId);
             setting.SectionUnder = its?.Under == true;
             setting.SectionKeepsFields = setting.SectionId != null
                 && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page, setting.TabId)));
@@ -1353,36 +1368,89 @@ public static class Resolve
     }
 
     /// <summary>A page the user sorted in the customise mode has an order in the layout for every field it showed then
-    /// (0, 10, 20 ...). A field without one, which the project added in an update or "Reset this field" gave back,
-    /// kept its place among all the project's settings, which fell anywhere among those orders, often inside another
-    /// section, whose heading then showed twice. It now goes behind the field the project declares before it on the
-    /// page when it shares that one's section, else to the end of its own section there, else to the end of the page.
-    /// The page's fields are then numbered in that order.</summary>
-    private static void PlaceUnsorted(List<Setting> page, ISet<string> placed, IDictionary<string, int> declared)
+    /// (0, 10, 20 ...). A field without one, which the project added in an update or "Reset this field" gave back, goes
+    /// where the project declares it, tab by tab (<see cref="PlaceOf"/>), and the page's fields are numbered in that
+    /// order. What the user sorted keeps its order, and no section is split.</summary>
+    /// <param name="page">The page's fields.</param>
+    /// <param name="placed">The keys the user's layout gives an order.</param>
+    /// <param name="moved">The keys the user's layout puts on another page or in another section.</param>
+    /// <param name="declared">Each key's order as the project declares it.</param>
+    /// <param name="tabOf">The tab a field is on; null on a page without tabs.</param>
+    /// <param name="rowOf">The line a field's section shares with others; null for a line of its own.</param>
+    private static void PlaceUnsorted(List<Setting> page, ISet<string> placed, ISet<string> moved, IDictionary<string, int> declared,
+        Func<Setting, string> tabOf, Func<Setting, string> rowOf)
     {
         if (!page.Any(s => placed.Contains(s.Key)) || page.All(s => placed.Contains(s.Key)))
             return;
-        var order = page.Where(s => placed.Contains(s.Key)).OrderBy(s => s.Order).ToList();
-        Setting before = null;
-        foreach (Setting setting in page.OrderBy(s => declared[s.Key]))
+        int number = 0;
+        foreach (IGrouping<string, Setting> tab in page.GroupBy(tabOf))
         {
-            if (!placed.Contains(setting.Key))
+            var order = tab.Where(s => placed.Contains(s.Key)).OrderBy(s => s.Order).ToList();
+            // The fields declared so far that are where the project put them, in the order it declares them.
+            var before = new List<Setting>();
+            foreach (Setting setting in tab.OrderBy(s => declared[s.Key]))
             {
-                // Behind the field declared before it, or first when none is. A field without a section takes the
-                // section it lands in; one with a section goes only where that section is.
-                int at = before == null ? 0 : order.IndexOf(before) + 1;
-                string there = before != null ? before.Section : order.Count > 0 ? order[0].Section : setting.Section;
-                if (setting.Section != null && setting.Section != there)
+                bool byUser = moved.Contains(setting.Key);
+                if (!placed.Contains(setting.Key))
                 {
-                    int last = order.FindLastIndex(s => s.Section == setting.Section);
-                    at = last >= 0 ? last + 1 : order.Count;
+                    // Moved by hand in the file, without an order: to the end of the section it was given.
+                    int last = setting.Section == null ? -1 : order.FindLastIndex(s => s.Section == setting.Section);
+                    order.Insert(!byUser ? PlaceOf(setting, order, before, rowOf) : last >= 0 ? last + 1 : order.Count, setting);
                 }
-                order.Insert(at, setting);
+                if (!byUser)
+                    before.Add(setting);
             }
-            before = setting;
+            foreach (Setting setting in order)
+                setting.Order = number++;
         }
-        for (int i = 0; i < order.Count; i++)
-            order[i].Order = i;
+    }
+
+    /// <summary>Where a field without an order goes among the sorted ones of its tab. In its section: behind the
+    /// nearest field the project declares before it there, or on top when there is none. A section the tab does not
+    /// have yet goes behind the one the project declares before it, or above the first when there is none. A field
+    /// without a section goes behind the field declared before it and takes the section it lands in.</summary>
+    private static int PlaceOf(Setting setting, List<Setting> order, List<Setting> before, Func<Setting, string> rowOf)
+    {
+        // The section each field shows in: a field without one is in that of the field above it.
+        var showsIn = new Dictionary<Setting, string>();
+        string section = null;
+        foreach (Setting field in order)
+            showsIn[field] = section = field.Section ?? section;
+
+        Setting above = before.LastOrDefault(s => setting.Section == null || showsIn[s] == setting.Section);
+        if (above != null)
+        {
+            int at = order.IndexOf(above) + 1;
+            // Not between two fields that share a line.
+            if (!string.IsNullOrEmpty(above.Row) && above.Row != setting.Row)
+                while (at < order.Count && order[at].Row == above.Row)
+                    at++;
+            return at;
+        }
+        if (setting.Section == null)
+            return 0;
+        int top = order.FindIndex(s => s.Section == setting.Section);
+        if (top >= 0)
+            return top;
+
+        // A new section. Fields without a heading at the top of the tab stay without one.
+        if (before.Count == 0)
+        {
+            int headed = order.FindIndex(s => s.Section != null);
+            return headed >= 0 ? headed : order.Count;
+        }
+        Setting last = before[before.Count - 1];
+        section = showsIn[last];
+        string row = section == null ? null : rowOf(order.First(s => s.Section == section));
+        // Behind the whole section, and behind those beside it when the new one is not on their line.
+        bool passesLine = !string.IsNullOrEmpty(row) && rowOf(setting) != row;
+        int end = order.IndexOf(last) + 1;
+        while (end < order.Count && (order[end].Section == null || order[end].Section == section || (passesLine && rowOf(order[end]) == row)))
+        {
+            section = order[end].Section ?? section;
+            end++;
+        }
+        return end;
     }
 
     /// <summary>A points system the game found installed: a pill in the header, and the two points settings say

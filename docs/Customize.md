@@ -214,7 +214,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `groups.<id>.title`            | the user's name for a group's heading                                        |
 | `groups.<id>.folded`           | `true` while the group's pages are folded away. *Reset layout* keeps it, and it holds in a locked window too, like the theme |
 | `fields.<key>.page`            | which page the field belongs to                                              |
-| `fields.<key>.order`           | the order within the page. On a page with orders, a field that has none (new in an update, or given back by *Reset this field*) goes behind the field the extension declares before it. When that field sits in another section, it goes to the end of its own section instead, or to the end of the page when the page lacks that section |
+| `fields.<key>.order`           | the order within the page. On a page with orders, a field that has none (new in an update, or given back by *Reset this field*) goes where the extension declares it: in its section behind the nearest field declared before it there, or on top when it is declared first. A section the page does not have yet goes behind the one declared before it, or to the top. What was sorted keeps its order |
 | `fields.<key>.row`             | the line the field sits on, beside the fields with the same name; `""` puts it on a line of its own, out of a row the extension declared |
 | `fields.<key>.label`, `.section` | the label, where the layout file keeps it (above), and the section the field was moved into, by the name the extension declares |
 | `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out: the row the extension declares, or a line of its own where it declares none; `""` puts the section on a line of its own all the same. On a page with tabs the sections of each tab stand under `sections.<page>/<tab>`; what a file from before 3.2.0 holds under `sections.<page>` goes to the section of that name on every tab of the page when the customise mode is next turned on |
@@ -273,8 +273,8 @@ belongs in `uiframework.layout.json`. Copy the entry over and change it there.
   does not read it, so an entry copied as it is changes nothing and pins no name. A name of your own goes into a
   language of your own (above).
 - `order` counts in tens, the fields within their page and the pages within the top group. To move one field, copy
-  every field of its page and number them anew: on a page with orders, a field without one goes behind the field
-  the extension declares before it.
+  every field of its page and number them anew: on a page with orders, a field without one goes where the extension
+  declares it in its section.
 - `row` is there for a field the extension puts on a line with others. A section's is the row the extension puts it
   on beside others, else empty: a line of its own.
 - On a page with tabs the sections stand under `<page>/<tab>`, each tab's on its own. `keepFields` says whether a
