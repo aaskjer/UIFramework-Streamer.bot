@@ -1,6 +1,6 @@
 {
   "host": "gamecheck",
-  "version": "v2.1.2",
+  "version": "v2.3.0",
   "settingsFile": "GameCheck\\GameCheck-Settings.json",
   "settings": [
     {
@@ -288,13 +288,25 @@
       "page": "free",
       "section": "Demos",
       "label": "Demos up to",
-      "help": "Steam: demos out for at most this many days. Nintendo: games out for at most this many days, or still to come (1 - 365).",
+      "help": "Demos out for at most this many days (1 - 365). Nintendo gives no date for a demo, so GameCheck notes when one first shows up. For the demos that were there before, the game counts: out for at most this many days, or still to come.",
       "min": 1.0,
       "max": 365.0,
       "unit": "days old",
       "requires": "freeIncludeDemos",
       "aliases": [
         "free.demoMaxAgeDays"
+      ]
+    },
+    {
+      "key": "freeShowReleaseDate",
+      "default": false,
+      "page": "free",
+      "section": "Demos",
+      "label": "Show the full game's release date too",
+      "help": "Next to the demo's own date (🧪), the date the full game came or comes out (🎮).",
+      "requires": "freeIncludeDemos",
+      "aliases": [
+        "free.showReleaseDate"
       ]
     },
     {
@@ -461,6 +473,17 @@
       "page": "free",
       "section": "Marks",
       "help": "Both marks appear and go on the minute - the action plans a run for it."
+    },
+    {
+      "key": "freeCleanLinks",
+      "default": true,
+      "page": "free",
+      "section": "Links",
+      "label": "Take the tracking out of the links",
+      "help": "Click trackers (google.com/url, l.facebook.com, Steam's link filter) and parameters that only count clicks (utm_..., fbclid, gclid) are taken out of the links. Affiliate links stay as they are: they pay for IsThereAnyDeal's and GamerPower's free APIs.",
+      "aliases": [
+        "free.cleanLinks"
+      ]
     },
     {
       "key": "freeLauncherLinks",
@@ -750,6 +773,17 @@
       "unit": "hours",
       "aliases": [
         "sales.soonHours"
+      ]
+    },
+    {
+      "key": "salesCleanLinks",
+      "default": true,
+      "page": "sales",
+      "section": "Links",
+      "label": "Take the tracking out of the links",
+      "help": "Click trackers (google.com/url, l.facebook.com, Steam's link filter) and parameters that only count clicks (utm_..., fbclid, gclid) are taken out of the links. Affiliate links stay as they are: they pay for IsThereAnyDeal's and GamerPower's free APIs.",
+      "aliases": [
+        "sales.cleanLinks"
       ]
     },
     {
