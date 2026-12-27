@@ -146,6 +146,21 @@ namespace UIFramework.Tests
             finally { Text.Use(Conventions.Default.Lang); }
         });
 
+        [Fact]
+        public void A_path_field_declared_for_a_file_has_the_browse_button_only() => Sta(() =>
+        {
+            var spec = Prepared(Head + @"{ ""key"": ""picture"", ""default"": """", ""kind"": ""path"", ""files"": ""png,jpg"" } ] }");
+            try
+            {
+                var ctx = Entry.ContextFor(spec, (JObject)spec.Defaults.DeepClone(), new WindowParts(), null, null);
+                var field = (StackPanel)SchemaPage.Render(ctx, spec.ResolvedSettings.First(s => s.Key == "picture"));
+                var dock = Assert.IsType<DockPanel>(field.Children[1]);
+                Assert.Equal(Text.T("field.path.browse"), dock.Children.OfType<Button>().Single().ToolTip);
+                Assert.IsType<TextBox>(dock.Children[dock.Children.Count - 1]);
+            }
+            finally { Text.Use(Conventions.Default.Lang); }
+        });
+
         // ---- grouplist: Streamer.bot's groups suggested -------------------------------------------------------
 
         [Fact]

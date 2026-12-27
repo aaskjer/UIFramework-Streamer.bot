@@ -1385,16 +1385,6 @@ public static class SchemaPage
     private static FrameworkElement PathField(PageContext ctx, Setting s, string label, string help)
     {
         TextBox box = ctx.Fields.SettingBox(label, s.Key, (string.IsNullOrEmpty(help) ? "" : $"{help}\n") + Text.T("field.path.tip"));
-        Button open = Ui.IconButton(Icons.Folder, Icons.Font, Text.T("field.path.open"));
-        open.Margin = new Thickness(6, 0, 0, 0);
-        open.Click += (sender, e) =>
-        {
-            // A value that names a file opens the folder the file is in: the button made a folder of the file's
-            // name ("overlay\state.json"), or failed on a file that was there.
-            string folder = PathPicker.FolderToOpen(box.Text, AppDomain.CurrentDomain.BaseDirectory);
-            if (folder != null)
-                Web.OpenFolder(folder, ctx.Log, ctx.Spec.LogPrefix);
-        };
         // Windows' own dialog: for a file when the value or the default names one, else for a folder. What is chosen
         // under the Streamer.bot folder is written relative to it.
         Button browse = Ui.IconButton(PathPicker.BrowseGlyph, Icons.Font, Text.T("field.path.browse"));
@@ -1419,9 +1409,23 @@ public static class SchemaPage
                 box.Text = PathPicker.Stored(chosen);
         };
         var dock = new DockPanel();
-        DockPanel.SetDock(open, Dock.Right);
+        // A field declared for a file (files) has the dialog only.
+        if (s.Files == null)
+        {
+            Button open = Ui.IconButton(Icons.Folder, Icons.Font, Text.T("field.path.open"));
+            open.Margin = new Thickness(6, 0, 0, 0);
+            open.Click += (sender, e) =>
+            {
+                // A value that names a file opens the folder the file is in: the button made a folder of the file's
+                // name ("overlay\state.json"), or failed on a file that was there.
+                string folder = PathPicker.FolderToOpen(box.Text, AppDomain.CurrentDomain.BaseDirectory);
+                if (folder != null)
+                    Web.OpenFolder(folder, ctx.Log, ctx.Spec.LogPrefix);
+            };
+            DockPanel.SetDock(open, Dock.Right);
+            dock.Children.Add(open);
+        }
         DockPanel.SetDock(browse, Dock.Right);
-        dock.Children.Add(open);
         dock.Children.Add(browse);
         dock.Children.Add(box);
         return Ui.Labeled(label, dock);

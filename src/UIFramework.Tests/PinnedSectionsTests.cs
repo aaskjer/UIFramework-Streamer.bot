@@ -237,16 +237,19 @@ namespace UIFramework.Tests
             Again(spec, schema);
             Assert.Equal("-[h1 h2] ; D[d1] | B[b1 b2] ; C[c1] ; A[a1 a2]", Shape(spec));
             Assert.Equal("1 1/2", Spot(spec, "B"));
-            Assert.False(Customize.PlaceSection(Context(spec), "p", "c1", "b1", true, true));
+            Assert.False(Customize.PlaceSection(Context(spec), "p", "c1", "b1", false, true));
             Assert.False(Customize.SideSection(Context(spec), "p", "c1", false));
             // Under it there is room, not above it.
             Assert.True(Customize.StackSection(Context(spec), "p", "c1", "b1", false));
             Again(spec, schema);
             Assert.Equal("-[h1 h2] ; D[d1] | B[b1 b2] | C[c1] ; A[a1 a2]", Shape(spec));
-            Customize.StackSection(Context(spec), "p", "a1", "b1", true);
+            // Dropped above it, a section goes beside it.
+            Assert.True(Customize.StackSection(Context(spec), "p", "a1", "b1", true));
             Again(spec, schema);
             Assert.Equal("1 1/2", Spot(spec, "B"));
-            Assert.StartsWith("-[h1 h2] ; D[d1] | B[b1 b2] | C[c1]", Shape(spec));
+            Assert.Equal("A/D | B/C", Line(spec, "B"));
+            Assert.True(Customize.StepSection(Context(spec), "p", "a1", 1));
+            Again(spec, schema);
 
             // Let go of alone, it keeps its width until told otherwise.
             Customize.StepSection(Context(spec), "p", "c1", 1);
@@ -297,42 +300,128 @@ namespace UIFramework.Tests
             }
         });
 
-        [Fact]
-        public void A_section_dropped_where_a_pinned_one_leaves_no_room_stays() => Sta(() =>
+        /// <summary>The columns of the line a section is on, from the left: "A / B | C", "." for an empty one.</summary>
+        private static string Line(WindowSpec spec, string section)
         {
-            foreach (string pin in new[] { "here", "top", "bottom" })
+            SectionRun run = SchemaPage.Runs(On("FieldsOn", spec, "p")).First(r => r.Id == section);
+            return string.Join(" | ", Enumerable.Range(0, run.Columns).Select(c => string.Join("/", run.Shared.Where(r => r.Column == c).Select(r => r.Title)) is var s && s != "" ? s : "."));
+        }
+
+        /// <summary>Drops a section as the page does: above or below another, so far across the page.</summary>
+        private static bool Drop(WindowSpec spec, Schema schema, string dragged, string onto, bool above, double across)
+        {
+            object lines = typeof(Customize).GetMethod("StackedLines", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { Context(spec), "p", dragged, onto, above, across });
+            bool moved = (bool)typeof(Customize).GetMethod("WriteSettled", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new[] { Context(spec), "p", lines });
+            Again(spec, schema);
+            return moved;
+        }
+
+        [Fact]
+        public void A_section_dropped_where_a_pinned_line_stands_goes_beside_the_pinned_one() => Sta(() =>
+        {
+            foreach (string pin in new[] { "here", "top" })
             {
-                var spec = Window(out var schema);
-                // A | B | C, and D below.
-                foreach (string head in new[] { "b1", "c1" })
+                // A | B with A pinned; C and D below.
+                WindowSpec Set(out Schema schema)
                 {
-                    Customize.PlaceSection(Context(spec), "p", head, head == "b1" ? "a1" : "b1", false, true);
+                    var spec = Window(out schema);
+                    Customize.PlaceSection(Context(spec), "p", "b1", "a1", false, true);
                     Again(spec, schema);
+                    Customize.PinSection(Context(spec), "p", "a1", pin);
+                    Again(spec, schema);
+                    return spec;
                 }
-                Customize.PinSection(Context(spec), "p", "a1", pin);
+                string line = pin == "here" ? "1 0/2" : "0 0/2";
+
+                // Above the pinned one: on top of the column beside it. The pinned one keeps line, column and width.
+                var spec = Set(out var schema);
+                Assert.True(Drop(spec, schema, "c1", "a1", true, 0.2));
+                Assert.Equal("A | C/B", Line(spec, "A"));
+                Assert.Equal(line, Spot(spec, "A"));
+                // The one that stands there already stays: it does not go below the pinned one's line.
+                Assert.False(Drop(spec, schema, "c1", "a1", true, 0.2));
+                Assert.Equal("A | C/B", Line(spec, "A"));
+
+                // On its right edge, with that column taken; its left has none.
+                spec = Set(out schema);
+                Assert.False(Customize.PlaceSection(Context(spec), "p", "c1", "a1", true, true));
+                Assert.True(Customize.PlaceSection(Context(spec), "p", "c1", "a1", false, true));
                 Again(spec, schema);
-                string was = Shape(spec);
-                bool Blocked(string dragged, bool above) => (bool)typeof(Customize).GetMethod("Blocked", BindingFlags.NonPublic | BindingFlags.Static)
-                    .Invoke(null, new object[] { Context(spec), SchemaPage.Runs(On("FieldsOn", spec, "p")).First(r => r.Id == "A"), dragged, above });
-                foreach (string head in new[] { "b1", "d1" })
-                {
-                    Assert.Equal(pin != "bottom", Blocked(head, true));
-                    Assert.False(Blocked(head, false));
-                    if (pin == "bottom")
-                        continue;
-                    Assert.False(Customize.StackSection(Context(spec), "p", head, "a1", true));
-                    Assert.False(Customize.PlaceSection(Context(spec), "p", head, "a1", true, false));
-                    Again(spec, schema);
-                    Assert.Equal(was, Shape(spec));
-                }
-                if (pin == "bottom")
-                {
-                    Assert.True(Customize.StackSection(Context(spec), "p", "b1", "a1", true));
-                    Again(spec, schema);
-                    Assert.EndsWith("B[b1 b2] ; A[a1 a2] | C[c1]", Shape(spec));
-                    Assert.False(Customize.PlaceSection(Context(spec), "p", "b1", "a1", false, false));
-                }
+                Assert.Equal("A | C/B", Line(spec, "A"));
+                Assert.Equal(line, Spot(spec, "A"));
+                // Under it in its column.
+                Assert.True(Drop(spec, schema, "d1", "a1", false, 0.2));
+                Assert.Equal("A/D | C/B", Line(spec, "A"));
+                Assert.Equal(line, Spot(spec, "A"));
             }
+        });
+
+        [Fact]
+        public void A_section_dropped_under_the_one_above_a_pinned_line_is_not_thrown_below_it() => Sta(() =>
+        {
+            // A over B | C with B pinned, D below: as Other Platforms over Picarto and Rumble.
+            var spec = Window(out var schema);
+            Customize.PlaceSection(Context(spec), "p", "c1", "b1", false, true);
+            Again(spec, schema);
+            Customize.PinSection(Context(spec), "p", "b1", "here");
+            Again(spec, schema);
+            string was = Shape(spec);
+            foreach (double across in new[] { 0.1, 0.9 })
+            {
+                Assert.False(Drop(spec, schema, "c1", "a1", false, across));
+                Assert.Equal(was, Shape(spec));
+            }
+            Assert.True(Drop(spec, schema, "d1", "a1", false, 0.1));
+            Assert.Equal("B | D/C", Line(spec, "B"));
+            Assert.Equal("2 0/2", Spot(spec, "B"));
+            // Away below and back again, into the column it left empty.
+            foreach (string head in new[] { "d1", "c1" })
+            {
+                Assert.True(Customize.StepSection(Context(spec), "p", head, 1));
+                Again(spec, schema);
+            }
+            Assert.Equal("B | .", Line(spec, "B"));
+            Assert.True(Drop(spec, schema, "c1", "a1", false, 0.1));
+            Assert.Equal("B | C", Line(spec, "B"));
+            Assert.Equal("2 0/2", Spot(spec, "B"));
+
+            // Of two columns beside it, the one it was dropped nearer to; under the fields without a heading as well.
+            foreach (var (across, line) in new[] { (0.1, "B | A/C | D"), (0.5, "B | A/C | D"), (0.9, "B | C | A/D") })
+            {
+                spec = Window(out schema);
+                foreach (var (head, onto) in new[] { ("c1", "b1"), ("d1", "c1") })
+                {
+                    Customize.PlaceSection(Context(spec), "p", head, onto, false, true);
+                    Again(spec, schema);
+                }
+                Customize.StepSection(Context(spec), "p", "a1", 1);
+                Again(spec, schema);
+                Customize.PinSection(Context(spec), "p", "b1", "here");
+                Again(spec, schema);
+                Assert.Equal("-[h1 h2] ; B[b1 b2] | C[c1] | D[d1] ; A[a1 a2]", Shape(spec));
+                Assert.True(Drop(spec, schema, "a1", "h1", false, across));
+                Assert.Equal(line, Line(spec, "B"));
+                Assert.Equal("1 0/3", Spot(spec, "B"));
+            }
+        });
+
+        [Fact]
+        public void Around_a_pinned_section_of_the_whole_width_it_and_its_line_stay() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            Customize.PinSection(Context(spec), "p", "b1", "here");
+            Again(spec, schema);
+            // Nothing can stand between A and B, and nothing beside B.
+            Assert.False(Drop(spec, schema, "d1", "b1", true, 0.5));
+            Assert.False(Drop(spec, schema, "d1", "a1", false, 0.5));
+            Assert.False(Customize.PlaceSection(Context(spec), "p", "d1", "b1", false, true));
+            Again(spec, schema);
+            Assert.Equal(Start, Shape(spec));
+            // From above to right below it: the next one takes the free line above.
+            Assert.True(Drop(spec, schema, "a1", "b1", false, 0.5));
+            Assert.Equal("-[h1 h2] ; C[c1] ; B[b1 b2] ; A[a1 a2] ; D[d1]", Shape(spec));
+            Assert.True(Drop(spec, schema, "d1", "b1", false, 0.5));
+            Assert.Equal("-[h1 h2] ; C[c1] ; B[b1 b2] ; D[d1] ; A[a1 a2]", Shape(spec));
         });
 
         [Fact]
@@ -458,7 +547,8 @@ namespace UIFramework.Tests
                 return all.OfType<Border>().First(b => b.ContextMenu != null && System.Windows.Automation.AutomationProperties.GetName(b) == "C");
             }
             MenuItem Entry_(string key) => Heading().ContextMenu.Items.OfType<MenuItem>().First(m => (string)m.Header == Text.T(key));
-            Button Pin() { var all = new List<DependencyObject>(); Down(Heading(), all); return all.OfType<Button>().Single(); }
+            Button Pin() { var all = new List<DependencyObject>(); Down(Heading(), all); return all.OfType<Button>().Last(); }
+            Button Half() { var all = new List<DependencyObject>(); Down(Heading(), all); return all.OfType<Button>().First(); }
             CheckBox Bond() { var all = new List<DependencyObject>(); Down(Heading(), all); return all.OfType<CheckBox>().Single(); }
             void Click(FrameworkElement what, RoutedEvent click) { what.RaiseEvent(new RoutedEventArgs(click)); Entry.Prepare(spec, schema); }
             string Pinned() => spec.ResolvedSettings.First(s => s.Key == "c1").SectionPin;
@@ -487,8 +577,21 @@ namespace UIFramework.Tests
             Click(Bond(), CheckBox.ClickEvent);
             Assert.True(Bond().IsChecked);
             Assert.True(Entry_("cust.keepFields").IsChecked);
+            Assert.Equal(Text.T("cust.kept.tip"), Bond().ToolTip);
             Click(Entry_("cust.keepFields"), MenuItem.ClickEvent);
             Assert.False(Bond().IsChecked);
+
+            // Half the width, left of that box; a pinned section keeps the width it has.
+            Assert.Equal(Text.T("cust.half"), Half().ToolTip);
+            Click(Half(), Button.ClickEvent);
+            Assert.EndsWith("0/2", Spot(spec, "C"));
+            Assert.True(Entry_("cust.half").IsChecked);
+            Click(Pin(), Button.ClickEvent);
+            Assert.False(Half().IsEnabled);
+            Assert.Equal(Text.T("cust.half.held"), Half().ToolTip);
+            Click(Pin(), Button.ClickEvent);
+            Click(Half(), Button.ClickEvent);
+            Assert.EndsWith("0/1", Spot(spec, "C"));
         });
 
         private static void Down(DependencyObject node, List<DependencyObject> into)

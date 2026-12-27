@@ -6,6 +6,29 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.8] - 2026-12-27
+
+Sections can be put around a pinned one again, and half the width is one click. The settings action stays 1.1.0 and the
+host block is unchanged.
+
+### Added
+
+- **Half width in the corner.** A button left of the box that keeps a section's fields gives the section half the width
+  and takes it back, as the menu's entry does. It is greyed for a pinned section, which keeps its width.
+
+### Changed
+
+- **Around a pinned section.** A section dropped above a pinned one, or under the section above its line, goes beside the
+  pinned one, into the column nearest to the drop. On an edge where the next column is taken, it goes on top of that
+  column. The pinned one keeps its line, its column and its width.
+- **The box that keeps a section's fields** has a shorter tooltip.
+- **A `path` field declared for a file (`files`)** has the browse button only. The button that opens the folder stays on
+  the other path fields.
+
+### Fixed
+
+- **Thrown below the pinned line.** A section dropped under the one above a pinned line ended up below that whole line.
+
 ## [3.8.7] - 2026-12-27
 
 A section dropped above a pinned one no longer slips out of sight. The settings action stays 1.1.0 and the host block is

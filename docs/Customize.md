@@ -61,10 +61,11 @@ fields and the window's size stay the user's.
 - **Messages, Help, Log and About** take fields and sections too, above what they show themselves. A switch moved to
   About goes among the switches there, which can be sorted. A message text stays on Messages, and a `template` field
   of another page does not go there.
-- **A section of half the width** (*Half width* in its menu, ticked too while others stand beside it) leaves the other half
+- **A section of half the width** (the half-filled frame in its top right corner, or *Half width* in its menu; on too while
+  others stand beside it) leaves the other half
   of its line empty when it is by itself there. A section taken away from another keeps that width, and so does the one
   left behind, so halves can stand one under the other. Another section dropped on the empty half goes there; the section
-  itself, dropped there, changes sides. The tick taken off, it gets a whole line.
+  itself, dropped there, changes sides. Turned off, it gets a whole line. A pinned section keeps the width it has.
 - **A pinned section** keeps its place and has no handle. The pin in the top right corner of its frame pins it where it
   is, *Pin to the top* and *Pin to the bottom* in the heading's menu at an end of the page. The pin is coloured while
   the section is pinned, wherever; a click on it, or on the ticked entry of the menu, lets go of it.
@@ -73,10 +74,12 @@ fields and the window's size stay the user's.
     a heading included. Several at one end stand in the order the page has them in.
   - Pinned where it is, it stays on its line, the third say, and the other sections go around it.
   - Only the section clicked is pinned. The sections beside it can still be moved, or pinned themselves, and it keeps
-    its column and its width when they go: the column they leave stays empty and takes a section dropped there. Where no
-    column is empty, nothing goes beside it, and nothing goes above it in its column. A section
-    dropped where it cannot go stays where it was; the pointer says so during the drag. Outside the customise mode an empty column
-    is just room.
+    its column and its width when they go: the column they leave stays empty and takes a section dropped there. Outside
+    the customise mode an empty column is just room.
+  - Other sections can be put beside it and under it. Where the column beside it is taken, the dropped one goes on top of
+    that column. Dropped above it, or under the section above its line, a section goes beside it as well, into the column
+    nearest to the drop, for the pinned one does not make room. Beside one of the whole width there is no column: a
+    section dropped where it cannot go stays where it was, and the pointer says so during the drag.
   - Pinned to an end of the page, it takes the sections beside it along, not pinned; one of them pinned elsewhere stays,
     and it goes there alone.
   - Its fields can still be moved, out of it as well. Without any it stays, its heading alone, and takes a field dropped
@@ -84,7 +87,7 @@ fields and the window's size stay the user's.
   - Let go of, a section from an end goes back to where it stood before; one pinned where it was stays there.
     *Reset this section* brings back what the extension declares. Undo works as for every change.
   - The pages the window draws itself (Messages, Log, Help, About) have no pins.
-- **A section that keeps its fields** has the box in the top right corner of its frame ticked. Its fields can be sorted within it, but none
+- **A section that keeps its fields** has the box beside the pin in the corner of its frame ticked. Its fields can be sorted within it, but none
   leaves it and no other field joins it: not by a drop, a step with Alt+Up or Alt+Down, *Move to page* or *Move to
   section*. The section itself moves as before, with all its fields, to another place or another page. The
   box turns it on and off, and so does *Keep its fields in it* in the heading's menu; the extension can declare it on by itself
