@@ -164,14 +164,13 @@ namespace UIFramework.Tests
             Assert.Equal("en", (string)declared["language"]);
 
             var pages = (JObject)declared["pages"];
-            Assert.Equal(new[] { "game", "extra", "about" }, pages.Properties().Select(p => p.Name).ToArray());
+            Assert.Equal(new[] { "game", "extra" }, pages.Properties().Select(p => p.Name).ToArray());
             Assert.Equal(0, (int)pages["game"]["order"]);
             Assert.Equal(10, (int)pages["extra"]["order"]);
             Assert.False((bool)pages["game"]["hidden"]);
             Assert.NotNull((string)pages["game"]["name"]);
             Assert.NotNull((string)pages["game"]["icon"]);
-            Assert.Null(pages["about"]["order"]);    // the foot of the rail is not sorted
-            Assert.Null(pages["about"]["hidden"]);   // and About cannot be hidden
+            Assert.Null(pages["about"]);             // it stays as declared
             Assert.Null(pages["game"]["group"]);     // this window has no groups
             Assert.Null(declared["groups"]);
 
@@ -265,7 +264,7 @@ namespace UIFramework.Tests
             Assert.Equal(@"{""name"":""More"",""folded"":false}", declared["groups"]["more"].ToString(Newtonsoft.Json.Formatting.None));
             Assert.Equal("", (string)declared["pages"]["game"]["group"]);
             Assert.Equal("more", (string)declared["pages"]["extra"]["group"]);
-            Assert.Null(declared["pages"]["about"]["group"]);
+            Assert.Null(declared["pages"]["about"]);
         }
 
         [Fact]

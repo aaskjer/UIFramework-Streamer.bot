@@ -6,6 +6,18 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.9] - 2026-12-27
+
+The About page is fixed. The settings action stays 1.1.0 and the host block is unchanged.
+
+### Changed
+
+- **About stays as the project declares it.** In the customise mode nothing on it can be moved, renamed or hidden, a
+  project's own switch included, no field or section goes there, and its entry in the rail has no menu. What the layout
+  file says about it is not read: a field that had been moved onto it or off it is back where the project puts it. This
+  takes back what 3.8.5 allowed; Messages, Help and Log still take fields.
+- **`uiframework.layout.default.json`** does not list About any more.
+
 ## [3.8.8] - 2026-12-27
 
 Sections can be put around a pinned one again, and half the width is one click. The settings action stays 1.1.0 and the

@@ -118,6 +118,65 @@ namespace UIFramework.Tests
         });
 
         [Fact]
+        public void About_stays_as_the_project_declares_it() => Sta(() =>
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UIFramework.Tests", "about-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                Schema schema = Schema.Parse(@"{ ""host"": ""demo"", ""settings"": [
+                    { ""key"": ""debug"", ""default"": false, ""page"": ""about"", ""label"": ""Show debug"" },
+                    { ""key"": ""trace"", ""default"": false, ""page"": ""game"", ""label"": ""Trace"" },
+                    { ""key"": ""name"", ""default"": """", ""page"": ""about"", ""section"": ""You"", ""label"": ""Name"" },
+                    { ""key"": ""bet"", ""default"": 5, ""page"": ""game"", ""section"": ""Table"" }, { ""key"": ""win"", ""default"": 5, ""page"": ""game"", ""section"": ""Table"" } ],
+                    ""window"": { ""title"": ""Demo"", ""pages"": [ ""game"", { ""id"": ""about"", ""title"": ""About"", ""fields"": [ ""trace"" ] } ] } }");
+                // As an earlier version could leave the file: moved out of About, into it, renamed, hidden.
+                void Write() => System.IO.File.WriteAllText(new LayoutFile(System.IO.Path.Combine(folder, "settings.json")).Path, @"{
+                    ""pages"": { ""about"": { ""title"": ""Other"", ""icon"": ""dice"", ""hidden"": true } },
+                    ""fields"": { ""debug"": { ""page"": ""game"", ""label"": ""Changed"" }, ""trace"": { ""page"": ""game"", ""hidden"": true }, ""name"": { ""hidden"": true, ""section"": """" },
+                        ""bet"": { ""page"": ""about"", ""section"": ""You"", ""order"": 90, ""label"": ""My bet"" } },
+                    ""sections"": { ""about"": { ""You"": { ""title"": ""Me"", ""half"": true } } } }");
+                foreach (bool customizing in new[] { false, true })
+                {
+                    WindowSpec spec = Entry.SpecFor(schema, System.IO.Path.Combine(folder, "settings.json"));
+                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(spec.Layout?.Path ?? new LayoutFile(spec.SettingsPath).Path));
+                    Write();
+                    spec.Layout = null;
+                    spec.Customizing = customizing;
+                    Entry.Prepare(spec, schema);
+                    Setting Of(string key) => spec.ResolvedSettings.First(s => s.Key == key);
+                    PageSpec about = spec.Pages.Single(p => p.Id == "about");
+                    Assert.Equal(("About", false), (about.Title, about.Hidden));
+                    Assert.Equal(new[] { "about", "about", "about", "game" }, new[] { "debug", "trace", "name", "bet" }.Select(k => Of(k).Page));
+                    Assert.Equal(("Show debug", false, false), (Of("debug").Label, Of("trace").Hidden, Of("name").Hidden));
+                    Assert.Equal("You", Of("name").Section);
+                    // The one that had gone there is home again, with the name the user gave it.
+                    Assert.Equal(("Table", "My bet"), (Of("bet").Section, Of("bet").Label));
+
+                    PageContext ctx = Entry.ContextFor(spec, new Newtonsoft.Json.Linq.JObject(), new WindowParts(), new QuietLog(), null);
+                    UIElement page = about.Build(ctx);
+                    CheckBox debug = Find<CheckBox>(page).Single(b => AutomationProperties.GetName(b) == "Show debug");
+                    Assert.Equal(!customizing, debug.IsEnabled);
+                    Assert.DoesNotContain(Find<Border>(page), b => b.ContextMenu != null || b.AllowDrop);
+                    Assert.DoesNotContain(Find<StackPanel>(page), p => p.AllowDrop);
+                    if (!customizing)
+                        continue;
+                    // No menu, no drop on its entry in the rail; the other pages have theirs.
+                    var item = new Border();
+                    Customize.AttachRail(ctx, about, item, () => []);
+                    Assert.True(item.ContextMenu == null && !item.AllowDrop);
+                    Customize.AttachRail(ctx, spec.Pages.Single(p => p.Id == "game"), item, () => []);
+                    Assert.True(item.ContextMenu != null && item.AllowDrop);
+                    // What had put the field there is out of the file, so it can be sorted at home.
+                    Assert.Equal(new[] { "label" }, ((Newtonsoft.Json.Linq.JObject)spec.Layout.Root["fields"]["bet"]).Properties().Select(p => p.Name));
+                    Assert.Null(LayoutDefault.Of(spec, null)["pages"]["about"]);
+                    Assert.Null(LayoutDefault.Of(spec, null)["fields"]["debug"]);
+                }
+            }
+            finally { System.IO.Directory.Delete(folder, true); }
+        });
+
+        [Fact]
         public void The_projects_links_share_lines_beside_its_sections() => Sta(() =>
         {
             PageContext ctx = Context(Bsa);

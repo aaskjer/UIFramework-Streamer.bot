@@ -15,6 +15,9 @@ namespace UIFramework;
 /// </summary>
 public static class Resolve
 {
+    /// <summary>The About page. It is as the project declares it: nothing the user's layout says about it counts.</summary>
+    internal const string AboutId = "about";
+
     // The group at the foot of the rail, in this order whatever order the game declares them in: how to play, what
     // happened, who made it.
     private static readonly string[] TrailingPages = ["help", "log", "sblog", "about"];
@@ -43,6 +46,26 @@ public static class Resolve
         // what places a field the user never placed on a page the user sorted.
         var declaredOrder = new Dictionary<string, int>(StringComparer.Ordinal);
         var placedByUser = new HashSet<string>(StringComparer.Ordinal);
+        // Where the project puts each field: the first page that claims it, else the one it names. A field of the About
+        // page is nothing of the user's layout, and one the layout had put there is back where the project has it.
+        var ofAbout = new HashSet<string>(schema.Settings.Where(s => s.Page == AboutId).Select(s => s.Key), StringComparer.Ordinal);
+        foreach (SpecPage page in spec.SpecPages.AsEnumerable().Reverse())
+            foreach (string key in page.Fields.Concat(page.Tabs.SelectMany(t => t.Fields)).SelectMany(pattern => Match(pattern, schema.Settings)).Select(s => s.Key))
+                if (page.Id == AboutId)
+                    ofAbout.Add(key);
+                else
+                    ofAbout.Remove(key);
+        if (customizing && layout != null)
+            // The file is written in the mode: the field can be placed anew then.
+            foreach (Setting stray in schema.Settings.Where(s => !ofAbout.Contains(s.Key) && layout.Field(s.Key)?.Page == AboutId))
+                foreach (string property in new[] { "page", "tab", "section", "order", "row", "half" })
+                    layout.SetField(stray.Key, property, null);
+        LayoutField UserField(string key)
+        {
+            LayoutField its = ofAbout.Contains(key) ? null : layout?.Field(key);
+            return its?.Page == AboutId ? new LayoutField { Label = its.Label, Hidden = its.Hidden, Style = its.Style } : its;
+        }
+
         foreach (Setting declared in schema.Settings)
         {
             // A known key declared as another kind of value is most likely the game's own idea under a taken name:
@@ -123,7 +146,7 @@ public static class Resolve
                 hiddenByGame.Add(setting.Key);
             // The user's layout has the last word on where a field sits and what it is called. A section it names
             // by a name the game declared reads in the window's language, as the game's own sections do.
-            LayoutField mine = layout?.Field(setting.Key);
+            LayoutField mine = UserField(setting.Key);
             // "" is no section: the user put the field among those before the first heading.
             bool headless = mine?.Section is { Length: 0 };
             setting.SectionId = headless ? null : mine?.Section ?? declaredSection;
@@ -239,7 +262,7 @@ public static class Resolve
             if (!claimedByWindow.ContainsKey(setting.Key))
                 claimedByWindow[setting.Key] = page.Id;
             // The user's layout has the last word: a field the user moved to another page stays there.
-            string moved = layout?.Field(setting.Key)?.Page;
+            string moved = UserField(setting.Key)?.Page;
             if (moved != null && moved != page.Id)
                 return;
             claimed.Add(setting.Key);
@@ -362,7 +385,7 @@ public static class Resolve
         // The tab it ends up on: the one the user's layout names, where the page has it, else the project's.
         string TabOf(string key, string pageId)
         {
-            string byUser = layout?.Field(key)?.Tab;
+            string byUser = UserField(key)?.Tab;
             return byUser != null && pageId != null && pageTabs.TryGetValue(pageId, out List<SpecTab> tabs) && tabs.Any(t => t.Id == byUser) ? byUser : DeclaredTabOf(key, pageId);
         }
         CheckSplitSections(spec, asDeclared, claimedByWindow, DeclaredTabOf);
@@ -397,7 +420,7 @@ public static class Resolve
         // file is a line of its own all the same.
         string RowOf(Setting setting, string tab)
         {
-            LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, tab, setting.SectionId);
+            LayoutSection its = setting.SectionId == null || setting.Page == AboutId ? null : layout?.SectionOf(setting.Page, tab, setting.SectionId);
             return its?.Row ?? (its?.OwnLine == true ? null : spec.DeclaredRowOf(setting.SectionId, setting.Page, tab));
         }
         // A field the user never placed on a page the user sorted: by the page the field ends up on, hidden ones
@@ -414,7 +437,7 @@ public static class Resolve
             foreach (Setting setting in pair.Value)
                 setting.TabId = TabOf(setting.Key, pair.Key);
         // A tab a field names that the page it is declared on does not have: most likely a slip of the pen.
-        foreach (Setting setting in settings.Where(s => s.Tab != null && !s.Hidden && layout?.Field(s.Key)?.Page == null && pageFields.ContainsKey(s.Page ?? "")))
+        foreach (Setting setting in settings.Where(s => s.Tab != null && !s.Hidden && UserField(s.Key)?.Page == null && pageFields.ContainsKey(s.Page ?? "")))
         {
             if (!pageTabs.TryGetValue(setting.Page, out List<SpecTab> tabs))
                 spec.Problems.Add($"'{setting.Key}' names the tab '{setting.Tab}', but its page '{setting.Page}' has no tabs; the tab is not read.");
@@ -439,7 +462,7 @@ public static class Resolve
                 layout.SectionToTabs(named.Key.Page, named.Key.Id, named.Select(s => s.TabId));
         foreach (Setting setting in settings)
         {
-            LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
+            LayoutSection its = setting.SectionId == null || setting.Page == AboutId ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
             setting.SectionRow = RowOf(setting, setting.TabId);
             // A row in the file says whether the section stands under another; without one, the project does.
             setting.SectionHalf = its?.Half == true;
@@ -531,8 +554,8 @@ public static class Resolve
         spec.Pages.Clear();
         foreach (SpecPage page in pageOrder)
         {
-            LayoutPage userPage = layout?.Page(page.Id);
-            bool hidden = userPage?.Hidden == true && page.Id != "about";
+            LayoutPage userPage = page.Id == AboutId ? null : layout?.Page(page.Id);
+            bool hidden = userPage?.Hidden == true;
             if (hidden && !customizing)
                 continue;
             // The conventions' title for the id where it is a translation: a language without page titles of its own
