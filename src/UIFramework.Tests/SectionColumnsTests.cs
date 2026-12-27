@@ -134,12 +134,12 @@ namespace UIFramework.Tests
             Again(spec, schema);
             Assert.Equal("Announcement|Role Twitch\nRole Assign\nRole YouTube", Shape(spec));
 
-            // Off to another page: what is left of one column is lines of their own.
+            // Off to another page: what is left stays one column of half the width.
             Report(spec, schema);
             Assert.True(Customize.MoveSectionToPage(Context(spec), "p", "a1", "q"));
             Again(spec, schema);
-            Assert.Equal("Role Assign\nRole Twitch\nRole YouTube", Shape(spec));
-            Assert.Null(spec.Layout.Root["sections"]?["p"]);
+            Assert.Equal("Role Assign/Role Twitch\nRole YouTube", Shape(spec));
+            Assert.All(new[] { "Role Assign", "Role Twitch" }, id => Assert.True(spec.Layout.SectionOf("p", id).Half));
         });
 
         [Fact]
