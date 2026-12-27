@@ -54,6 +54,9 @@ public sealed class PageContext
     /// <summary>Rebuilds the window's content in place on the given page (null: the current one), after a layout change.</summary>
     public Action<string> Reopen { get; internal set; }
 
+    /// <summary>Whether the customise mode's menus are filled only as they open (the window).</summary>
+    internal bool MenusOnDemand;
+
     /// <summary>The page in front, by its id: where the customise mode's undo takes the window back to.</summary>
     internal Func<string> PageInFront;
 

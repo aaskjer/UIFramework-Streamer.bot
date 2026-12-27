@@ -303,6 +303,9 @@ public sealed class Setting
     /// <summary>For a section pinned where it is: the line of its page (of its tab) it stays on, counted from 0; null
     /// while nothing has moved there. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     public int? SectionAt;
+    /// <summary>For a pinned section: the column of its line it stands in, how many columns that line has and how many
+    /// sections may stand above it in its column. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    internal int? SectionColumn, SectionColumns, SectionDepth;
     /// <summary>No setting, but the place of a section without fields that a pin keeps on its page. Filled in by
     /// <see cref="Resolve"/>.</summary>
     internal bool Stub;

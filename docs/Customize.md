@@ -68,7 +68,12 @@ fields and the window's size stay the user's.
     end of the page, reached by scrolling, when it is longer. At the top it stands above everything, the fields without
     a heading included. Several at one end stand in the order the page has them in.
   - Pinned where it is, it stays on its line, the third say, and the other sections go around it.
-  - Nothing goes beside it. A section that shares a line with it is held along with it, so its width stays too.
+  - Only the section clicked is pinned. The sections beside it can still be moved, or pinned themselves, and it keeps
+    its column and its width when they go: the column they leave stays empty and takes a section dropped there. Where no
+    column is empty, nothing goes beside it, and nothing goes above it in its column. Outside the customise mode an empty column
+    is just room.
+  - Pinned to an end of the page, it takes the sections beside it along, not pinned; one of them pinned elsewhere stays,
+    and it goes there alone.
   - Its fields can still be moved, out of it as well. Without any it stays, its heading alone, and takes a field dropped
     on it. Let go of, it is removed then.
   - Let go of, a section from an end goes back to where it stood before; one pinned where it was stays there.
@@ -248,6 +253,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `sections.<page>.<name>.keepFields` | `true`: the section's fields stay in it in the customise mode and no other field joins it; `false`: they move freely where the extension declares otherwise. Left out: as declared |
 | `sections.<page>.<name>.pin`   | `"top"`, `"bottom"` or `"here"`: the section is pinned to that end of the page (of its tab), or to the line in `at`; `"none"`: the user let go of one the extension pins. Left out: as declared |
 | `sections.<page>.<name>.at`    | for `"pin": "here"`: the line of sections it stays on, counted from 0, the fields before the first heading being a line too |
+| `sections.<page>.<name>.column`, `.columns`, `.depth` | for a pinned section beside others: the column it stands in, counted from 0, how many columns its line keeps, and how many sections may stand above it in its column. Left out: as the line is |
 | `sections.<page>.<name>.order` | for a section without fields that a pin keeps: its place among the page's fields |
 | `fields.<key>.style`, `sections.<page>.<name>.style` | how the label or the heading is written: `bold`, `italic`, `underline`, `strikethrough`, or several in one text (`"bold italic"`); `""`: as usual, where the extension gives it a style. Left out: as declared |
 | `fields.<key>.half`            | `true`: the field takes half the width of its line, with nothing beside it; two such fields one after the other share a line, one with `"row": ""` has its line alone. `false`: a number with no other number beside it, half the width by itself, takes the whole line. Not taken while the field shares a row with others |

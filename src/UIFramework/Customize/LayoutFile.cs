@@ -473,6 +473,9 @@ public sealed class LayoutFile
             KeepFields = Bool(e, "keepFields"),
             Pin = Str(e, "pin"),
             At = Int(e, "at"),
+            Column = Int(e, "column"),
+            Columns = Int(e, "columns"),
+            Depth = Int(e, "depth"),
             Order = Int(e, "order"),
             Style = Str(e, "style")
         };
@@ -528,7 +531,7 @@ public sealed class LayoutFile
     /// The file is not written here.</summary>
     public void ResetSection(string page, string tab, string id)
     {
-        string[] properties = ["row", "under", "title", "keepFields", "pin", "at", "order", "style"];
+        string[] properties = ["row", "under", "title", "keepFields", "pin", "at", "column", "columns", "depth", "order", "style"];
         foreach (string property in properties)
         {
             SetSection(page, tab, id, property, null);
@@ -642,6 +645,9 @@ public sealed class LayoutSection
     /// <summary>At: the line a section pinned where it is stays on, counted from 0. Order: the place of a section whose
     /// fields are all gone, as a field's order.</summary>
     public int? At, Order;
+    /// <summary>For a pinned section beside others: the column it stands in, counted from 0, how many columns its line
+    /// has, and how many sections may stand above it in its column.</summary>
+    public int? Column, Columns, Depth;
     /// <summary>How the heading is written (<see cref="LabelStyle"/>), "" for as usual where the extension gives it a style.
     /// Null leaves it as declared.</summary>
     public string Style;

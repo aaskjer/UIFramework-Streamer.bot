@@ -476,9 +476,9 @@ window is, and at the end of a page longer than it), to the top, or to the line 
 ```
 
 `pin` is `"top"`, `"bottom"` or `"here"`; in the schema `{ "name": "Help And Links", "page": "home", "pin": "bottom" }`.
-`page` and `tab` keep it to one section of that name, as for `row`. Nothing the user moves pushes it away; A click on its
-pin in the customise mode frees it (docs/Customize.md). Sections on one `row` are pinned together: declare it for one of
-them. A name no setting declares, another word, or a page the framework draws is listed under the red "i". From 3.8.5;
+`page` and `tab` keep it to one section of that name, as for `row`. Nothing the user moves pushes it away; a click on its
+pin in the customise mode frees it (docs/Customize.md). The sections on its `row` go along to that end of the page, but only
+the one declared is pinned: the user can move the others away, and it keeps its width. A name no setting declares, another word, or a page the framework draws is listed under the red "i". From 3.8.5;
 an older window shows the section where it is declared.
 
 A heading takes a `style` as a setting's label does (`bold`, `italic`, `underline`, `strikethrough`, or several):

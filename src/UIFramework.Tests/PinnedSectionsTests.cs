@@ -193,33 +193,127 @@ namespace UIFramework.Tests
             Assert.DoesNotContain("B[", Shape(spec));
         });
 
+        /// <summary>Where a section of the page p stands: line, column, how many columns that line has.</summary>
+        private static string Spot(WindowSpec spec, string section)
+        {
+            SectionRun run = SchemaPage.Runs(spec.ResolvedSettings.Where(s => s.Page == "p" && (spec.Customizing || !s.Hidden)).OrderBy(s => s.Order)).Single(r => r.Id == section);
+            return run.Line + " " + run.Column + "/" + run.Columns;
+        }
+
         [Fact]
-        public void A_pinned_section_keeps_its_width_when_the_one_beside_it_is_empty() => Sta(() =>
+        public void Only_the_section_clicked_is_pinned_and_it_keeps_its_column_and_width() => Sta(() =>
         {
             var spec = Window(out var schema);
-            Assert.True(Customize.SideSection(Context(spec), "p", "d1", false));
+            // A | B over C, as a tall section with two beside it.
+            Customize.PlaceSection(Context(spec), "p", "b1", "a1", false, true);
+            Again(spec, schema);
+            Customize.StackSection(Context(spec), "p", "c1", "b1", false);
+            Again(spec, schema);
+            Assert.True(Customize.PinSection(Context(spec), "p", "b1", "here"));
+            Again(spec, schema);
+            string line = "-[h1 h2] ; A[a1 a2] | B[b1 b2] | C[c1] ; D[d1]";
+            Assert.Equal(line, Shape(spec));
+            Assert.Equal("B", string.Join(" ", spec.ResolvedSettings.Where(s => s.SectionPin != null).Select(s => s.SectionId).Distinct()));
+            Assert.Equal("1 1/2", Spot(spec, "B"));
+
+            // Its neighbours may go, and leave their place empty.
+            Assert.False(Customize.StackSection(Context(spec), "p", "b1", "a1", true));
+            Assert.True(Customize.StepSection(Context(spec), "p", "a1", 1));
+            Again(spec, schema);
+            Assert.Equal("1 1/2", Spot(spec, "B"));
+            Assert.True(Customize.StepSection(Context(spec), "p", "c1", 1));
+            Again(spec, schema);
+            Assert.Equal("-[h1 h2] ; B[b1 b2] ; C[c1] ; A[a1 a2] ; D[d1]", Shape(spec));
+            Assert.Equal("1 1/2", Spot(spec, "B"));
+            Again(spec, schema, false);
+            Assert.Equal("1 1/2", Spot(spec, "B"));
+            var grid = Assert.IsType<Grid>(((StackPanel)((ScrollViewer)Page(spec, Context(spec))).Content).Children.OfType<Grid>().Last());
+            Assert.Equal(2, grid.Children.Count);
+            Again(spec, schema, true);
+
+            // The empty column takes one section, whichever side it is dropped on; a second finds no room.
+            Assert.True(Customize.PlaceSection(Context(spec), "p", "d1", "b1", false, true));
+            Again(spec, schema);
+            Assert.Equal("-[h1 h2] ; D[d1] | B[b1 b2] ; C[c1] ; A[a1 a2]", Shape(spec));
+            Assert.Equal("1 1/2", Spot(spec, "B"));
+            Assert.False(Customize.PlaceSection(Context(spec), "p", "c1", "b1", true, true));
+            Assert.False(Customize.SideSection(Context(spec), "p", "c1", false));
+            // Under it there is room, not above it.
+            Assert.True(Customize.StackSection(Context(spec), "p", "c1", "b1", false));
+            Again(spec, schema);
+            Assert.Equal("-[h1 h2] ; D[d1] | B[b1 b2] | C[c1] ; A[a1 a2]", Shape(spec));
+            Customize.StackSection(Context(spec), "p", "a1", "b1", true);
+            Again(spec, schema);
+            Assert.Equal("1 1/2", Spot(spec, "B"));
+            Assert.StartsWith("-[h1 h2] ; D[d1] | B[b1 b2] | C[c1]", Shape(spec));
+
+            // Let go of alone, it takes the whole line again.
+            Customize.StepSection(Context(spec), "p", "c1", 1);
+            Again(spec, schema);
+            Customize.StepSection(Context(spec), "p", "d1", 1);
+            Again(spec, schema);
+            Assert.True(Customize.PinSection(Context(spec), "p", "b1", null));
+            Again(spec, schema);
+            Assert.EndsWith("/1", Spot(spec, "B"));
+            Assert.Null(spec.Layout.SectionOf("p", "B")?.Columns);
+        });
+
+        [Fact]
+        public void A_pinned_section_keeps_its_width_when_the_one_beside_it_is_empty_or_hidden() => Sta(() =>
+        {
+            foreach (string pin in new[] { "here", "top", "bottom" })
+            {
+                var spec = Window(out var schema);
+                Customize.SideSection(Context(spec), "p", "d1", false);
+                Again(spec, schema);
+                Customize.PinSection(Context(spec), "p", "d1", pin);
+                Again(spec, schema);
+                Assert.EndsWith(" 1/2", Spot(spec, "D"));
+                spec.Layout.SetField("c1", "hidden", true);
+                Again(spec, schema, false);
+                Assert.DoesNotContain("C[", Shape(spec));
+                Assert.EndsWith(" 1/2", Spot(spec, "D"));
+                spec.Layout.SetField("c1", "hidden", null);
+                Again(spec, schema, true);
+                // Its only field goes to another section, or to another page.
+                if (pin == "here")
+                    Field(spec, schema, "p", "c1", "a1", false, false);
+                else
+                {
+                    typeof(Customize).GetMethod("MoveToPage", BindingFlags.NonPublic | BindingFlags.Static)
+                        .Invoke(null, new object[] { Context(spec), spec.ResolvedSettings.First(s => s.Key == "c1"), "q", null });
+                    Again(spec, schema);
+                }
+                Assert.DoesNotContain("C[", Shape(spec));
+                Assert.EndsWith(" 1/2", Spot(spec, "D"));
+                // The pinned one without a field stays as well.
+                Field(spec, schema, "p", "d1", "a1", false, false);
+                Assert.Contains("D[]", Shape(spec));
+                Assert.EndsWith(" 1/2", Spot(spec, "D"));
+            }
+        });
+
+        [Fact]
+        public void Two_sections_of_a_line_have_pins_of_their_own() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            Customize.SideSection(Context(spec), "p", "d1", false);
+            Again(spec, schema);
+            Customize.PinSection(Context(spec), "p", "c1", "here");
             Again(spec, schema);
             Assert.True(Customize.PinSection(Context(spec), "p", "d1", "here"));
             Again(spec, schema);
-            Assert.Equal("-[h1 h2] ; A[a1 a2] ; B[b1 b2] ; C[c1] | D[d1]", Shape(spec));
-            Assert.False(Customize.SideSection(Context(spec), "p", "c1", true));
-            Assert.False(Customize.PlaceSection(Context(spec), "p", "a1", "c1", true, true));
-            Field(spec, schema, "p", "c1", "a1", false, false);
-            Assert.Equal("-[h1 h2] ; A[a1 c1 a2] ; B[b1 b2] ; C[] | D[d1]", Shape(spec));
-            // To another page as well.
-            typeof(Customize).GetMethod("MoveToPage", BindingFlags.NonPublic | BindingFlags.Static)
-                .Invoke(null, new object[] { Context(spec), spec.ResolvedSettings.First(s => s.Key == "d1"), "q", null });
+            Assert.False(Customize.StepSection(Context(spec), "p", "d1", 1));
+            Assert.True(Customize.PinSection(Context(spec), "p", "c1", null));
             Again(spec, schema);
-            Assert.Equal("-[h1 h2] ; A[a1 c1 a2] ; B[b1 b2] ; C[] | D[]", Shape(spec));
-            // A hidden field leaves the line as wide outside the mode.
-            spec.Layout.ResetLayout();
+            Assert.Equal("here", spec.Layout.SectionOf("p", "D").Pin);
+            Assert.Equal("3 1/2", Spot(spec, "D"));
+            // To an end of the page, away from one that stays.
+            Assert.True(Customize.PinSection(Context(spec), "p", "c1", "top"));
             Again(spec, schema);
-            Customize.SideSection(Context(spec), "p", "d1", false);
-            Again(spec, schema);
-            Customize.PinSection(Context(spec), "p", "d1", "here");
-            spec.Layout.SetField("c1", "hidden", true);
-            Again(spec, schema, false);
-            Assert.Equal("-[h1 h2] ; A[a1 a2] ; B[b1 b2] ; C[] | D[d1]", Shape(spec));
+            Assert.Equal("C[c1] ; -[h1 h2] ; A[a1 a2] ; D[d1] ; B[b1 b2]", Shape(spec));
+            Assert.Equal("3 1/2", Spot(spec, "D"));
+            Assert.Equal("0 0/1", Spot(spec, "C"));
         });
 
         [Fact]
@@ -427,7 +521,7 @@ namespace UIFramework.Tests
                     var lines = Lines();
                     int at = Array.FindIndex(lines, l => l.Split('|').Any(s => s.Trim().StartsWith(section + "[")));
                     Assert.True(at >= 0, "seed " + seed + ": " + section + " is gone from " + Shape(spec));
-                    return (fromTop ? at : lines.Length - 1 - at) + ":" + string.Join("|", lines[at].Split('|').Select(s => s.Trim()[0]));
+                    return (fromTop ? at : lines.Length - 1 - at) + ":" + Spot(spec, section).Split(' ')[1];
                 }
                 bool bottom = seed % 5 != 0;
                 string a = At("A", true), d = At("D", !bottom);
@@ -461,6 +555,22 @@ namespace UIFramework.Tests
                     Again(spec, schema, true);
                 }
             }
+        });
+
+        [Fact]
+        public void In_the_window_a_menu_is_filled_as_it_opens() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            var ctx = Context(spec);
+            typeof(PageContext).GetField("MenusOnDemand", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(ctx, true);
+            var all = new List<DependencyObject>();
+            Down(Page(spec, ctx), all);
+            Border frame = all.OfType<Border>().First(b => b.Tag as string == "a1");
+            Assert.Empty(frame.ContextMenu.Items);
+            var opening = (ContextMenuEventArgs)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ContextMenuEventArgs));
+            opening.RoutedEvent = FrameworkElement.ContextMenuOpeningEvent;
+            frame.RaiseEvent(opening);
+            Assert.Contains(frame.ContextMenu.Items.OfType<MenuItem>(), m => (string)m.Header == Text.T("cust.rename"));
         });
 
         [Fact]

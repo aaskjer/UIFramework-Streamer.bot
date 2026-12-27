@@ -487,7 +487,8 @@ public sealed class Shell
                 Hooks = _hooks,
                 Fields = new Fields(parts, settings, defaults, url => Web.OpenUrl(url, _log, _spec.LogPrefix)),
                 RefreshPage = parts.Refresh,
-                LiveSettings = () => settings
+                LiveSettings = () => settings,
+                MenusOnDemand = true
             };
             var changeListeners = new List<Action>();
             ctx.OnAnyChange = changeListeners.Add;
