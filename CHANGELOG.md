@@ -6,6 +6,28 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.6] - 2026-12-27
+
+Pinning a section no longer pins the ones beside it, and changes in the customise mode show several times faster. The
+settings action stays 1.1.0 and the host block is unchanged.
+
+### Added
+
+- **Sections of half the width.** *Half width* in a section's menu leaves the other half of its line empty. Taken away
+  from another, a section keeps the width it had beside it, and so does the one left behind; until now both filled the
+  line at once. Two halves can stand one under the other, on either side. The layout file keeps it in
+  `sections.<page>.<name>.half`.
+
+### Changed
+
+- **A pin holds one section.** The pin of a section held its whole line, and every pin on that line was coloured. Now only
+  the section clicked is pinned; those beside it can be moved, swapped or pinned themselves. The pinned one keeps its
+  column and its width when they go: the column they leave stays empty and takes a section dropped there. The layout
+  file keeps this in `sections.<page>.<name>.column`, `.columns` and `.depth`.
+- **A faster customise mode.** Every change (a pin, *Keep its fields in it*, a move) builds the window anew, and most of that
+  time went into the menus of all fields. A menu is now put together as it opens. In a window with some 340 fields
+  a change took about 5 seconds and now takes about 0.4.
+
 ## [3.8.5] - 2026-12-27
 
 Sections can be pinned, fields can stand under no heading again, and pills, chips, notes and the About page take more

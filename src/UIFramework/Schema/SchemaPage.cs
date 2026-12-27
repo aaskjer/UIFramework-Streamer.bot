@@ -23,6 +23,8 @@ public sealed class SectionRun
     /// <summary>On a line of sections side by side: it stands under the section before it, in that one's column.
     /// Never for the first section of a line, nor on a line of one column.</summary>
     public bool Under;
+    /// <summary>It keeps half the width with nothing beside it.</summary>
+    public bool Half;
     /// <summary>On a page with tabs: the tab its fields are on; null on a page without.</summary>
     public string Tab;
     /// <summary>Whether its fields stay in it in the customise mode (<see cref="Setting.SectionKeepsFields"/>).</summary>
@@ -33,11 +35,17 @@ public sealed class SectionRun
     public int? At;
     /// <summary>How its heading is written (<see cref="LabelStyle"/>).</summary>
     public string Style;
-    /// <summary>Whether it stands on a line with a pinned section, itself included: that line stays as it is.</summary>
-    public bool Held;
+    /// <summary>Whether it is pinned and stays where it is. The sections beside it are free to go.</summary>
+    public bool Held => Pin != null;
     /// <summary>Which line of sections it is on, counted from 0, and how many columns that line has: one for each
-    /// section there, but those under another.</summary>
+    /// section there, but those under another; as many as it had when a section on it was pinned, empty ones
+    /// included, and two where one of half the width stands by itself.</summary>
     public int Line, Columns = 1;
+    /// <summary>The column it stands in, counted from 0, and for a pinned section how many sections may stand above it
+    /// there.</summary>
+    public int Column, Depth;
+    /// <summary>The sections of its line, itself included.</summary>
+    public List<SectionRun> Shared;
     /// <summary>The fields under the heading, in the page's order.</summary>
     public readonly List<Setting> Fields = [];
 }
@@ -201,6 +209,10 @@ public static class SchemaPage
                         KeepsFields = headed && setting.SectionKeepsFields,
                         Pin = headed ? setting.SectionPin : null,
                         At = headed ? setting.SectionAt : null,
+                        Columns = headed && setting.SectionPin != null ? setting.SectionColumns ?? 1 : 1,
+                        Half = headed && setting.SectionHalf,
+                        Column = headed && (setting.SectionPin != null || setting.SectionHalf) ? setting.SectionColumn ?? 0 : 0,
+                        Depth = headed && setting.SectionPin != null ? setting.SectionDepth ?? 0 : 0,
                         Style = headed ? setting.SectionStyle : null
                     };
                     runs.Add(run);
@@ -223,30 +235,85 @@ public static class SchemaPage
         int line = -1;
         foreach (List<SectionRun> shared in lines)
         {
-            int columns = shared.Count(r => !r.Under);
-            foreach (SectionRun run in shared)
+            if (shared.Count(r => !r.Under) < 2 && !shared.Any(r => r.Half || (r.Held && r.Columns > 1)))
             {
-                if (columns < 2)
+                foreach (SectionRun run in shared)
                 {
                     run.Under = false;
-                    line++;
+                    run.Line = ++line;
+                    run.Shared = [run];
                 }
-                else if (run == shared[0])
-                    line++;
+                continue;
+            }
+            line++;
+            // A pinned section keeps its column, with an empty one beside it where another section has left.
+            // One of half the width has its side by itself only.
+            List<List<SectionRun>> stacks = ColumnsOf(shared);
+            int next = stacks.Count == 1 && !shared.Any(r => r.Held) && shared.First(r => r.Half).Column > 0 ? 1 : 0;
+            foreach (List<SectionRun> column in stacks)
+            {
+                int at = Math.Max(next, column.Where(r => r.Held).Select(r => r.Column).DefaultIfEmpty(0).Max());
+                for (int i = 0; i < column.Count; i++)
+                {
+                    column[i].Column = at;
+                    column[i].Depth = Math.Max(column[i].Depth, i);
+                }
+                next = at + 1;
+            }
+            int columns = Math.Max(next, shared.Where(r => r.Held).Select(r => r.Columns).DefaultIfEmpty(1).Max());
+            if (columns < 2)
+                columns = 2;
+            foreach (SectionRun run in shared)
+            {
                 run.Line = line;
-                run.Held = columns < 2 ? run.Pin != null : shared.Any(r => r.Pin != null);
-                run.Columns = Math.Max(1, columns);
+                run.Columns = columns;
+                run.Shared = shared;
             }
         }
         return runs;
     }
+
+    /// <summary>The columns of a line of sections, those one under the other together.</summary>
+    private static List<List<SectionRun>> ColumnsOf(List<SectionRun> line)
+    {
+        var columns = new List<List<SectionRun>>();
+        foreach (SectionRun run in line)
+        {
+            if (columns.Count == 0 || !run.Under)
+                columns.Add([]);
+            columns[columns.Count - 1].Add(run);
+        }
+        return columns;
+    }
+
+    /// <summary>Whether the pinned sections of a line, as it would be after a move, keep their column, their width and
+    /// their place in the column.</summary>
+    internal static bool Holds(List<SectionRun> line)
+    {
+        if (!line.Any(r => r.Held))
+            return true;
+        int next = 0;
+        foreach (List<SectionRun> column in ColumnsOf(line))
+        {
+            foreach (SectionRun run in column.Where(r => r.Held))
+            {
+                if (next > run.Column || column.IndexOf(run) > run.Depth)
+                    return false;
+                next = run.Column;
+            }
+            next++;
+        }
+        return next <= line.Where(r => r.Held).Max(r => r.Columns);
+    }
+
+    /// <summary>Where a line of sections is pinned: at an end of the page before the line one of them is on.</summary>
+    internal static string PinOf(List<SectionRun> line) => PinnedSection.Places.FirstOrDefault(pin => line.Any(r => r.Pin == pin));
 
     /// <summary>The lines of one tab's sections with the pinned ones in their places: those pinned to the top first,
     /// those pinned to the bottom last, each in the order they came in, and one pinned where it is on the line it was
     /// pinned on, with the others around it.</summary>
     internal static List<List<SectionRun>> Arrange(List<List<SectionRun>> lines)
     {
-        string PinOf(List<SectionRun> line) => line.Select(r => r.Pin).FirstOrDefault(p => p != null);
         if (lines.All(l => PinOf(l) == null))
             return lines;
         var tops = lines.Where(l => PinOf(l) == PinnedSection.Top).ToList();
@@ -412,16 +479,28 @@ public static class SchemaPage
         var beside = new List<FrameworkElement>();
         int sectionLine = -1;
         bool top = false;
+        List<SectionRun> inLine = null;
+        // The empty columns beside a section that keeps its width, up to a column.
+        void Gaps(int until)
+        {
+            while (beside.Count < until)
+                beside.Add(wrap != null ? Customize.EmptyColumn(ctx, inLine, beside.Count, pageId) : new Border());
+        }
         void EndLine()
         {
             if (beside.Count == 0)
                 return;
+            Gaps(inLine[0].Columns);
+            // An empty column starts where the sections beside it do.
+            double from = beside.SelectMany(b => b is DockPanel column ? column.Children.OfType<FrameworkElement>().Take(1) : [b]).Max(b => b.Margin.Top);
+            foreach (FrameworkElement empty in beside.Where(b => b is Border { Tag: null }))
+                empty.Margin = new Thickness(0, from, 0, 0);
             page.Children.Add(Ui.Columns(beside.ToArray()));
             beside.Clear();
         }
 
         List<SectionRun> runs = Runs(settings.Where(s => wrap != null || !s.Hidden).OrderBy(s => s.Order));
-        var bottomLines = new HashSet<int>(runs.Where(r => r.Pin == PinnedSection.Bottom).Select(r => r.Line));
+        var bottomLines = new HashSet<int>(runs.Where(r => PinOf(r.Shared) == PinnedSection.Bottom).Select(r => r.Line));
         foreach (SectionRun run in runs)
         {
             if (run.Line != sectionLine)
@@ -489,7 +568,11 @@ public static class SchemaPage
             if (run.Columns > 1 && run.Under && beside.Count > 0)
                 InColumn(beside, cell);
             else if (run.Columns > 1)
+            {
+                inLine = run.Shared;
+                Gaps(run.Column);
                 beside.Add(cell);
+            }
             else
                 page.Children.Add(cell);
         }

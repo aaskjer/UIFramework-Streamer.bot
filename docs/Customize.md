@@ -53,7 +53,7 @@ fields and the window's size stay the user's.
   columns (less than about 180 pixels each) shows the sections under each other until there is room again.
   Right-click the heading: *Rename* (a double click or F2 does the same), *Style*, *Move to page*, *Move up*, *Move down*, *Swap with*
   (one line at a time; out of a line it shares first), *Beside the section above* (in a column of its own at the
-  end of that line), *On a line of its own*, *Pin to the top*,
+  end of that line), *On a line of its own*, *Half width*, *Pin to the top*,
   *Pin to the bottom*, *Keep its fields in it*, *Reset this section*. The messages on the Messages page have no sections to move.
 - **Swap two fields or two sections** with *Swap with* in the menu, or by dropping one on the other with Ctrl held. Each
   takes the other's place: its section, its line and its width there. A section that keeps its fields swaps them only
@@ -61,6 +61,10 @@ fields and the window's size stay the user's.
 - **Messages, Help, Log and About** take fields and sections too, above what they show themselves. A switch moved to
   About goes among the switches there, which can be sorted. A message text stays on Messages, and a `template` field
   of another page does not go there.
+- **A section of half the width** (*Half width* in its menu, ticked too while others stand beside it) leaves the other half
+  of its line empty when it is by itself there. A section taken away from another keeps that width, and so does the one
+  left behind, so halves can stand one under the other. Another section dropped on the empty half goes there; the section
+  itself, dropped there, changes sides. The tick taken off, it gets a whole line.
 - **A pinned section** keeps its place and has no handle. The pin in the top right corner of its frame pins it where it
   is, *Pin to the top* and *Pin to the bottom* in the heading's menu at an end of the page. The pin is coloured while
   the section is pinned, wherever; a click on it, or on the ticked entry of the menu, lets go of it.
@@ -68,7 +72,12 @@ fields and the window's size stay the user's.
     end of the page, reached by scrolling, when it is longer. At the top it stands above everything, the fields without
     a heading included. Several at one end stand in the order the page has them in.
   - Pinned where it is, it stays on its line, the third say, and the other sections go around it.
-  - Nothing goes beside it. A section that shares a line with it is held along with it, so its width stays too.
+  - Only the section clicked is pinned. The sections beside it can still be moved, or pinned themselves, and it keeps
+    its column and its width when they go: the column they leave stays empty and takes a section dropped there. Where no
+    column is empty, nothing goes beside it, and nothing goes above it in its column. Outside the customise mode an empty column
+    is just room.
+  - Pinned to an end of the page, it takes the sections beside it along, not pinned; one of them pinned elsewhere stays,
+    and it goes there alone.
   - Its fields can still be moved, out of it as well. Without any it stays, its heading alone, and takes a field dropped
     on it. Let go of, it is removed then.
   - Let go of, a section from an end goes back to where it stood before; one pinned where it was stays there.
@@ -244,10 +253,12 @@ is moved there when the window opens; a file the folder has already is not repla
 | `fields.<key>.label`, `.section` | the label, where the layout file keeps it (above), and the section the field was moved into, by the name the extension declares; `""`: none, among the fields before the first heading |
 | `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out: the row the extension declares, or a line of its own where it declares none; `""` puts the section on a line of its own all the same. On a page with tabs the sections of each tab stand under `sections.<page>/<tab>`; what a file from before 3.2.0 holds under `sections.<page>` goes to the section of that name on every tab of the page when the customise mode is next turned on |
 | `sections.<page>.<name>.under` | `true`: on such a line the section stands under the one before it, in that one's column, instead of in a column of its own. Taken only on a line of two columns or more, and never for the first section of a line |
+| `sections.<page>.<name>.half`  | `true`: the section takes half the width of its line with nothing beside it; `column` 1 puts it on the right |
 | `sections.<page>.<name>.title` | the section's heading, where the layout file keeps the names (above)         |
 | `sections.<page>.<name>.keepFields` | `true`: the section's fields stay in it in the customise mode and no other field joins it; `false`: they move freely where the extension declares otherwise. Left out: as declared |
 | `sections.<page>.<name>.pin`   | `"top"`, `"bottom"` or `"here"`: the section is pinned to that end of the page (of its tab), or to the line in `at`; `"none"`: the user let go of one the extension pins. Left out: as declared |
 | `sections.<page>.<name>.at`    | for `"pin": "here"`: the line of sections it stays on, counted from 0, the fields before the first heading being a line too |
+| `sections.<page>.<name>.column`, `.columns`, `.depth` | for a pinned section beside others: the column it stands in, counted from 0, how many columns its line keeps, and how many sections may stand above it in its column. Left out: as the line is |
 | `sections.<page>.<name>.order` | for a section without fields that a pin keeps: its place among the page's fields |
 | `fields.<key>.style`, `sections.<page>.<name>.style` | how the label or the heading is written: `bold`, `italic`, `underline`, `strikethrough`, or several in one text (`"bold italic"`); `""`: as usual, where the extension gives it a style. Left out: as declared |
 | `fields.<key>.half`            | `true`: the field takes half the width of its line, with nothing beside it; two such fields one after the other share a line, one with `"row": ""` has its line alone. `false`: a number with no other number beside it, half the width by itself, takes the whole line. Not taken while the field shares a row with others |

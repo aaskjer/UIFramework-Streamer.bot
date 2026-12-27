@@ -145,8 +145,12 @@ namespace UIFramework.Tests
             Assert.Null(Sections(spec)["bc"]);
             Assert.Null(Field(spec, "o1").SectionRow);
 
-            // And back on a line of its own: nothing left.
+            // And back on a line of its own: only the width of both is left, and nothing once they have the whole line.
             Assert.True(Customize.SideSection(Context(spec), "bc", "s1", alone: true));
+            Again(spec, schema);
+            Assert.True(JToken.DeepEquals(JObject.Parse(@"{ ""bc/platforms"": { ""Discord"": { ""half"": true }, ""Stoat"": { ""half"": true, ""column"": 1 } } }"), Sections(spec)));
+            Assert.True(Customize.HalveSection(Context(spec), "bc", "s1", false));
+            Assert.True(Customize.HalveSection(Context(spec), "bc", "d1", false));
             Again(spec, schema);
             Assert.Null(Sections(spec));
         }
@@ -174,7 +178,8 @@ namespace UIFramework.Tests
             Assert.True(Customize.SideSection(Context(spec), "bc", "s1", alone: true));
             Again(spec, schema);
             Assert.Equal(new[] { "-", "Discord", "Stoat", "YouTube", "Discord", "Later" }, Lines(spec, "bc"));
-            Assert.Null(Sections(spec));
+            // Both keep the width they had beside each other, and no row is left behind.
+            Assert.True(JToken.DeepEquals(JObject.Parse(@"{ ""bc/platforms"": { ""Discord"": { ""half"": true }, ""Stoat"": { ""half"": true, ""column"": 1 } } }"), Sections(spec)));
 
             // A tab's own entry wins over the page's.
             var layoutFile = new LayoutFile(Path.Combine(Folder(), "settings.json"));

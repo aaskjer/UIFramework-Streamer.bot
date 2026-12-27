@@ -442,6 +442,8 @@ public static class Resolve
             LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
             setting.SectionRow = RowOf(setting, setting.TabId);
             // A row in the file says whether the section stands under another; without one, the project does.
+            setting.SectionHalf = its?.Half == true;
+            setting.SectionColumn = its?.Column;
             setting.SectionUnder = its?.Under == true || (its?.Row == null && its?.OwnLine != true && spec.DeclaredUnder(setting.SectionId, setting.Page, setting.TabId));
             setting.SectionKeepsFields = setting.SectionId != null
                 && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page, setting.TabId)));
@@ -649,8 +651,8 @@ public static class Resolve
     /// <summary>Puts the pinned sections of one tab (<paramref name="tab"/> null: of a page without tabs) in their places,
     /// by a new order for its fields, hidden ones included, so that a line counts the same in the customise mode and out of
     /// it. Nothing changes on a tab without a pin. <paramref name="hiddenByProject"/>: the fields the project hides, null in
-    /// the customise mode. Returns what stands for the sections there that have no field to
-    /// show: a pinned one stays all the same, and so does one on a line with it, which would get wider without it.</summary>
+    /// the customise mode. Returns what stands for the pinned sections there that have no field to show: they stay all
+    /// the same.</summary>
     private static List<Setting> Pinned(WindowSpec spec, LayoutFile layout, Lang lang, string pageId, string tab, IEnumerable<Setting> fields,
         List<(string Page, string Tab, string Section, int Order)> homes, Func<Setting, string> rowOf, HashSet<string> hiddenByProject)
     {
@@ -669,6 +671,9 @@ public static class Resolve
             setting.SectionId = id;
             setting.SectionPin = PinOf(id);
             setting.SectionAt = its?.At;
+            setting.SectionColumn = its?.Column;
+            setting.SectionColumns = its?.Columns;
+            setting.SectionDepth = its?.Depth;
             setting.SectionStyle = its?.Style ?? spec.DeclaredStyleOf(id, pageId, tab);
         }
         Setting Stub(string id, string title, int order)
@@ -685,6 +690,7 @@ public static class Resolve
                 Section = title,
                 SectionId = id,
                 Order = order,
+                SectionHalf = its?.Half == true,
                 SectionUnder = its?.Under == true || (its?.Row == null && its?.OwnLine != true && spec.DeclaredUnder(id, pageId, tab)),
                 SectionKeepsFields = its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(id, pageId, tab)),
                 SectionShowWhen = spec.SectionConditions.TryGetValue(id, out string condition) ? condition : null
@@ -710,7 +716,7 @@ public static class Resolve
         foreach (Setting field in here.Where(s => s.SectionId != null))
             Fill(field, field.SectionId);
         List<SectionRun> Runs() => SchemaPage.Runs(stubs.Concat(here).OrderBy(s => s.Order));
-        // A section kept beside a pinned one goes with that one's pin.
+        // Without its pin and without a field a section is gone.
         var loose = new HashSet<string>(Runs().Where(r => !r.Held).Select(r => r.Id).Where(id => id != null), StringComparer.Ordinal);
         stubs.RemoveAll(s => loose.Contains(s.SectionId));
         List<SectionRun> runs = Runs();
@@ -728,9 +734,15 @@ public static class Resolve
                 field.Section = first.Section;
                 field.SectionRow = first.SectionRow;
                 field.SectionUnder = first.SectionUnder;
+                field.SectionHalf = first.SectionHalf;
                 field.SectionKeepsFields = first.SectionKeepsFields;
                 Fill(field, run.Id);
             }
+        // Told from all fields, so a pinned section is as wide with the one beside it hidden.
+        void Hold(Setting setting, SectionRun run) => (setting.SectionColumn, setting.SectionColumns, setting.SectionDepth) = (run.Column, run.Columns, run.Depth);
+        foreach (SectionRun run in runs.Where(r => r.Held))
+            foreach (Setting field in run.Fields)
+                Hold(field, run);
         int next = 0;
         foreach (List<SectionRun> line in SchemaPage.Arrange(runs.GroupBy(r => r.Line).Select(l => l.ToList()).ToList()))
             foreach (SectionRun run in line)
@@ -740,7 +752,11 @@ public static class Resolve
                 // Outside the customise mode, which shows hidden fields: with every field of it hidden by the user, the
                 // heading stays. A section the project hides does not show.
                 if (hiddenByProject != null && run.Held && run.Id != null && run.Fields.All(f => f.Hidden) && run.Fields.Any(f => !f.Stub && !hiddenByProject.Contains(f.Key)))
-                    stubs.Add(Stub(run.Id, run.Title, run.Fields[0].Order));
+                {
+                    Setting stub = Stub(run.Id, run.Title, run.Fields[0].Order);
+                    Hold(stub, run);
+                    stubs.Add(stub);
+                }
             }
         return stubs;
     }

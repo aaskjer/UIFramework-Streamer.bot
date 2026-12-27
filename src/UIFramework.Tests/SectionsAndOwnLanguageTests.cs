@@ -246,11 +246,12 @@ namespace UIFramework.Tests
             Assert.True(Customize.PlaceSection(Context(spec), "game", "c1", "a1", before: true, beside: false));
             Again(spec, schema);
             Assert.Equal(new[] { "-", "Blitz round", "Time reminder|Hints" }, Lines(spec));
-            // One of the two leaves: the other is alone on its line, and no row is left behind.
+            // One of the two leaves: the other is alone on its line, and no row is left behind but the width of both.
             Assert.True(Customize.PlaceSection(Context(spec), "game", "b1", "c1", before: true, beside: false));
             Again(spec, schema);
             Assert.Equal(new[] { "-", "Hints", "Blitz round", "Time reminder" }, Lines(spec));
-            Assert.Null(spec.Layout.Root["sections"]);
+            // Both keep the width they had beside each other, and no row is left behind.
+            Assert.True(JToken.DeepEquals(JObject.Parse(@"{ ""game"": { ""Time reminder"": { ""half"": true }, ""Hints"": { ""half"": true, ""column"": 1 } } }"), spec.Layout.Root["sections"]));
 
             // The fields before the first heading stay on top, whichever side of them a section is dropped on.
             Assert.True(Customize.PlaceSection(Context(spec), "game", "a1", "top", before: true, beside: true));
@@ -299,7 +300,8 @@ namespace UIFramework.Tests
             Assert.Equal(new[] { "Lists", "Hints" }, Lines(spec, "words"));
             Assert.Equal(new[] { "w1", "b1", "b2", "b3" }, spec.ResolvedSettings.Where(s => s.Page == "words").OrderBy(s => s.Order).Select(s => s.Key).ToArray());
             // The line it shared is no longer one.
-            Assert.Null(spec.Layout.Root["sections"]);
+            // Both keep the width they had beside each other, and no row is left behind.
+            Assert.True(JToken.DeepEquals(JObject.Parse(@"{ ""game"": { ""Time reminder"": { ""half"": true } }, ""words"": { ""Hints"": { ""half"": true } } }"), spec.Layout.Root["sections"]));
             Assert.False(Customize.MoveSectionToPage(Context(spec), "words", "b1", "words"));
         }
 
