@@ -346,7 +346,9 @@ namespace UIFramework.Tests
             Assert.Equal(new[] { "INF Demo Game", "ERR Demo Game/Settings" }, Shown());              // the newest day, newest first
             Assert.Equal(new[] { "2026-11-07", "2026-11-06" }, combos[2].Items.OfType<string>().ToArray());
             Assert.Equal("2026-11-07", combos[2].SelectedItem);
-            Assert.Equal(new[] { "All levels", "ERR", "INF" }, combos[0].Items.OfType<string>().ToArray());   // errors first
+            Assert.Equal(new[] { "All levels", "ERR", "WRN", "INF", "DBG" }, combos[0].Items.OfType<string>().ToArray());   // errors first, whatever the day holds
+            combos[0].SelectedItem = "WRN";   // none that day
+            Assert.Empty(Shown());
             Assert.Equal(new[] { "All sources", "Demo Game", "Demo Game/Settings" }, combos[1].Items.OfType<string>().ToArray());
 
             combos[0].SelectedItem = "ERR";
@@ -367,7 +369,7 @@ namespace UIFramework.Tests
             // Another day.
             combos[2].SelectedItem = "2026-11-06";
             Assert.Equal(new[] { "WRN Demo Game" }, Shown());
-            Assert.Equal(new[] { "All levels", "WRN" }, combos[0].Items.OfType<string>().ToArray());
+            Assert.Equal(new[] { "All levels", "ERR", "WRN", "INF", "DBG" }, combos[0].Items.OfType<string>().ToArray());
         });
 
         [Fact]
