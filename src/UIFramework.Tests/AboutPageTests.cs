@@ -94,6 +94,30 @@ namespace UIFramework.Tests
         });
 
         [Fact]
+        public void A_switch_of_the_projects_stands_under_the_pages_own() => Sta(() =>
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UIFramework.Tests", "about-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                Schema schema = Schema.Parse(@"{ ""host"": ""demo"", ""version"": ""v1.0.0"", ""settings"": [
+                    { ""key"": ""debug"", ""default"": false, ""page"": ""about"", ""label"": ""Show debug"" },
+                    { ""key"": ""name"", ""default"": """", ""page"": ""about"" },
+                    { ""key"": ""bet"", ""default"": 5, ""page"": ""game"" } ],
+                    ""window"": { ""title"": ""Demo"", ""releases"": ""someone/demo"", ""pages"": [ ""game"", ""about"" ] } }");
+                WindowSpec spec = Entry.SpecFor(schema, System.IO.Path.Combine(folder, "settings.json"));
+                Entry.Prepare(spec, schema);
+                PageContext ctx = Entry.ContextFor(spec, new Newtonsoft.Json.Linq.JObject(), new WindowParts(), new QuietLog(), null);
+                UIElement page = spec.Pages.Single(p => p.Id == "about").Build(ctx);
+                var boxes = Find<CheckBox>(page).ToList();
+                Assert.Equal(Text.T("about.stableOnly"), boxes[boxes.Count - 2].Content);
+                Assert.Equal("Show debug", AutomationProperties.GetName(boxes[boxes.Count - 1]));
+                Assert.True(ctx.Parts.Boxes.ContainsKey("name"));
+            }
+            finally { System.IO.Directory.Delete(folder, true); }
+        });
+
+        [Fact]
         public void The_projects_links_share_lines_beside_its_sections() => Sta(() =>
         {
             PageContext ctx = Context(Bsa);

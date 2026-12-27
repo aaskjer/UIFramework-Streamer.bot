@@ -66,7 +66,12 @@ public static class LayoutDefault
             for (int i = 0; i < onPage.Count; i++)
             {
                 Setting setting = onPage[i];
+                // The place of a pinned section without fields is no field.
+                if (setting.Stub)
+                    continue;
                 var field = new JObject { ["name"] = setting.Label, ["page"] = page.Id };
+                if (setting.TabId != null)
+                    field["tab"] = setting.TabId;
                 if (setting.SectionId != null)
                     field["section"] = setting.SectionId;
                 field["order"] = i * 10;
@@ -82,7 +87,13 @@ public static class LayoutDefault
                 var here = sections[key] as JObject;
                 if (here == null)
                     sections[key] = here = [];
-                here[run.Id] = new JObject { ["name"] = run.Title, ["row"] = run.Row ?? "", ["keepFields"] = run.KeepsFields };
+                var section = new JObject { ["name"] = run.Title, ["row"] = run.Row ?? "" };
+                if (run.Under)
+                    section["under"] = true;
+                section["keepFields"] = run.KeepsFields;
+                if (run.Pin != null)
+                    section["pin"] = run.Pin;
+                here[run.Id] = section;
             }
         }
         root["pages"] = pages;

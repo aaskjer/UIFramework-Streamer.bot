@@ -6,6 +6,51 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.5] - 2026-12-27
+
+Sections can be pinned, fields can stand under no heading again, and pills, chips, notes and the About page take more
+from a project. The settings action stays 1.1.0. The host block's `Section` takes `under` and `pin`; a project refreshes
+it only to declare one of them.
+
+### Added
+
+- **Pinned sections.** *Pin* in a section's menu in the customise mode keeps it at the top of its page, at the bottom,
+  or on the line it is on, whatever is moved around it. At the bottom it stands at the window's lower edge while the page
+  is short, and at the end of a long one. It keeps its place and its width without any field too. A project declares it
+  with `.Section("Help And Links", pin: "bottom")` (`"top"`, `"bottom"`, `"here"`); the user can let go of it.
+- **Red.** `error` is a `tone` for a line in an action's answer and for a header pill, and a colour for the results of the
+  Log page (`log.styles`). An older UIFramework shows it grey or leaves the colour out.
+- **Placeholder chips under a text field.** `placeholders` works on a field of kind `string` or `text` too, on any page:
+  a chip for each under the field, a click writes it at the caret.
+- **Move to a tab.** *Move to page* in the customise mode opens the tabs of a page that has them, for a section and for
+  a field, the other tabs of its own page included. The layout file keeps the tab in `fields.<key>.tab`.
+- **Sections one under the other beside a tall one, declared.** `.Section(..., row: "r", under: true)` puts a section below
+  the one before it in the row, in its column, which so far only the customise mode could do.
+- **Switches on the About page.** A `bool` setting on the page `about` without a section stands under *Stable releases
+  only*, in the same look, instead of above the page.
+- **A layout from an answer.** An action's answer can carry `layout`, the JSON of a layout file, for a project whose
+  restore brings one back.
+- **A note that stands out.** A note on a page whose text begins with 💡 or ⚠️ is a box with a coloured bar and a symbol,
+  and the first of several lines is its heading. Every other note stays grey text.
+
+- **The search finds more.** A dropdown by its choices, and a folded note by its label and its text; going to the note
+  opens it.
+- **A text field's default text is checked** for placeholders its `placeholders` do not list, as a message's is.
+
+### Fixed
+
+- **A field could not be put among those without a heading.** Dropped on or beside a field before the first heading, it
+  kept its section and pulled the fields after it in as well. It stands under no heading now, *Move up* included.
+- **A third field landed on a line of two.** A field dropped beside one that had left a shared line joined the old
+  neighbour too.
+- ***Half width* stayed greyed out** for a field whose neighbours on the line had been moved away.
+
+### Docs
+
+- `docs/Customize.md`: pinned sections, *Move to page* with tabs, `fields.<key>.tab`, and `pin`, `at` and `order` of a
+  section.
+- `docs/Schema.md`: the tone `error`, notes that stand out, `placeholders` on a text field, and `under` and `pin` for a section.
+
 ## [3.8.4] - 2026-12-27
 
 The Status Log can always be filtered for errors and warnings. The settings action stays 1.1.0 and the host block is

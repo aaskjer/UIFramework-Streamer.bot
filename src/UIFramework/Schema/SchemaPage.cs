@@ -27,6 +27,12 @@ public sealed class SectionRun
     public string Tab;
     /// <summary>Whether its fields stay in it in the customise mode (<see cref="Setting.SectionKeepsFields"/>).</summary>
     public bool KeepsFields;
+    /// <summary>Where the section is pinned (<see cref="PinnedSection.Places"/>); null where it is not.</summary>
+    public string Pin;
+    /// <summary>The line of its page a section pinned where it is stays on, counted from 0; null while nothing moved.</summary>
+    public int? At;
+    /// <summary>Whether it stands on a line with a pinned section, itself included: that line stays as it is.</summary>
+    public bool Held;
     /// <summary>Which line of sections it is on, counted from 0, and how many columns that line has: one for each
     /// section there, but those under another.</summary>
     public int Line, Columns = 1;
@@ -110,6 +116,15 @@ public static class SchemaPage
             page.Children.Add(Ui.Note(Text.T("cust.emptyPage")));
     }
 
+    /// <summary>Draws fields into a panel of a standard page, in the customise mode each in its frame.</summary>
+    internal static void FillInto(PageContext ctx, StackPanel into, List<Setting> settings)
+    {
+        if (ctx.Customizing)
+            FillCustomizing(ctx, into, settings);
+        else
+            Fill(ctx, into, settings);
+    }
+
     /// <summary>Fields the spec put on a standard page, above that page's own content. A page with nothing of its
     /// own (no messages, no help) shows the fields alone instead of going with them.</summary>
     public static UIElement Prepend(PageContext ctx, List<Setting> settings, UIElement inner)
@@ -120,10 +135,7 @@ public static class SchemaPage
             return Build(ctx, settings);
         StackPanel top = Ui.PageStack();
         top.Margin = new Thickness(16, 2, 16, 0);
-        if (ctx.Customizing)
-            FillCustomizing(ctx, top, settings);
-        else
-            Fill(ctx, top, settings);
+        FillInto(ctx, top, settings);
         var dock = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         dock.Children.Add(top);
@@ -153,11 +165,10 @@ public static class SchemaPage
             SectionRun run = null;
             foreach (Setting setting in tab)
             {
-                if (run == null || (setting.Section != null && setting.Section != section))
+                if (run == null || (setting.Section != null && setting.Section != section) || (setting.Headless && run.Id != null))
                 {
                     bool headed = setting.Section != null;
-                    if (headed)
-                        section = setting.Section;
+                    section = headed || setting.Headless ? setting.Section : section;
                     run = new SectionRun
                     {
                         Id = headed ? setting.SectionId ?? setting.Section : null,
@@ -165,7 +176,9 @@ public static class SchemaPage
                         Row = headed ? setting.SectionRow : null,
                         Under = headed && setting.SectionUnder,
                         Tab = setting.TabId,
-                        KeepsFields = headed && setting.SectionKeepsFields
+                        KeepsFields = headed && setting.SectionKeepsFields,
+                        Pin = headed ? setting.SectionPin : null,
+                        At = headed ? setting.SectionAt : null
                     };
                     runs.Add(run);
                 }
@@ -198,10 +211,31 @@ public static class SchemaPage
                 else if (run == shared[0])
                     line++;
                 run.Line = line;
+                run.Held = columns < 2 ? run.Pin != null : shared.Any(r => r.Pin != null);
                 run.Columns = Math.Max(1, columns);
             }
         }
         return runs;
+    }
+
+    /// <summary>The lines of one tab's sections with the pinned ones in their places: those pinned to the top first,
+    /// those pinned to the bottom last, each in the order they came in, and one pinned where it is on the line it was
+    /// pinned on, with the others around it.</summary>
+    internal static List<List<SectionRun>> Arrange(List<List<SectionRun>> lines)
+    {
+        string PinOf(List<SectionRun> line) => line.Select(r => r.Pin).FirstOrDefault(p => p != null);
+        if (lines.All(l => PinOf(l) == null))
+            return lines;
+        var tops = lines.Where(l => PinOf(l) == PinnedSection.Top).ToList();
+        var bottoms = lines.Where(l => PinOf(l) == PinnedSection.Bottom).ToList();
+        var middle = lines.Where(l => PinOf(l) != PinnedSection.Top && PinOf(l) != PinnedSection.Bottom).ToList();
+        var here = middle.Where(l => PinOf(l) != null)
+            .Select(l => (Line: l, At: l.First(r => r.Pin != null).At ?? tops.Count + middle.IndexOf(l))).OrderBy(l => l.At).ToList();
+        var arranged = tops.Concat(middle.Where(l => PinOf(l) == null)).ToList();
+        foreach ((List<SectionRun> line, int at) in here)
+            arranged.Insert(Math.Max(tops.Count, Math.Min(at, arranged.Count)), line);
+        arranged.AddRange(bottoms);
+        return arranged;
     }
 
     /// <summary>How many numbers share a line: three, two in a section that stands beside another, one beside two.</summary>
@@ -363,13 +397,17 @@ public static class SchemaPage
             beside.Clear();
         }
 
-        foreach (SectionRun run in Runs(settings.Where(s => wrap != null || !s.Hidden).OrderBy(s => s.Order)))
+        List<SectionRun> runs = Runs(settings.Where(s => wrap != null || !s.Hidden).OrderBy(s => s.Order));
+        var bottomLines = new HashSet<int>(runs.Where(r => r.Pin == PinnedSection.Bottom).Select(r => r.Line));
+        foreach (SectionRun run in runs)
         {
             if (run.Line != sectionLine)
             {
                 EndLine();
                 sectionLine = run.Line;
                 top = page.Children.Count == 0;
+                if (bottomLines.Contains(run.Line) && page is PagePanel stack && stack.BottomFrom < 0)
+                    stack.BottomFrom = page.Children.Count;
             }
             bool framed = wrap != null && run.Title != null;
             bool own = run.Columns > 1 || framed;
@@ -399,7 +437,7 @@ public static class SchemaPage
                     continue;
                 ctx.Parts.Elements[setting.Key] = element;
                 if (wrap != null)
-                    element = wrap(setting, element);
+                    element = setting.Stub ? Customize.EmptySection(ctx, setting) : wrap(setting, element);
                 sectionFields.Add(element);
                 drawn.Add(setting);
             }
@@ -484,6 +522,29 @@ public static class SchemaPage
             return label;
         string tail = $"({unit.Trim()})";
         return (label ?? "").TrimEnd().EndsWith(tail, StringComparison.OrdinalIgnoreCase) ? label : $"{label} {tail}";
+    }
+
+    /// <summary>Whether a field shows its <c>placeholders</c> as chips under it: a text the user types, on one line or
+    /// several. On the Messages page a message's chips are the page's own.</summary>
+    internal static bool TakesChips(Setting s) =>
+        s.Placeholders != null && s.Placeholders.Count > 0 && !s.Masked && !s.ReadOnly && (s.Options == null || s.Options.Count == 0)
+        && s.Kind is null or "" or "string" or "text" or "template";
+
+    /// <summary>The chips under a text: a click writes the placeholder at the caret, or at the end of a text the user
+    /// has not been in yet.</summary>
+    private static WrapPanel PlaceholderChips(PageContext ctx, Setting s, TextBox box)
+    {
+        bool percent = TokenStyle.IsPercent(s.PlaceholderStyle ?? ctx.Spec?.PlaceholderStyle), touched = false;
+        box.GotKeyboardFocus += (sender, e) => touched = true;
+        var chips = new WrapPanel { Margin = new Thickness(0, 6, 0, 2) };
+        foreach (string token in s.Placeholders)
+        {
+            string placeholder = TokenStyle.Write(token, percent);
+            Button chip = Ui.ChipButton(placeholder, ctx.Spec?.TokenHelp?.Invoke(s.Key, token));
+            chip.Click += (sender, e) => Ui.InsertAtCaret(box, placeholder, !touched);
+            chips.Children.Add(chip);
+        }
+        return chips;
     }
 
     /// <summary>The control for one setting, by its kind (text only when it is read-only), with its tooltip or help
@@ -604,11 +665,18 @@ public static class SchemaPage
                     }
                 case "note":
                     {
-                        TextBlock note = Ui.NoteWithLinks(string.IsNullOrEmpty(help) ? (s.Default?.Type == JTokenType.String ? (string)s.Default : "") : help, ctx.OpenUrl);
+                        // The place of a pinned section without fields: the heading alone.
+                        if (s.Stub)
+                        {
+                            element = new Border();
+                            break;
+                        }
+                        string says = string.IsNullOrEmpty(help) ? (s.Default?.Type == JTokenType.String ? (string)s.Default : "") : help;
+                        FrameworkElement note = s.Folds ? Ui.NoteWithLinks(says, ctx.OpenUrl) : Ui.PageNote(says, ctx.OpenUrl);
                         note.Margin = new Thickness(0, 8, 0, 0);
                         // A label of its own makes the note a fold: the label as a heading, the text hidden until it is
                         // clicked. Without one the note stands open, as before 2.13.0.
-                        element = s.Folds ? new NoteFold(label, note) : (FrameworkElement)note;
+                        element = s.Folds ? new NoteFold(label, (TextBlock)note) : note;
                         break;
                     }
                 case "text":
@@ -652,6 +720,8 @@ public static class SchemaPage
                     element = s.Masked ? f.MaskedField(label, s.Key, tip, s.Hint) : f.TextField(label, s.Key, tip, s.Hint);
                     break;
             }
+        if (TakesChips(s) && !s.Locked && ctx.Parts.Boxes.TryGetValue(s.Key, out TextBox written))
+            element = Stack(element, PlaceholderChips(ctx, s, written));
         if (s.Transient)
             FieldBinding.MarkTransient(element);
         if ((s.Ask || s.Live) && s.Kind != "action" && !s.ReadOnly)
@@ -1447,6 +1517,18 @@ public static class SchemaPage
             if (structured?["copy"] is JObject copies)
                 LiveValues.Copy(ctx.Fields, ctx.Parts, copies);
             string status = (string)structured?["status"];
+            // "layout": a layout file's JSON (a backup's) in place of the window's. Written at once, and by the window
+            // itself, which would write its own over a file changed behind its back; shown from the next opening on.
+            if (structured?["layout"] is JObject layout && ctx.Layout != null && ctx.Spec?.Locked != true)
+                try
+                {
+                    ctx.Layout.Restore(layout.ToString());
+                }
+                catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+                {
+                    status = Text.T("cust.layoutFailed.text", ex.Message);
+                    ctx.Log?.Warn($"{ctx.Spec?.LogPrefix} {LayoutFile.FileName}: {ex.Message}");
+                }
             string clipboard = (string)structured?["clipboard"];
             // "open": a web address, a file or a folder for the window to open (a page the project wrote). What it
             // will not open, or cannot, is said in the footer instead of the answer's own line.

@@ -19,8 +19,8 @@ namespace UIFramework;
 /// <c>{emotes: [codes], platform, text}</c> shows the emotes as pictures (see <see cref="EmotePictures"/>),
 /// each with its name beneath, after the text when there is one. A line <c>{label, text, copy}</c> is a labelled
 /// value, the labels of one box in a column of their own; with <c>copy</c> a small button puts the text on the
-/// clipboard. A line <c>{pill, tone}</c> is a pill, its tone <c>ok</c>, <c>warn</c> or <c>muted</c> (green,
-/// amber, grey, the colours of the Log page's results); it may have a <c>label</c> in front and a <c>text</c>
+/// clipboard. A line <c>{pill, tone}</c> is a pill, its tone <c>ok</c>, <c>warn</c>, <c>error</c> or <c>muted</c>
+/// (green, amber, red, grey, the colours of the Log page's results); it may have a <c>label</c> in front and a <c>text</c>
 /// behind it.
 /// </summary>
 public static class ResultPanel
@@ -31,8 +31,8 @@ public static class ResultPanel
     /// <summary>How long a copy button says that it copied, in milliseconds.</summary>
     public const int SaidMs = 1500;
 
-    /// <summary>The colours of a pill's tone: <c>ok</c> green, <c>warn</c> amber, <c>muted</c> and whatever else
-    /// grey, as the Log page colours its results.</summary>
+    /// <summary>The colours of a pill's tone: <c>ok</c> green, <c>warn</c> amber, <c>error</c> red, <c>muted</c> and
+    /// whatever else grey, as the Log page colours its results.</summary>
     public static PillStyle Tone(string tone)
     {
         switch ((tone ?? "").Trim().ToLowerInvariant())
@@ -41,6 +41,8 @@ public static class ResultPanel
                 return PillStyle.Success;
             case "warn":
                 return PillStyle.Warning;
+            case "error":
+                return PillStyle.Danger;
             default:
                 return PillStyle.Muted;
         }

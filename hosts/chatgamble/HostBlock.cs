@@ -626,7 +626,7 @@
         }
 
         public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null, bool keepFields = false,
-            string tab = null, string row = null)
+            string tab = null, string row = null, bool under = false, string pin = null)
         {
             var section = new Newtonsoft.Json.Linq.JObject { ["name"] = name };
             if (showWhen != null) section["showWhen"] = showWhen;
@@ -636,6 +636,8 @@
             if (keepFields) section["keepFields"] = true;
             if (tab != null) section["tab"] = tab;
             if (row != null) section["row"] = row;
+            if (under) section["under"] = true;
+            if (pin != null) section["pin"] = pin;
             SectionList.Add(section);
             return this;
         }

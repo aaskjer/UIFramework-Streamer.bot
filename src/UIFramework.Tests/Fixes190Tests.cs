@@ -118,7 +118,7 @@ namespace UIFramework.Tests
             var spec = Prepared(@"{ ""host"": ""demo"", ""settings"": [ { ""key"": ""a"", ""default"": 1 } ],
                 ""window"": { ""title"": ""Demo"", ""log"": { ""folder"": ""x"", ""files"": ""*.txt"", ""styles"": { ""WIN"": ""green"", ""LOSS"": ""muted"" } } } }");
             var problem = Assert.Single(spec.Problems, p => p.Contains("'green'"));
-            Assert.Contains("success, warning, muted, accent, none", problem);
+            Assert.Contains("success, warning, error, muted, accent, none", problem);
             Assert.Equal(PillStyle.Success, LogPage.StyleOf(spec.Log, "WIN"));   // the unknown style is not applied: the words decide
         }
 
@@ -302,7 +302,8 @@ namespace UIFramework.Tests
         public void PlaceholdersPlatformsAndTwitchOnlyAreChecked()
         {
             var problems = Prepared(Head + @"
-                { ""key"": ""name"", ""default"": """", ""placeholders"": [ ""user"" ] },
+                { ""key"": ""name"", ""default"": 5, ""placeholders"": [ ""user"" ] },
+                { ""key"": ""title"", ""default"": """", ""placeholders"": [ ""user"" ] },
                 { ""key"": ""emote"", ""default"": ""Kappa"", ""kind"": ""emote"", ""platform"": ""twich"" },
                 { ""key"": ""fineEmote"", ""default"": ""Kappa"", ""kind"": ""emote"", ""platform"": ""Kick"" },
                 { ""key"": ""rows"", ""default"": [], ""kind"": ""list"", ""columns"": [ { ""key"": ""e"", ""kind"": ""emote"", ""platform"": ""youtub"" } ] },
@@ -310,6 +311,7 @@ namespace UIFramework.Tests
                 { ""key"": ""reward"", ""default"": """", ""twitchOnly"": true },
                 { ""key"": ""won"", ""default"": ""{user} wins {amount} {points}"", ""kind"": ""template"", ""page"": ""messages"", ""placeholders"": [ ""user"", ""amount"" ] } ] }").Problems;
             Assert.Single(problems, p => p.StartsWith("'name' has placeholders"));
+            Assert.DoesNotContain(problems, p => p.Contains("'title'"));      // a text shows them as chips
             Assert.Single(problems, p => p.Contains("'twich'") && p.Contains("twitch, youtube, kick"));
             Assert.DoesNotContain(problems, p => p.Contains("'fineEmote'"));
             Assert.Single(problems, p => p.Contains("'youtub'") && p.Contains("column 'e'"));

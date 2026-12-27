@@ -636,9 +636,12 @@ public sealed class UiWindow
     /// Sale Check" while one switch joins the two). page: only the section of that name on that page. keepFields: in
     /// the customise mode its fields stay in it and no other field joins it; the section still moves as a whole.
     /// tab: only the section of that name on that tab of the page (row and keepFields). row: sections naming the same
-    /// row, one after the other, stand side by side; the user's layout has the last word.</remarks>
+    /// row, one after the other, stand side by side; the user's layout has the last word. under: below the section
+    /// before it in that row, in its column, instead of in one of its own (from 3.8.5). pin: "top" or "bottom" of the
+    /// page, or "here" for the line it is on: it stays there whatever the user moves, until they let go of it (from
+    /// 3.8.5).</remarks>
     public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null, bool keepFields = false,
-        string tab = null, string row = null)
+        string tab = null, string row = null, bool under = false, string pin = null)
     {
         var section = new Newtonsoft.Json.Linq.JObject { ["name"] = name };
         if (showWhen != null) section["showWhen"] = showWhen;
@@ -648,6 +651,8 @@ public sealed class UiWindow
         if (keepFields) section["keepFields"] = true;
         if (tab != null) section["tab"] = tab;
         if (row != null) section["row"] = row;
+        if (under) section["under"] = true;
+        if (pin != null) section["pin"] = pin;
         SectionList.Add(section);
         return this;
     }

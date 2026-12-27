@@ -51,7 +51,7 @@ conventions cannot know.
 | `unit`         | no       | in brackets behind the label (`s`, `%`, `px`); a slider shows it after its value, and a `percent` always says `%` |
 | `options`      | no       | the choices of `options` or a `slider`, the symbols of a `namelist`, or what the names of a `namelist` or a `grouplist` belong to: `["a", "b"]`, with labels `[{ "value": "a", "label": "Label A" }]`; the host block's short form `"a|Label A"` is read from a schema written by hand too |
 | `optionsFrom`  | no       | for a dropdown whose options the project names (`options:` in `UiHost.Handle`): the key of the field they depend on. The project is asked when the pages are built and again shortly after that field changes, with the values as they stand in the window (the regions of the country picked). `"groups"` offers Streamer.bot's groups without asking the project; `""` asks once. Options the setting declares itself show until the answer is there, and stay when the project names none. The stored value and the default are never lost: where no option has them they are entries of their own, and such a dropdown never picks an option by itself. A pick the new options lack goes back to the stored value |
-| `placeholders` | no       | for `template`: the names without braces, shown as chips                                    |
+| `placeholders` | no       | for `template`, and from 3.8.5 for a text field (`string`, `text`): the names without braces, shown as chips; a click writes one at the caret |
 | `placeholderStyle` | no   | for `template`: `percent` for a message whose text writes `%user%` where the others write `{user}`. Its chips insert the placeholders so, the preview fills them, and the check of the default text looks for them. For every message at once it goes on the window (`placeholderStyle:` on `UiWindow`); a message that says `braces` keeps `{user}` there (host block: `placeholderStyle:` on `Msg()`) |
 | `section`      | no       | a heading; where it changes, a new section of the page begins                               |
 | `tab`          | no       | on a page with tabs, the id of the tab the setting is on; without it, the page's first tab. A tab that claims the key (`T(id, title, fields…)`) wins over it (see *Tabs inside a page*) |
@@ -109,10 +109,10 @@ A list's `columns` are objects in the schema, `{ "key": "word", "kind": "text", 
 `shows` as the host block takes it, `["igdb: igdbClientId, igdbClientSecret"]`.
 
 What the red **i** names in a declaration, beyond a key or an option that does not exist: `panel`, `auto` or
-`confirm` on a field that is no button; `placeholders` on one that is no message; a `platform` other than twitch,
-youtube or kick; a `{placeholder}` in a message's default text that its `placeholders` do not list (a
+`confirm` on a field that is no button; `placeholders` on one that is no message and no text; a `platform` other than twitch,
+youtube or kick; a `{placeholder}` in a message's or a text field's default text that its `placeholders` do not list (a
 `%placeholder%` in the percent style); a `placeholderStyle` that is neither `braces` nor `percent`, or one on a field
-that is no message; a field the project locks that is no setting; `every` on anything but an `auto` action,
+that is no message and no text with placeholders; a field the project locks that is no setting; `every` on anything but an `auto` action,
 `saveFirst` on anything but a button; a `hint` on anything but a one-line text field; a `country` whose default is
 neither a code nor empty, or which offers a code that is none; a state of a header pill whose condition names no
 setting, or whose tone is none; another title for a section no setting is in; a `format` on
@@ -164,7 +164,7 @@ settings action passes itself.
 | `slider`    | string/int/double | slider                               | with `options` a slider over the stops (the stop's value is stored, the labels sit under the stops); otherwise from `min` to `max` in `step`, the value beside the label; a default with a decimal makes it a `double` |
 | `list`      | array       | row editor: a cell per column, remove, *Add row*, *Restore defaults*; with a `text` column or more than three columns a table instead, edited in place: one line per row, a click into a cell edits it, a `bool` column is a checkbox in every row, a search box above, Delete removes the picked rows | `columns` required; empty rows are dropped on save; with `file`/`field` in a file of its own; a row keeps the properties no column shows |
 | `table`     | array       | a table, read-only                         | for statistics the project writes; rows from its `table` answer |
-| `note`      | –           | a paragraph on the page (`help`, else a text `default`); with a `label`, a fold: the label as a heading with an arrow, the text hidden until it is clicked | no value; explains what follows; http(s) addresses are links, and `[words](https://…)` is a link that reads as the words. A fold suits an explanation only some users need (how to make a webhook); it starts closed each time the page is built, and Enter or Space on its heading opens it too. A UIFramework before 2.13.0 shows the text open, without the label |
+| `note`      | –           | a paragraph on the page (`help`, else a text `default`); with a `label`, a fold: the label as a heading with an arrow, the text hidden until it is clicked | no value; explains what follows; http(s) addresses are links, and `[words](https://…)` is a link that reads as the words. A fold suits an explanation only some users need (how to make a webhook); it starts closed each time the page is built, and Enter or Space on its heading opens it too. A UIFramework before 2.13.0 shows the text open, without the label. A note without a label whose text begins with 💡 or ⚠️ stands out (from 3.8.5): a box with a bar and a symbol in the accent's colour or in amber in place of the emoji, the first of several lines as its heading. For the few notes a user should not miss; an older UIFramework shows the text with its emoji |
 | `action`    | –           | a button                                   | no value; asks the project (`test` with the key); the answer is the footer line, with `panel` a box under the button, with `live` from the current values, with `auto` without a button and by itself. See *Answers* below |
 
 <p align="center"><img src="images/emotes-youtube-dark.png" width="460" alt="A list of YouTube emotes with their pictures and weights"></p>
@@ -196,7 +196,7 @@ The project answers `test` with a line of text, or with a JSON object:
   ```
 
   The parts stand in that order: `label`, `pill`, `text`, and with `copy: true` a small button that puts the text
-  on the clipboard. The labels of one box share a column. `tone` is `ok` (green), `warn` (amber) or `muted` (grey,
+  on the clipboard. The labels of one box share a column. `tone` is `ok` (green), `warn` (amber), `error` (red, from 3.8.5) or `muted` (grey,
   also for anything else). With `every` on an `auto` action the box follows what the project reports.
 - `bar` is a stacked bar with a legend, in the same box.
 - `set` puts values into other fields of the window as if typed (nothing is saved until Save: a preset button). A
@@ -206,6 +206,10 @@ The project answers `test` with a line of text, or with a JSON object:
 - `copy` puts one field's value into another inside the window, as if typed: `"copy": { "salesKey": "freeKey" }`,
   the field it goes to first. The project names the two fields and never sees the value, so this is the way to copy
   a secret, which reaches the project only as `""` or `"*"`. The value is the one the window holds, saved or not.
+- `layout` is the JSON of a layout file (`uiframework.layout.json`, [Customize.md](Customize.md)) that takes the place
+  of the window's, such as one from a backup. The window writes it at once and shows it from its next opening on; a
+  project that swaps the file itself loses it when the open window writes its own. A UIFramework before 3.8.5 ignores
+  it.
 - `status` is the line for the footer, with a box or without.
 - `clipboard` is text the window puts on the clipboard (an overlay URL). Your action runs on Streamer.bot's thread,
   which has no clipboard; the window's thread has one.
@@ -244,14 +248,14 @@ public static readonly UiWindow Window = new UiWindow("Blackjack Game", releases
 | `StreamerBotLog(match…)` | Streamer.bot's own log as a page, for a project that logs with `CPH.LogInfo` and writes no file of its own: the lines of one day that hold one of the texts (`"[My Project"`, `"'My Action'"`), whatever the case; without a text, every line. Newest first, with a search, a filter by level (`ERR`, `WRN`, `INF`, `DBG`) and by source, and the day to pick from the log files there are. The source is what stands before ` :: ` in a line, or what the project puts in brackets in front of its own (`[My Project/Settings]`). Lines without a head of their own (a stack trace) go with the entry before them; the box under the list shows the whole entry. The page follows the file while Streamer.bot writes it, and holds the newest 5,000 lines of a day. It comes by itself, at the foot of the rail above About; naming `"sblog"` among the pages gives it a title or an icon of its own. The window reads the file itself, so no settings action is too old for it. In the schema `"streamerBotLog": { "match": [ … ] }`. A UIFramework before 2.3.0 shows no such page. By itself the page keeps its columns within the table's width, a line too long ending in an ellipsis; `StreamerBotLog(false, match…)` lets a line run on under a horizontal scrollbar (`StreamerBotLog(true, …)` says the first outright). In the schema `"fitWidth": false` beside `match`. A UIFramework before 2.5.0 does not read it |
 | `Cooldowns(C(command, global, user), …)` | commands whose cooldowns follow settings: the settings action sets them in Streamer.bot after every save. The command by its id (right-click the command in Streamer.bot, *Copy Id*; an import keeps it, so it is the robust way), or by its text (`!roll`) or name for a command made by hand; `global` and `user` are the keys of the two durations, either may be null |
 | `Pill(key, on, off, tooltip)` | a pill in the header that follows a bool setting                                             |
-| `Pill(State(when, text, tone, tooltip), …)` | a pill in the header that says one of several things: the first state whose condition holds is shown, none where none holds. `when` is a condition as `showWhen` writes one (`"botToken && channelId"`; null: always), `tone` is `ok` (green), `warn` (amber), `accent` or `muted` (grey, also without one). The pill follows the window as it is typed in, and a field a Set Argument sets counts as filled in. `Tx` translates text and tooltip. In the schema `"headerPills": [ { "states": [ { "when", "text", "tone", "tooltip" } ] } ]`. A UIFramework before 2.2.0 shows no such pill |
+| `Pill(State(when, text, tone, tooltip), …)` | a pill in the header that says one of several things: the first state whose condition holds is shown, none where none holds. `when` is a condition as `showWhen` writes one (`"botToken && channelId"`; null: always), `tone` is `ok` (green), `warn` (amber), `error` (red, from 3.8.5), `accent` or `muted` (grey, also without one). The pill follows the window as it is typed in, and a field a Set Argument sets counts as filled in. `Tx` translates text and tooltip. In the schema `"headerPills": [ { "states": [ { "when", "text", "tone", "tooltip" } ] } ]`. A UIFramework before 2.2.0 shows no such pill |
 | `Senders(…)`         | the keys of the sender switches on the Messages page where they differ from the conventions' (`useBot`, `sendAction`, `cooldownUseBot`, `cooldownSendAction`, `numberSeparator`); null takes one off the Messages page; `cooldownGroup` names the group the cooldown senders sit in. A switch the Messages page does not draw (the window has no messages, or none in the cooldown group, or null took it off) is a field on its own page, and `hidden` hides one like any setting |
 | `Samples("k", "v", …)` | fixed sample values for the chat preview's placeholders; live ones (`pointsName`, `amount`, `min`, `max`) the window adds |
 | `Answer(action, text)` | what an action would answer, for the framework's preview and screenshots only                      |
 | `Help(H(heading, lines…), …)` | the Help page: a line is a note (a string), `Cmd(command, what)` or `Link(text, url)`         |
 | `Lang(code, texts…)` | the project's own texts in another language (see *Languages* below): `K(key, label, help)`, `Pg(id, title)`, `Tx(declared, translation)`, `Ui(key, text)` for the window's own texts, `Ph(placeholder, help)`. A language with a conventions file is offered anyway; `Lang` adds the project's words to it, or offers a language the framework does not have |
 | `Lock()`             | locks the layout: no customise mode (the pen button is gone, and with it export and import), and a user's renames, moves, hidden fields and accent colour in `uiframework.layout.json` are not applied. The theme stays the user's, and so do the language, picked in the footer when the window offers more than one, and the help under the fields (the bulb beside it). In the schema `"locked": true` |
-| `About(credits, sections, links, streamerBotLink, defaultLinks, description)` | the About page. `description`: what the project does, in a line under its version. `credits`: a text under the name, or (3.6.0) a table of `Credit(label, text)` lines in a box headed *Credits*, the labels grey in a column of their own; a `Note(text)` among them is a line without a label. In the description and in a credit, `[text](https://…)` is a link that shows its address as its tooltip. Under the credits stand the project's `sections` with more than links (a note, a command: what it needs, how to support it) over the full width, in the order declared (3.7.0). Then two columns: its sections of links only (like help) on the left, *Project* on the right with *GitHub · Releases* (from `releases`), the project's own `links`, and the framework's links from `conventions/keys.json` (`about.links`: *Report something that looks wrong*, which goes to the project's issues when it names its repository, else the framework's, then *UIFramework · Streamer.bot*). A window too narrow for two columns has them under each other; a project with only one of them has it over the full width. `defaultLinks: false` leaves the framework's links out, `streamerBotLink: false` only that one; every address shows once. `Tx` translates the description, the credits, the sections and the link texts. `H(...).Wide()` puts a section over the full width whatever its lines, `.Wide(false)` in the left column (in the schema `"wide": true` or `false` on the section). The framework's logo sits faint in the page's bottom right corner, under everything else on the page (its tooltip names the version, a click opens the framework's page); a project cannot remove or cover it, and tabs declared for `about` are left out. In the schema `about: { description, credits, creditRows: [ { label, text } ], sections: [ { heading, lines, wide } ], links: [ { text, url } ], defaultLinks, streamerBotLink }`; an older UIFramework leaves `description` and `creditRows` out, so a project that uses them sets `requires: "3.6.0"` |
+| `About(credits, sections, links, streamerBotLink, defaultLinks, description)` | the About page. `description`: what the project does, in a line under its version. `credits`: a text under the name, or (3.6.0) a table of `Credit(label, text)` lines in a box headed *Credits*, the labels grey in a column of their own; a `Note(text)` among them is a line without a label. In the description and in a credit, `[text](https://…)` is a link that shows its address as its tooltip. Under the credits stand the project's `sections` with more than links (a note, a command: what it needs, how to support it) over the full width, in the order declared (3.7.0). Then two columns: its sections of links only (like help) on the left, *Project* on the right with *GitHub · Releases* (from `releases`), the project's own `links`, and the framework's links from `conventions/keys.json` (`about.links`: *Report something that looks wrong*, which goes to the project's issues when it names its repository, else the framework's, then *UIFramework · Streamer.bot*). A window too narrow for two columns has them under each other; a project with only one of them has it over the full width. `defaultLinks: false` leaves the framework's links out, `streamerBotLink: false` only that one; every address shows once. `Tx` translates the description, the credits, the sections and the link texts. `H(...).Wide()` puts a section over the full width whatever its lines, `.Wide(false)` in the left column (in the schema `"wide": true` or `false` on the section). The framework's logo sits faint in the page's bottom right corner, under everything else on the page (its tooltip names the version, a click opens the framework's page); a project cannot remove or cover it, and tabs declared for `about` are left out. In the schema `about: { description, credits, creditRows: [ { label, text } ], sections: [ { heading, lines, wide } ], links: [ { text, url } ], defaultLinks, streamerBotLink }`; an older UIFramework leaves `description` and `creditRows` out, so a project that uses them sets `requires: "3.6.0"` A `bool` setting on `page: "about"` without a section stands under the page's own switches (from 3.8.5; before, above the page) |
 | `Tour(Tip(target, title, text), …)` | a tour of the window that starts by itself on its first open; see *The tour* below |
 | `Group(id, title, pages…)` | a group of pages in the rail, for a window with many: a heading the user can fold, with the pages it names under it in that order. A group sits where the first of its pages comes in `Pages`; a page no group names stays where it is, and *How to play*, *Log*, *About* and a page with `bottom` stay at the foot, in no group. The title translates through `Tx`. The user folds groups, and in the customise mode moves pages between them and renames a heading ([Customize.md](Customize.md)). A UIFramework before this release shows the pages without the headings. In the schema `"groups": [ { "id", "title", "pages": [ … ] } ]` |
 | `Adopt(Old(actionId, mappings…), …)` | the action a version before this window kept its settings in, as Set Argument sub-actions: while nothing has been saved yet, their values come into the window as unsaved changes; see *Values from the version before* below |
@@ -274,7 +278,7 @@ in it: green for *win*, *jackpot*, *correct*, *solved*, *blackjack*; grey for *l
         outcome: new[] { "DUEL WIN|WIN", "DUEL LOSS|LOSS" })
 ```
 
-- `styles`: a result and its style, `success` (green), `warning` (amber), `muted` (grey), `accent` or `none`. A `*`
+- `styles`: a result and its style, `success` (green), `warning` (amber), `error` (red, from 3.8.5), `muted` (grey), `accent` or `none`. A `*`
   stands for any run of characters (`WIN-*`, `*LTTR`); the case does not matter. The first that fits wins, so the
   special one goes first; a result none names is coloured by its words as before.
 - `outcome`: what a result is filtered by. `DUEL WIN|WIN` puts a duel's win under *Win* in the Result filter, and a
@@ -319,7 +323,8 @@ through the customise mode or a theme switch).
 - **Conditions** (`requires`, `showWhen`, `action:`, `followsAction`, `setsAction`) work across tabs as across
   pages: every tab is built with the page, only the ones not open are hidden.
 - **The search** finds a setting on any tab and opens its tab; the result says where (*Broadcaster › Online ›
-  Card*). A tab is found by its title too.
+  Card*). A tab is found by its title too, a dropdown by its
+  choices, a folded note by its label and its text.
 - **The customise mode** shows the tabs; a field moves within its tab, and to another page by its menu.
 - **Screenshots** from the preview (`-shots`, `-windowshots`) take each tab: the first under the page's name, the
   others with the tab's id behind it (`broadcaster-online.png`).
@@ -452,12 +457,27 @@ as the customise mode puts them.
     .Section("Kick", page: "friends", tab: "platform", row: "platforms1")
 ```
 
-In the schema `{ "name": "Twitch", "page": "friends", "tab": "platform", "row": "platforms1" }`. `tab` keeps `row`
+In the schema `{ "name": "Twitch", "page": "friends", "tab": "platform", "row": "platforms1" }`. From 3.8.5 on,
+`under: true` beside `row` puts a section below the one before it, in that one's column: two short sections one under
+the other beside a tall one. An older window gives it a column of its own. `tab` keeps `row`
 and `keepFields` to the section of that name on that tab of the page, where two tabs have a section of one name;
 without it, the section of that name on every tab takes them. The user's layout has the last word: a row of their
 own, or `""` for a line of its own. *Reset this section* and *Reset layout* bring the declared row back, and
 `uiframework.layout.default.json` carries it. A name no setting declares is listed under the red "i". Before 3.3.0
 the window takes no `tab` and no `row` and shows the sections one under the other.
+
+A section can be pinned: to the bottom of its page (links, say, that stand at the window's lower edge however tall the
+window is, and at the end of a page longer than it), to the top, or to the line it is on.
+
+```csharp
+    .Section("Help And Links", page: "home", pin: "bottom")
+```
+
+`pin` is `"top"`, `"bottom"` or `"here"`; in the schema `{ "name": "Help And Links", "page": "home", "pin": "bottom" }`.
+`page` and `tab` keep it to one section of that name, as for `row`. Nothing the user moves pushes it away; *Let go* in
+the customise mode frees it (docs/Customize.md). Sections on one `row` are pinned together: declare it for one of
+them. A name no setting declares, another word, or a page the framework draws is listed under the red "i". From 3.8.5;
+an older window shows the section where it is declared.
 
 ### Languages
 

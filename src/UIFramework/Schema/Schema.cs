@@ -154,9 +154,9 @@ public sealed class Setting
     /// a <c>namelist</c>, or what the names of one or of a
     /// <c>grouplist</c> belong to.</summary>
     public List<SettingOption> Options;
-    /// <summary>For a template: the placeholders it offers, without braces, shown as chips.</summary>
+    /// <summary>For a message or a text field: the placeholders it offers, without braces, shown as chips.</summary>
     public List<string> Placeholders;
-    /// <summary>For a message: "percent" when its text writes %name% instead of {name}; null takes the window's.</summary>
+    /// <summary>For a message or a text field: "percent" when its text writes %name% instead of {name}; null takes the window's.</summary>
     public string PlaceholderStyle;
     /// <summary>A secret that lives in a persisted global of Streamer.bot of this name, not in the settings file:
     /// the settings action reads it for the window and writes it after a save. Never in the file, an export or the
@@ -288,6 +288,18 @@ public sealed class Setting
     /// (<c>sections.&lt;page&gt;.&lt;id&gt;.keepFields</c>), else the window's declaration (<c>keepFields</c>). Filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>
     public bool SectionKeepsFields;
+    /// <summary>Where the field's section is pinned on its page (<see cref="PinnedSection.Places"/>), by the user's layout
+    /// or the window's declaration; null where it is not. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    public string SectionPin;
+    /// <summary>For a section pinned where it is: the line of its page (of its tab) it stays on, counted from 0; null
+    /// while nothing has moved there. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    public int? SectionAt;
+    /// <summary>No setting, but the place of a section without fields that a pin keeps on its page. Filled in by
+    /// <see cref="Resolve"/>.</summary>
+    internal bool Stub;
+    /// <summary>The field stands under no heading, whatever comes before it: the user's layout says so (<c>"section":
+    /// ""</c>), or a pinned section stands above it. Filled in by <see cref="Resolve"/>.</summary>
+    internal bool Headless;
     /// <summary>On a page with tabs: the id of the tab the field sits on, as declared (<c>tab</c>). Left out, a tab that
     /// claims the field or the page's first tab takes it.</summary>
     public string Tab;

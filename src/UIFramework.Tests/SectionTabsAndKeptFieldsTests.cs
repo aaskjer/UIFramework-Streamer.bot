@@ -348,6 +348,91 @@ namespace UIFramework.Tests
             Assert.Equal("Discord", Field(spec, "o1").SectionId);
         }
 
+        // ---- To a tab ------------------------------------------------------------------------------------------------
+
+        private static MenuItem MoveMenu(WindowSpec spec, string head, string pageId)
+        {
+            SectionRun run = SchemaPage.Runs(spec.ResolvedSettings.Where(s => s.Page == pageId).OrderBy(s => s.Order)).First(r => r.Fields[0].Key == head);
+            return Entry_(((Border)Customize.WrapHeading(Context(spec), run, new TextBlock { Text = run.Title }, pageId)).ContextMenu, Text.T("cust.moveTo"));
+        }
+
+        private static MenuItem Sub(MenuItem menu, string text) => menu.Items.OfType<MenuItem>().First(i => (string)i.Header == text);
+
+        [Fact]
+        public void The_menus_offer_the_tabs_of_a_page() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            foreach (MenuItem move in new[] { MoveMenu(spec, "s1", "bc"), Entry_(FieldMenu(spec, "s1", "bc"), Text.T("cust.moveTo")) })
+            {
+                Assert.Empty(Sub(move, "General").Items);
+                Assert.True(Sub(move, "General").IsEnabled);
+                Assert.True(Sub(move, "Broadcaster").IsEnabled);      // its own page: the other tab is on it
+                Assert.False(Sub(Sub(move, "Broadcaster"), "Platforms").IsEnabled);
+                Assert.True(Sub(Sub(move, "Broadcaster"), "Offline").IsEnabled);
+            }
+            Assert.False(Sub(MoveMenu(spec, "g2", "general"), "General").IsEnabled);
+
+            Click(Sub(Sub(MoveMenu(spec, "s1", "bc"), "Broadcaster"), "Offline"));
+            Assert.Equal("offline", spec.ShownTabs["bc"]);
+            Again(spec, schema);
+            Assert.Equal("offline", Field(spec, "s1").TabId);
+            Assert.Equal(new[] { "-", "Discord", "YouTube", "Discord", "Later", "Stoat" }, Lines(spec, "bc"));
+
+            // Back to where the project has it: the file names no tab any more.
+            Click(Sub(Sub(MoveMenu(spec, "s1", "bc"), "Broadcaster"), "Platforms"));
+            Again(spec, schema);
+            Assert.Equal("platforms", Field(spec, "s1").TabId);
+            Assert.Null(spec.Layout.Field("s1").Tab);
+        });
+
+        [Fact]
+        public void A_section_goes_to_a_tab_of_another_page_and_the_rail_takes_the_first() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "general", "k1", "bc", "offline"));
+            Again(spec, schema);
+            Assert.All(new[] { "k1", "k2", "k3" }, k => Assert.Equal("offline", Field(spec, k).TabId));
+            Assert.True(Field(spec, "k1").SectionKeepsFields);
+            Assert.Equal("offline", (string)LayoutDefault.Of(spec, "en")["fields"]["k1"]["tab"]);
+            // On to a page without tabs: the tab goes out of the file.
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "bc", "k1", "general"));
+            Again(spec, schema);
+            Assert.Null(spec.Layout.Field("k1").Tab);
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "general", "k1", "bc"));
+            Again(spec, schema);
+            Assert.Equal("platforms", Field(spec, "k1").TabId);
+            // Nowhere to go: the tab it is on.
+            Assert.False(Customize.MoveSectionToPage(Context(spec), "bc", "k1", "bc", "platforms"));
+        });
+
+        [Fact]
+        public void A_section_joins_the_one_of_its_name_on_the_tab() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "bc", "d1", "bc", "offline"));
+            Again(spec, schema);
+            Assert.Equal(new[] { "-", "Stoat", "YouTube", "Discord", "Later" }, Lines(spec, "bc"));
+            Assert.Equal(new[] { "o1", "d1" }, SchemaPage.Runs(spec.ResolvedSettings.Where(s => s.Page == "bc").OrderBy(s => s.Order))
+                .Single(r => r.Title == "Discord").Fields.Select(f => f.Key).ToArray());
+        });
+
+        [Fact]
+        public void An_emptied_tab_can_be_filled_again_and_an_unknown_one_is_not_read() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "bc", "o1", "bc", "platforms"));
+            Again(spec, schema);
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "bc", "o2", "bc", "platforms"));
+            Again(spec, schema);
+            Assert.Equal(new[] { "platforms" }, spec.Pages.First(p => p.Id == "bc").Tabs.Select(t => t.Id).ToArray());
+            Click(Sub(Sub(MoveMenu(spec, "o2", "bc"), "Broadcaster"), "Offline"));
+            Again(spec, schema);
+            Assert.Equal("offline", Field(spec, "o2").TabId);
+            spec.Layout.SetField("o2", "tab", "gone");
+            Again(spec, schema);
+            Assert.Equal("offline", Field(spec, "o2").TabId);
+        });
+
         [Fact]
         public void The_field_menu_offers_the_sections_of_its_tab_and_a_new_one() => Sta(() =>
         {
