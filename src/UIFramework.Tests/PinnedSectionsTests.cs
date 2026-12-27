@@ -247,15 +247,18 @@ namespace UIFramework.Tests
             Assert.Equal("1 1/2", Spot(spec, "B"));
             Assert.StartsWith("-[h1 h2] ; D[d1] | B[b1 b2] | C[c1]", Shape(spec));
 
-            // Let go of alone, it takes the whole line again.
+            // Let go of alone, it keeps its width until told otherwise.
             Customize.StepSection(Context(spec), "p", "c1", 1);
             Again(spec, schema);
             Customize.StepSection(Context(spec), "p", "d1", 1);
             Again(spec, schema);
             Assert.True(Customize.PinSection(Context(spec), "p", "b1", null));
             Again(spec, schema);
-            Assert.EndsWith("/1", Spot(spec, "B"));
-            Assert.Null(spec.Layout.SectionOf("p", "B")?.Columns);
+            Assert.Equal("1 1/2", Spot(spec, "B"));
+            Assert.Null(spec.Layout.SectionOf("p", "B").Columns);
+            Assert.True(Customize.HalveSection(Context(spec), "p", "b1", false));
+            Again(spec, schema);
+            Assert.EndsWith(" 0/1", Spot(spec, "B"));
         });
 
         [Fact]
@@ -294,6 +297,53 @@ namespace UIFramework.Tests
         });
 
         [Fact]
+        public void A_section_takes_half_the_width_and_keeps_it() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            void Half(string head, bool half) { Assert.True(Customize.HalveSection(Context(spec), "p", head, half)); Again(spec, schema); }
+            // Two halves on lines of their own, one under the other: neither widens nor moves up beside the other.
+            Half("c1", true);
+            Half("d1", true);
+            Assert.False(Customize.HalveSection(Context(spec), "p", "d1", true));
+            Assert.Equal(Start, Shape(spec));
+            Assert.Equal("3 0/2 4 0/2", Spot(spec, "C") + " " + Spot(spec, "D"));
+            Again(spec, schema, false);
+            Assert.Equal("3 0/2 4 0/2", Spot(spec, "C") + " " + Spot(spec, "D"));
+            Again(spec, schema, true);
+            // Beside each other and apart again, each keeps its width, whether it went or stayed.
+            Assert.True(Customize.SideSection(Context(spec), "p", "d1", false));
+            Again(spec, schema);
+            Assert.Equal("3 0/2 3 1/2", Spot(spec, "C") + " " + Spot(spec, "D"));
+            Assert.True(Customize.StepSection(Context(spec), "p", "c1", -1));
+            Again(spec, schema);
+            Assert.Equal("3 0/2 4 1/2", Spot(spec, "C") + " " + Spot(spec, "D"));
+            // The room of one on the right is on its left.
+            Assert.True(Customize.StepSection(Context(spec), "p", "d1", -1));
+            Again(spec, schema);
+            Assert.True(Customize.SideSection(Context(spec), "p", "c1", false));
+            Again(spec, schema);
+            Assert.Equal("3 0/2 3 1/2", Spot(spec, "C") + " " + Spot(spec, "D"));
+            // Under a half one, in one column with it.
+            Assert.True(Customize.StackSection(Context(spec), "p", "c1", "d1", false));
+            Again(spec, schema);
+            Assert.Equal("-[h1 h2] ; A[a1 a2] ; B[b1 b2] ; D[d1] | C[c1]", Shape(spec));
+            Assert.Equal("3 1/2 3 1/2", Spot(spec, "C") + " " + Spot(spec, "D"));
+            // The whole width: out of the column, the other stays.
+            Half("d1", false);
+            Assert.Equal(Start.Replace("C[c1] ; D[d1]", "D[d1] ; C[c1]"), Shape(spec));
+            Assert.Equal("4 1/2 3 0/1", Spot(spec, "C") + " " + Spot(spec, "D"));
+            // The one beside it loses its last field, or goes to another page with its width.
+            Assert.True(Customize.PlaceSection(Context(spec), "p", "d1", "c1", true, true));
+            Again(spec, schema);
+            Field(spec, schema, "p", "c1", "a1", false, false);
+            Assert.EndsWith(" 0/2", Spot(spec, "D"));
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "p", "d1", "q"));
+            Again(spec, schema);
+            Assert.True(spec.Layout.SectionOf("q", "D").Half);
+            Assert.Null(spec.Layout.SectionOf("p", "D"));
+        });
+
+        [Fact]
         public void Two_sections_of_a_line_have_pins_of_their_own() => Sta(() =>
         {
             var spec = Window(out var schema);
@@ -313,7 +363,7 @@ namespace UIFramework.Tests
             Again(spec, schema);
             Assert.Equal("C[c1] ; -[h1 h2] ; A[a1 a2] ; D[d1] ; B[b1 b2]", Shape(spec));
             Assert.Equal("3 1/2", Spot(spec, "D"));
-            Assert.Equal("0 0/1", Spot(spec, "C"));
+            Assert.Equal("0 0/2", Spot(spec, "C"));
         });
 
         [Fact]

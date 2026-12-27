@@ -442,6 +442,8 @@ public static class Resolve
             LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
             setting.SectionRow = RowOf(setting, setting.TabId);
             // A row in the file says whether the section stands under another; without one, the project does.
+            setting.SectionHalf = its?.Half == true;
+            setting.SectionColumn = its?.Column;
             setting.SectionUnder = its?.Under == true || (its?.Row == null && its?.OwnLine != true && spec.DeclaredUnder(setting.SectionId, setting.Page, setting.TabId));
             setting.SectionKeepsFields = setting.SectionId != null
                 && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page, setting.TabId)));
@@ -688,6 +690,7 @@ public static class Resolve
                 Section = title,
                 SectionId = id,
                 Order = order,
+                SectionHalf = its?.Half == true,
                 SectionUnder = its?.Under == true || (its?.Row == null && its?.OwnLine != true && spec.DeclaredUnder(id, pageId, tab)),
                 SectionKeepsFields = its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(id, pageId, tab)),
                 SectionShowWhen = spec.SectionConditions.TryGetValue(id, out string condition) ? condition : null
@@ -731,6 +734,7 @@ public static class Resolve
                 field.Section = first.Section;
                 field.SectionRow = first.SectionRow;
                 field.SectionUnder = first.SectionUnder;
+                field.SectionHalf = first.SectionHalf;
                 field.SectionKeepsFields = first.SectionKeepsFields;
                 Fill(field, run.Id);
             }

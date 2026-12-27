@@ -23,6 +23,8 @@ public sealed class SectionRun
     /// <summary>On a line of sections side by side: it stands under the section before it, in that one's column.
     /// Never for the first section of a line, nor on a line of one column.</summary>
     public bool Under;
+    /// <summary>It keeps half the width with nothing beside it.</summary>
+    public bool Half;
     /// <summary>On a page with tabs: the tab its fields are on; null on a page without.</summary>
     public string Tab;
     /// <summary>Whether its fields stay in it in the customise mode (<see cref="Setting.SectionKeepsFields"/>).</summary>
@@ -37,7 +39,7 @@ public sealed class SectionRun
     public bool Held => Pin != null;
     /// <summary>Which line of sections it is on, counted from 0, and how many columns that line has: one for each
     /// section there, but those under another; as many as it had when a section on it was pinned, empty ones
-    /// included.</summary>
+    /// included, and two where one of half the width stands by itself.</summary>
     public int Line, Columns = 1;
     /// <summary>The column it stands in, counted from 0, and for a pinned section how many sections may stand above it
     /// there.</summary>
@@ -208,7 +210,8 @@ public static class SchemaPage
                         Pin = headed ? setting.SectionPin : null,
                         At = headed ? setting.SectionAt : null,
                         Columns = headed && setting.SectionPin != null ? setting.SectionColumns ?? 1 : 1,
-                        Column = headed && setting.SectionPin != null ? setting.SectionColumn ?? 0 : 0,
+                        Half = headed && setting.SectionHalf,
+                        Column = headed && (setting.SectionPin != null || setting.SectionHalf) ? setting.SectionColumn ?? 0 : 0,
                         Depth = headed && setting.SectionPin != null ? setting.SectionDepth ?? 0 : 0,
                         Style = headed ? setting.SectionStyle : null
                     };
@@ -232,7 +235,7 @@ public static class SchemaPage
         int line = -1;
         foreach (List<SectionRun> shared in lines)
         {
-            if (shared.Count(r => !r.Under) < 2 && !shared.Any(r => r.Held && r.Columns > 1))
+            if (shared.Count(r => !r.Under) < 2 && !shared.Any(r => r.Half || (r.Held && r.Columns > 1)))
             {
                 foreach (SectionRun run in shared)
                 {
@@ -244,8 +247,10 @@ public static class SchemaPage
             }
             line++;
             // A pinned section keeps its column, with an empty one beside it where another section has left.
-            int next = 0;
-            foreach (List<SectionRun> column in ColumnsOf(shared))
+            // One of half the width has its side by itself only.
+            List<List<SectionRun>> stacks = ColumnsOf(shared);
+            int next = stacks.Count == 1 && !shared.Any(r => r.Held) && shared.First(r => r.Half).Column > 0 ? 1 : 0;
+            foreach (List<SectionRun> column in stacks)
             {
                 int at = Math.Max(next, column.Where(r => r.Held).Select(r => r.Column).DefaultIfEmpty(0).Max());
                 for (int i = 0; i < column.Count; i++)
@@ -256,6 +261,8 @@ public static class SchemaPage
                 next = at + 1;
             }
             int columns = Math.Max(next, shared.Where(r => r.Held).Select(r => r.Columns).DefaultIfEmpty(1).Max());
+            if (columns < 2)
+                columns = 2;
             foreach (SectionRun run in shared)
             {
                 run.Line = line;
@@ -473,7 +480,7 @@ public static class SchemaPage
         int sectionLine = -1;
         bool top = false;
         List<SectionRun> inLine = null;
-        // The empty columns beside a pinned section, up to a column.
+        // The empty columns beside a section that keeps its width, up to a column.
         void Gaps(int until)
         {
             while (beside.Count < until)

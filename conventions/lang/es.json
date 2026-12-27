@@ -597,7 +597,7 @@
     "cust.pinned.bottom": "Fijada al final de la página. Un clic la suelta.",
     "cust.pinned.here": "Fijada en este lugar. Un clic la suelta.",
     "cust.held.section": "Fijada: se queda donde está. Un clic en la chincheta la suelta.",
-    "cust.emptyColumn": "Vacío: la sección fijada de al lado conserva su ancho. Suelta aquí una sección.",
+    "cust.emptyColumn": "Vacío: la sección de al lado conserva su ancho. Suelta aquí una sección.",
     "cust.emptySection": "No hay campos en esta sección. Está fijada y se queda; suelta un campo aquí.",
     "cust.swap": "Intercambiar con",
     "cust.swap.tip": "O arrástralo sobre el otro con Ctrl pulsado.",

@@ -469,6 +469,7 @@ public sealed class LayoutFile
             Row = string.IsNullOrEmpty(row) ? null : row,
             OwnLine = row is { Length: 0 },
             Under = Bool(e, "under") == true,
+            Half = Bool(e, "half") == true,
             Title = Str(e, "title"),
             KeepFields = Bool(e, "keepFields"),
             Pin = Str(e, "pin"),
@@ -531,7 +532,7 @@ public sealed class LayoutFile
     /// The file is not written here.</summary>
     public void ResetSection(string page, string tab, string id)
     {
-        string[] properties = ["row", "under", "title", "keepFields", "pin", "at", "column", "columns", "depth", "order", "style"];
+        string[] properties = ["row", "under", "half", "title", "keepFields", "pin", "at", "column", "columns", "depth", "order", "style"];
         foreach (string property in properties)
         {
             SetSection(page, tab, id, property, null);
@@ -636,6 +637,9 @@ public sealed class LayoutSection
     /// <summary>On a line of sections side by side: the section stands under the one before it, in that one's
     /// column, instead of in a column of its own.</summary>
     public bool Under;
+    /// <summary>The section takes half the width of its line with nothing beside it, on the side <see cref="Column"/>
+    /// says.</summary>
+    public bool Half;
     /// <summary>True: the section's fields stay in it in the customise mode, and no other field joins it; false: they
     /// move freely where the extension binds them. Null leaves it as declared.</summary>
     public bool? KeepFields;
@@ -646,7 +650,7 @@ public sealed class LayoutSection
     /// fields are all gone, as a field's order.</summary>
     public int? At, Order;
     /// <summary>For a pinned section beside others: the column it stands in, counted from 0, how many columns its line
-    /// has, and how many sections may stand above it in its column.</summary>
+    /// has, and how many sections may stand above it in its column. Column also for one of half the width: 1 is the right side.</summary>
     public int? Column, Columns, Depth;
     /// <summary>How the heading is written (<see cref="LabelStyle"/>), "" for as usual where the extension gives it a style.
     /// Null leaves it as declared.</summary>

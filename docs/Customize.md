@@ -53,7 +53,7 @@ fields and the window's size stay the user's.
   columns (less than about 180 pixels each) shows the sections under each other until there is room again.
   Right-click the heading: *Rename* (a double click or F2 does the same), *Style*, *Move to page*, *Move up*, *Move down*, *Swap with*
   (one line at a time; out of a line it shares first), *Beside the section above* (in a column of its own at the
-  end of that line), *On a line of its own*, *Pin to the top*,
+  end of that line), *On a line of its own*, *Half width*, *Pin to the top*,
   *Pin to the bottom*, *Keep its fields in it*, *Reset this section*. The messages on the Messages page have no sections to move.
 - **Swap two fields or two sections** with *Swap with* in the menu, or by dropping one on the other with Ctrl held. Each
   takes the other's place: its section, its line and its width there. A section that keeps its fields swaps them only
@@ -61,6 +61,10 @@ fields and the window's size stay the user's.
 - **Messages, Help, Log and About** take fields and sections too, above what they show themselves. A switch moved to
   About goes among the switches there, which can be sorted. A message text stays on Messages, and a `template` field
   of another page does not go there.
+- **A section of half the width** (*Half width* in its menu, ticked too while others stand beside it) leaves the other half
+  of its line empty when it is by itself there. A section taken away from another keeps that width, and so does the one
+  left behind, so halves can stand one under the other. Another section dropped on the empty half goes there; the section
+  itself, dropped there, changes sides. The tick taken off, it gets a whole line.
 - **A pinned section** keeps its place and has no handle. The pin in the top right corner of its frame pins it where it
   is, *Pin to the top* and *Pin to the bottom* in the heading's menu at an end of the page. The pin is coloured while
   the section is pinned, wherever; a click on it, or on the ticked entry of the menu, lets go of it.
@@ -249,6 +253,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `fields.<key>.label`, `.section` | the label, where the layout file keeps it (above), and the section the field was moved into, by the name the extension declares; `""`: none, among the fields before the first heading |
 | `sections.<page>.<name>.row`   | the line a section of that page shares: sections with the same `row`, one after the other, stand side by side. The section is named as the extension declares it. Left out: the row the extension declares, or a line of its own where it declares none; `""` puts the section on a line of its own all the same. On a page with tabs the sections of each tab stand under `sections.<page>/<tab>`; what a file from before 3.2.0 holds under `sections.<page>` goes to the section of that name on every tab of the page when the customise mode is next turned on |
 | `sections.<page>.<name>.under` | `true`: on such a line the section stands under the one before it, in that one's column, instead of in a column of its own. Taken only on a line of two columns or more, and never for the first section of a line |
+| `sections.<page>.<name>.half`  | `true`: the section takes half the width of its line with nothing beside it; `column` 1 puts it on the right |
 | `sections.<page>.<name>.title` | the section's heading, where the layout file keeps the names (above)         |
 | `sections.<page>.<name>.keepFields` | `true`: the section's fields stay in it in the customise mode and no other field joins it; `false`: they move freely where the extension declares otherwise. Left out: as declared |
 | `sections.<page>.<name>.pin`   | `"top"`, `"bottom"` or `"here"`: the section is pinned to that end of the page (of its tab), or to the line in `at`; `"none"`: the user let go of one the extension pins. Left out: as declared |

@@ -455,7 +455,7 @@
     "cust.pinned.bottom": "Pinned to the bottom of the page. A click lets go of it.",
     "cust.pinned.here": "Pinned where it is. A click lets go of it.",
     "cust.held.section": "Pinned: it stays where it is. A click on the pin lets go of it.",
-    "cust.emptyColumn": "Empty: the pinned section beside it keeps its width. Drop a section here.",
+    "cust.emptyColumn": "Empty: the section beside it keeps its width. Drop a section here.",
     "cust.emptySection": "No fields in this section. It is pinned and stays; drop a field here.",
     "cust.swap": "Swap with",
     "cust.swap.tip": "Or drag it onto the other one with Ctrl held.",

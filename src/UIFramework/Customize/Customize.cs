@@ -891,6 +891,17 @@ public static class Customize
         }
         // Also where only an unpinned section is without fields now: the one beside it keeps its width.
         HoldPlaces(ctx, pageId, runs);
+        List<SectionRun> rest = runs;
+        foreach (SectionRun gone in runs.Where(r => r.Id != null && !r.Held && !ctx.Spec.ResolvedSettings.Any(s => !s.Stub && In(s, r))).ToList())
+        {
+            List<List<SectionRun>> lines = Without(rest, gone);
+            rest = lines.SelectMany(l => l).ToList();
+            foreach (List<SectionRun> line in lines.Where(l => l[0].Line == gone.Line))
+            {
+                KeepWidth(line);
+                WriteLine(ctx, pageId, line);
+            }
+        }
         if (onlyThen && !emptied)
             return;
         for (int i = 0; i < keys.Count; i++)
@@ -1191,11 +1202,9 @@ public static class Customize
         return box;
     }
 
-    /// <summary>An empty column beside a pinned section, which keeps its width: a dropped section goes there.</summary>
+    /// <summary>An empty column beside a section that keeps its width: a dropped section goes there, that one itself too.</summary>
     internal static FrameworkElement EmptyColumn(PageContext ctx, List<SectionRun> line, int column, string pageId)
     {
-        SectionRun next = line.FirstOrDefault(r => r.Column > column);
-        string beside = (next ?? line[line.Count - 1]).Fields[0].Key;
         var plain = new SolidColorBrush(Theme.Line);
         TextBlock note = Ui.Note(Text.T("cust.emptyColumn"));
         note.VerticalAlignment = VerticalAlignment.Center;
@@ -1223,7 +1232,21 @@ public static class Customize
             box.BorderBrush = plain;
             e.Handled = true;
             string section = Dragged(ctx, e.Data, SectionFormat);
-            if (section != null && PlaceSection(ctx, pageId, section, beside, next != null, true))
+            if (section == null)
+                return;
+            var others = line.Where(r => r.Fields[0].Key != section).ToList();
+            bool moved;
+            if (others.Count == 0)
+            {
+                ctx.Layout.SetSection(pageId, line[0].Tab, line[0].Id, "column", column > 0 ? column : null);
+                moved = true;
+            }
+            else
+            {
+                SectionRun next = others.FirstOrDefault(r => r.Column > column);
+                moved = PlaceSection(ctx, pageId, section, (next ?? others[others.Count - 1]).Fields[0].Key, next != null, true);
+            }
+            if (moved)
                 Commit(ctx, pageId);
         };
         return box;
@@ -1255,14 +1278,14 @@ public static class Customize
             (i == 0 ? "" : r.Under ? "/" : "|") + string.Join(",", r.Fields.Select(f => f.Key))))));
 
     /// <summary>The lines as the page draws them: the first section of a line is under none, and a line of one
-    /// column, where no pinned section keeps room for more, is sections one under the other, each a line of its own.</summary>
+    /// column, where no section keeps room for more, is sections one under the other, each a line of its own.</summary>
     private static List<List<SectionRun>> Normal(IEnumerable<List<SectionRun>> lines)
     {
         var normal = new List<List<SectionRun>>();
         foreach (List<SectionRun> line in lines.Where(l => l.Count > 0))
         {
             line[0].Under = false;
-            if (line.Count(r => !r.Under) > 1 || line.Any(r => r.Held && r.Columns > 1))
+            if (line.Count(r => !r.Under) > 1 || line.Any(r => r.Half || (r.Held && r.Columns > 1)))
             {
                 normal.Add(line);
                 continue;
@@ -1301,6 +1324,8 @@ public static class Customize
             run.At = RunOf(before, run.Fields[0].Key)?.At;
         if (!lines.All(SchemaPage.Holds))
             return false;
+        foreach (List<SectionRun> line in lines)
+            KeepWidth(line);
         lines = Normal(lines).GroupBy(l => l[0].Tab).SelectMany(tab => SchemaPage.Arrange(tab.ToList())).ToList();
         if (Shape(lines) == was)
             return false;
@@ -1318,6 +1343,18 @@ public static class Customize
         return true;
     }
 
+    /// <summary>Sections that stood beside others and have nothing beside them now keep half the width, on their side.</summary>
+    private static void KeepWidth(List<SectionRun> line)
+    {
+        if (line.Count(r => !r.Under) > 1 || line.Any(r => r.Held && r.Columns > 1))
+            return;
+        foreach (SectionRun run in line.Where(r => r.Columns > 1))
+        {
+            run.Half = true;
+            run.Column = Math.Min(run.Column, 1);
+        }
+    }
+
     /// <summary>Writes the row of a line's sections and which of them stand under another one. A section on a line of
     /// its own gets <c>""</c> where the project declares a row for it, which would put it beside others.</summary>
     private static void WriteLine(PageContext ctx, string pageId, List<SectionRun> line)
@@ -1327,6 +1364,9 @@ public static class Customize
         {
             ctx.Layout.SetSection(pageId, run.Tab, run.Id, "row", row ?? OwnLine(ctx, pageId, run.Tab, run.Id));
             ctx.Layout.SetSection(pageId, run.Tab, run.Id, "under", run.Under ? true : null);
+            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "half", run.Half ? true : null);
+            if (!run.Held)
+                ctx.Layout.SetSection(pageId, run.Tab, run.Id, "column", run.Half && run.Column > 0 ? run.Column : null);
         }
     }
 
@@ -1384,6 +1424,12 @@ public static class Customize
     /// the end, in the last empty one. False, and nothing changed, when there is none.</summary>
     private static bool Joins(List<SectionRun> line, SectionRun moved)
     {
+        // One of half the width on the right has its room on the left.
+        if (line.All(r => !r.Held && r.Column == 1 && r.Columns == 2))
+        {
+            line.Insert(0, moved);
+            return true;
+        }
         for (int i = line.Count; i >= 0; i--)
         {
             if (i < line.Count && line[i].Under)
@@ -1503,6 +1549,31 @@ public static class Customize
         return lines != null && WriteSections(ctx, pageId, was, lines);
     }
 
+    /// <summary>Gives a section half the width of its line, whatever stands beside it, or the whole line: out of the one
+    /// it shares then. False when nothing changed; a pinned one stays as it is.</summary>
+    public static bool HalveSection(PageContext ctx, string pageId, string head, bool half)
+    {
+        List<SectionRun> runs = RunsOn(ctx, pageId);
+        SectionRun run = RunOf(runs, head);
+        if (run?.Title == null || run.Held || half == run.Columns > 1)
+            return false;
+        if (half || run.Shared.Count == 1)
+        {
+            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "half", half ? true : null);
+            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "column", null);
+            return true;
+        }
+        string was = Shape(SectionLines(runs));
+        // The first of a column by itself goes above the others, any other below the line.
+        bool above = run.Shared[0] == run && run.Shared.Count(r => !r.Under) == 1;
+        List<List<SectionRun>> lines = SectionLines(runs);
+        int at = lines.FindIndex(l => l.Contains(run));
+        lines = Without(runs, run);
+        lines.Insert(above ? at : at + 1, [run]);
+        (run.Half, run.Column, run.Columns) = (false, 0, 1);
+        return WriteSections(ctx, pageId, was, lines);
+    }
+
     /// <summary>Moves a section with all its fields to the end of another page, or of a tab
     /// (<paramref name="targetTab"/> null: the one the project's declaration puts its fields on there). Where that tab
     /// has a section of its name, the fields go to the end of that one, so no heading shows twice. The fields keep the
@@ -1516,7 +1587,9 @@ public static class Customize
         HoldPlaces(ctx, pageId, runs);
         // The line it leaves: a section under it heads its column, and what is left of one column is lines of their own.
         int line = moved.Line;
-        foreach (List<SectionRun> left in Normal(Without(runs, moved).Where(l => l.Any(r => r.Line == line)).ToList()))
+        var stay = Without(runs, moved).Where(l => l.Any(r => r.Line == line)).ToList();
+        stay.ForEach(KeepWidth);
+        foreach (List<SectionRun> left in Normal(stay))
             WriteLine(ctx, pageId, left);
         // A heading the layout file keeps goes along (a window that names its language), and so does the bond to its
         // fields, to the tab the section lands on there.
@@ -1532,6 +1605,7 @@ public static class Customize
                 ctx.Layout.SetSection(targetPage, tab, moved.Id, "title", title);
             // At the end of the page, on a line of its own, whatever row the project declares for it there.
             ctx.Layout.SetSection(targetPage, tab, moved.Id, "row", OwnLine(ctx, targetPage, tab, moved.Id));
+            ctx.Layout.SetSection(targetPage, tab, moved.Id, "half", moved.Columns > 1 ? true : null);
         }
         bool keeps = moved.KeepsFields || (last >= 0 && there[last].SectionKeepsFields);
         bool keptThere = ctx.Spec.KeptSections.Any(k => k.Is(moved.Id, targetPage, tab));
@@ -1567,7 +1641,7 @@ public static class Customize
             string shape = Shape(SectionLines(runs));
             List<List<SectionRun>> left = Without(runs, run);
             left.Insert(left.FindIndex(l => l[0].Tab == run.Tab), [run]);
-            (run.Pin, run.At, run.Column, run.Columns, run.Depth) = (pin, null, 0, 1, 0);
+            (run.Pin, run.At, run.Column, run.Columns, run.Depth) = (pin, null, Math.Min(run.Column, 1), 2, 0);
             WriteSections(ctx, pageId, shape, left);
         }
         ctx.Layout.SetSection(pageId, run.Tab, run.Id, "pin", pin == ctx.Spec.DeclaredPinOf(run.Id, pageId, run.Tab) ? null : pin ?? PinnedSection.Loose);
@@ -1576,10 +1650,13 @@ public static class Customize
         if (pin != null)
             return true;
         ctx.Layout.SetSection(pageId, run.Tab, run.Id, "order", null);
+        // Its width stays with nothing beside it.
+        run.Pin = null;
+        KeepWidth(lines[at]);
+        WriteLine(ctx, pageId, lines[at]);
         // Let go of, a section pinned where it is stays there until it is moved.
         if (was == PinnedSection.Here)
         {
-            run.Pin = null;
             HoldPlaces(ctx, pageId, runs);
             KeepSections(ctx, runs, null);
             int order = 0;
@@ -1742,6 +1819,18 @@ public static class Customize
             alone.IsEnabled = Sided(runs, mine, true) != null;
             menu.Items.Add(beside);
             menu.Items.Add(alone);
+            bool halved = mine?.Columns > 1;
+            MenuItem half = Item(Text.T("cust.half"), () =>
+            {
+                if (!HalveSection(ctx, pageId, head, !halved))
+                    return;
+                _focusSection = head;
+                Commit(ctx, pageId);
+            });
+            half.IsCheckable = true;
+            half.IsChecked = halved;
+            half.IsEnabled = mine != null && !mine.Held;
+            menu.Items.Add(half);
             MenuItem swap = SwapMenu();
             foreach (SectionRun two in runs.Where(r => MaySwap(mine, r)))
                 swap.Items.Add(Item(two.Title, () =>

@@ -11,6 +11,13 @@ to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 Pinning a section no longer pins the ones beside it, and changes in the customise mode show several times faster. The
 settings action stays 1.1.0 and the host block is unchanged.
 
+### Added
+
+- **Sections of half the width.** *Half width* in a section's menu leaves the other half of its line empty. Taken away
+  from another, a section keeps the width it had beside it, and so does the one left behind; until now both filled the
+  line at once. Two halves can stand one under the other, on either side. The layout file keeps it in
+  `sections.<page>.<name>.half`.
+
 ### Changed
 
 - **A pin holds one section.** The pin of a section held its whole line, and every pin on that line was coloured. Now only

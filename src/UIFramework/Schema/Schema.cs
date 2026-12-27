@@ -284,6 +284,9 @@ public sealed class Setting
     /// <summary>On such a line: the section stands under the one before it, in that one's column
     /// (<c>sections.&lt;page&gt;.&lt;id&gt;.under</c>). Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     public bool SectionUnder;
+    /// <summary>The user gave its section half the width: by itself on its line, it leaves the other half empty. Filled in
+    /// by <see cref="Resolve"/>; not part of the schema.</summary>
+    internal bool SectionHalf;
     /// <summary>The user's layout gives the field half the width of its line, with nothing beside it
     /// (<c>fields.&lt;key&gt;.half</c>); two such fields one after the other share a line, one the user put on a line
     /// of its own has it alone. Not for a field that shares a row with others. Filled in by <see cref="Resolve"/>;
@@ -304,7 +307,7 @@ public sealed class Setting
     /// while nothing has moved there. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     public int? SectionAt;
     /// <summary>For a pinned section: the column of its line it stands in, how many columns that line has and how many
-    /// sections may stand above it in its column. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    /// sections may stand above it in its column. The column also for one of half the width by itself. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     internal int? SectionColumn, SectionColumns, SectionDepth;
     /// <summary>No setting, but the place of a section without fields that a pin keeps on its page. Filled in by
     /// <see cref="Resolve"/>.</summary>
