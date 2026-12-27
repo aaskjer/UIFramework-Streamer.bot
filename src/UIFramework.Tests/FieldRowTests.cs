@@ -105,6 +105,34 @@ namespace UIFramework.Tests
             Assert.Equal(1, row.LineCount);
         });
 
+        /// <summary>A bot token in a masked field counted as room the field needs, so two fields of half the width
+        /// stood one under the other, each over the whole line.</summary>
+        [Fact]
+        public void A_long_masked_value_does_not_move_the_fields() => Sta(() =>
+        {
+            var schema = Schema.Parse(@"{ ""host"": ""rows"", ""version"": ""v1.0.0"", ""settingsFile"": ""Rows/settings.json"",
+                ""settings"": [
+                  { ""key"": ""run"", ""default"": true, ""page"": ""p"" },
+                  { ""key"": ""token"", ""default"": """", ""masked"": true, ""page"": ""p"" } ],
+                ""window"": { ""title"": ""Rows"", ""pages"": [ { ""id"": ""p"", ""title"": ""P"" } ] } }");
+            string settings = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UIFramework.Tests", "rows-" + Guid.NewGuid().ToString("N"), "settings.json");
+            var spec = Entry.SpecFor(schema, settings);
+            Entry.Prepare(spec, schema);
+            foreach (Setting setting in spec.ResolvedSettings)
+                setting.Half = true;
+            var values = new Newtonsoft.Json.Linq.JObject { ["run"] = true, ["token"] = new string('x', 72) };
+            foreach (bool customizing in new[] { false, true })
+            {
+                spec.Customizing = customizing;
+                var ctx = Entry.ContextFor(spec, values, new WindowParts(), new QuietLog(), null);
+                var page = (StackPanel)((ScrollViewer)SchemaPage.Build(ctx, spec.ResolvedSettings.ToList(), "p")).Content;
+                var row = page.Children.OfType<FieldRow>().Single();
+                page.Children.Remove(row);
+                Lay(row, 580);
+                Assert.Equal(1, row.LineCount);
+            }
+        });
+
         [Fact]
         public void A_hidden_field_needs_no_room() => Sta(() =>
         {
