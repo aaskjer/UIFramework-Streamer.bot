@@ -108,7 +108,8 @@ public static class UiSchema
     /// conditions "mode!=free && useBot", "!key" for a switch that is off. On a dropdown, shows names per option the fields it
     /// shows: "igdb: clientId, clientSecret". readOnly shows a value the game writes without letting the user edit it; step is
     /// a slider's step; group puts a message template under a heading of its own. tab puts the field on a tab of its
-    /// page (UiPage.Tabs), by the tab's id.</summary>
+    /// page (UiPage.Tabs), by the tab's id. placeholders are the names a text field shows as chips, without braces (a
+    /// message has them in Msg).</summary>
     public static Setting S(string key, object @default, string page = null, string label = null, string help = null, string kind = null,
         string section = null, double? min = null, double? max = null, string unit = null, double? factor = null, bool unlimitedAtZero = false,
         string[] options = null, string requires = null, string confirm = null, bool hidden = false, string[] aliases = null, double? aliasFactor = null,
@@ -117,11 +118,12 @@ public static class UiSchema
         bool readOnly = false, double? step = null, string group = null, bool ask = false,
         string global = null, string optionsFrom = null, int? every = null, bool saveFirst = false,
         string rowKey = null, bool fixedRows = false, string filter = null, string hint = null, string format = null, string rowsFrom = null,
-        bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null, string style = null, string files = null)
+        bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null, string style = null, string files = null,
+        string[] placeholders = null)
     {
         return new Setting
         {
-            Tab = tab, Style = style, Files = files,
+            Tab = tab, Style = style, Files = files, Placeholders = placeholders,
             Key = key, Default = @default, Page = page, Label = label, Help = help, Kind = kind, Section = section, Min = min, Max = max,
             Unit = unit, Factor = factor, UnlimitedAtZero = unlimitedAtZero, Options = options, Requires = requires, Confirm = confirm,
             Hidden = hidden, Aliases = aliases, AliasFactor = aliasFactor, Columns = columns, File = file, Field = field,

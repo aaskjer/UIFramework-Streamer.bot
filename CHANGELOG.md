@@ -2,9 +2,10 @@
 
 The release workflow puts the section for the tagged version into the GitHub release, so every version needs
 its section here before the tag is pushed. Everything before 1.0.0 was published as a pre-release. Since 2026-11-08
-only a round version (2.0.0, 3.0.0) is a stable release; every other one is published as a pre-release, and
-`lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
-to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
+only a round version (2.0.0, 3.0.0) is published as a stable release, every other one as a pre-release; a
+pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was. `lib/v3/latest.json`, which the
+settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
+`lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
 ## [3.8.9] - 2026-12-27
 
