@@ -1,7 +1,7 @@
 {
-  "version": "3.8.7",
-  "url": "https://github.com/aaskjer/UIFramework-Streamer.bot/releases/download/v3.8.7/UIFramework.dll",
-  "sha256": "f9985310c890cbf055ff8c3ffec6874bc1481de09e176a0dc0ecc330adf9de72",
+  "version": "3.8.8",
+  "url": "https://github.com/aaskjer/UIFramework-Streamer.bot/releases/download/v3.8.8/UIFramework.dll",
+  "sha256": "2dc34a6394a40d4acc2c0a5dcbf8c1ea4aa1fed8d9a5668844a2db012f93e28d",
   "minHostStub": "0.1.0",
   "prerelease": true,
   "stable": {
