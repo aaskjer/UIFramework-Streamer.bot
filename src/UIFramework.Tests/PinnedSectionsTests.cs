@@ -852,7 +852,7 @@ namespace UIFramework.Tests
             }
             MenuItem Menu(Border frame, string text) => frame.ContextMenu.Items.OfType<MenuItem>().Single(m => (string)m.Header == Text.T(text));
 
-            foreach (string page in new[] { "log", "help", "messages", "about" })
+            foreach (string page in new[] { "messages", "log", "help" })
             {
                 Move("n", page);
                 Assert.Equal(page, spec.ResolvedSettings.First(s => s.Key == "n").Page);
@@ -871,27 +871,20 @@ namespace UIFramework.Tests
             Again(spec, schema);
             Assert.Equal("m2 m1", string.Join(" ", On("OnPage", spec, "messages").Select(s => s.Key)));
 
-            // A switch goes among About's own, which can be sorted, and back into its section.
-            Move("n", "help");
+            // About takes none, by no way.
+            string was = spec.Layout.Root.ToString();
             Move("sw", "about");
-            Assert.Equal("s1 s2 sw", Keys("about"));
-            Assert.Null(spec.ResolvedSettings.First(s => s.Key == "sw").Section);
-            Menu(Frame("about", "sw"), "cust.moveUp").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            Again(spec, schema);
-            Assert.Equal("s1 sw s2", Keys("about"));
-            Assert.False(Menu(Frame("about", "s2"), "cust.moveDown").IsEnabled);
-            Assert.True(Customize.SwapFields(Context(spec), "about", "s2", "s1"));
-            Again(spec, schema);
-            Assert.Equal("s2 sw s1", Keys("about"));
-            Move("sw", "p");
-            Assert.Equal("z sw tp", Keys("p"));
-            Assert.Equal("A", spec.ResolvedSettings.First(s => s.Key == "sw").Section);
+            Assert.False(Customize.MoveSectionToPage(Context(spec), "p", "z", "about"));
+            Assert.Equal(was, spec.Layout.Root.ToString());
+            Assert.Equal("s1 s2", Keys("about"));
+            Assert.DoesNotContain(Menu(Frame("p", "sw"), "cust.moveTo").Items.OfType<MenuItem>(), m => (string)m.Header == "About");
+            Move("n", "help");
 
             // A whole section too, not one with a template to the Messages page.
             Assert.False(Customize.MoveSectionToPage(Context(spec), "p", "tp", "messages"));
             Assert.True(Customize.MoveSectionToPage(Context(spec), "p", "z", "messages"));
             Again(spec, schema);
-            Assert.Equal("z sw", Keys("messages"));
+            Assert.Equal("sw z", Keys("messages"));
             Assert.Equal("A", spec.ResolvedSettings.First(s => s.Key == "sw").Section);
         });
 

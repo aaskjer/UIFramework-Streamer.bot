@@ -456,8 +456,8 @@ namespace UIFramework.Tests
             Entry.Prepare(spec, schema);
             Assert.Equal(new[] { "baOffline", "general", "friends/baOnline", "friends/sfOnline", "probe", "about" }, RailOf(spec));
 
-            // A page at the foot is in no group and is offered none.
-            Assert.DoesNotContain(Page("about").ContextMenu.Items.OfType<MenuItem>(), i => (string)i.Header == Text.T("cust.moveToGroup"));
+            // About stays as it is.
+            Assert.Null(Page("about").ContextMenu);
 
             // Reset this page gives the page back to the group that declares it.
             Click(MenuEntry(Page("baOffline").ContextMenu, Text.T("cust.resetPage")));

@@ -126,10 +126,14 @@ public static class SchemaPage
             page.Children.Add(Ui.Note(Text.T("cust.emptyPage")));
     }
 
-    /// <summary>Draws fields into a panel of a standard page, in the customise mode each in its frame.</summary>
+    /// <summary>Draws fields into a panel of a standard page, in the customise mode each in its frame. Those of the About
+    /// page stay as they are: no frame, no handle, no menu.</summary>
     internal static void FillInto(PageContext ctx, StackPanel into, List<Setting> settings)
     {
-        if (ctx.Customizing)
+        bool stays = settings.Count > 0 && settings[0].Page == Resolve.AboutId;
+        // Values are not edited in the mode.
+        into.IsEnabled = !(ctx.Customizing && stays);
+        if (ctx.Customizing && !stays)
             FillCustomizing(ctx, into, settings);
         else
             Fill(ctx, into, settings);
@@ -150,7 +154,7 @@ public static class SchemaPage
             var part = new StackPanel();
             FillInto(ctx, part, settings);
             page.Children.Insert(0, part);
-            if (ctx.Customizing)
+            if (ctx.Customizing && pageId != Resolve.AboutId)
                 Customize.AcceptDrops(ctx, all, part, pageId, part);
             return inner;
         }

@@ -120,7 +120,7 @@ public static class Customize
         // Without the mouse: Tab reaches the field, the Menu key (or Shift+F10) opens this menu, and Move up and
         // Move down, also Alt+Up and Alt+Down, do what dragging does. The moved field keeps the keyboard. A step goes
         // to the next field of the field's own tab; one on another tab is not next to it on the page.
-        List<Setting> Mates() => FieldsOn(ctx.Spec, pageId).Where(s => s.TabId == setting.TabId && AboutSwitch(s) == AboutSwitch(setting)).ToList();
+        List<Setting> Mates() => FieldsOn(ctx.Spec, pageId).Where(s => s.TabId == setting.TabId).ToList();
         // What a step that way does, or null where there is none.
         Action Step(int by)
         {
@@ -659,10 +659,10 @@ public static class Customize
         }
     }
 
-    /// <summary>The pages a field or a section can be moved to: those the window builds. On the
-    /// framework's own (Messages, Help, Log, About) they stand above what it shows there.</summary>
+    /// <summary>The pages a field or a section can be moved to: those the window builds, but About. On
+    /// the framework's own (Messages, Help, Log) they stand above what it shows there.</summary>
     private static IEnumerable<PageSpec> PagesForFields(PageContext ctx) =>
-        ctx.Spec.Pages.Where(p => p.Build != null);
+        ctx.Spec.Pages.Where(p => p.Build != null && p.Id != Resolve.AboutId);
 
     /// <summary>What the customise mode calls the page of the message templates, which are no fields: those declared on or
     /// moved to the page <c>messages</c> stand above them, as on any other page.</summary>
@@ -673,8 +673,9 @@ public static class Customize
     // The page a field is on, the templates of the Messages page apart from its fields.
     private static string PageOf(Setting setting) => IsMessage(setting) ? Messages : setting.Page;
 
-    /// <summary>Whether a field can go to a page: a template among the messages would become one of them.</summary>
-    private static bool Fits(Setting setting, string pageId) => pageId != "messages" || setting.Kind != "template";
+    /// <summary>Whether a field can go to a page: none to About, which stays as declared, and a template among the messages
+    /// would become one of them.</summary>
+    private static bool Fits(Setting setting, string pageId) => pageId != Resolve.AboutId && (pageId != "messages" || setting.Kind != "template");
 
     /// <summary>Whether the About page shows a field among its own switches: a switch in no section. The others stand
     /// above, whatever their order.</summary>
@@ -1033,24 +1034,12 @@ public static class Customize
     private static void MoveToPage(PageContext ctx, Setting setting, string pageId, string tab = null)
     {
         // A field of a section that keeps its fields goes along with its section only.
-        if (setting.SectionKeepsFields)
+        if (setting.SectionKeepsFields || !Fits(setting, pageId))
             return;
         var there = FieldsOn(ctx.Spec, pageId).Where(s => s.Key != setting.Key).ToList();
         string lands = PutOn(ctx, setting, pageId, tab);
         string section = setting.SectionId;
-        if (AboutSwitch(setting) && ctx.Layout.Field(setting.Key)?.Section == "")
-        {
-            // Back from among About's switches, into the section the project declares.
-            section = DeclaredSection(ctx, setting);
-            ctx.Layout.SetField(setting.Key, "section", null);
-        }
         int at = section == null ? -1 : there.FindLastIndex(s => s.SectionId == section && s.TabId == lands);
-        if (pageId == "about" && setting.Kind == "bool" && at < 0)
-        {
-            // A switch goes among the page's own, behind them.
-            ctx.Layout.SetField(setting.Key, "section", DeclaredSection(ctx, setting) != null ? "" : null);
-            at = there.FindLastIndex(AboutSwitch);
-        }
         there.Insert(at < 0 ? there.Count : at + 1, setting);
         // A row is a line of the page it was on: the field arrives on a line of its own.
         if (!string.IsNullOrEmpty(setting.Row))
@@ -1741,12 +1730,7 @@ public static class Customize
         ctx.Layout.SetSection(targetPage, tab, moved.Id, "keepFields", keeps == keptThere ? null : (JToken)keeps);
         there.InsertRange(last < 0 ? there.Count : last + 1, moved.Fields);
         foreach (Setting field in moved.Fields)
-        {
             PutOn(ctx, field, targetPage, tab);
-            // A switch that names no section itself would go among About's own.
-            if (targetPage == "about" && field.SectionId == null && !field.Stub)
-                ctx.Layout.SetField(field.Key, "section", moved.Id);
-        }
         KeepEmptied(ctx, targetPage, there.Select(s => s.Key).ToList(), null, false);
         return true;
     }
@@ -2413,15 +2397,17 @@ public static class Customize
 
     /// <summary>A page's rail entry in the customise mode: its menu (rename, icon, hide, move to a group, up and
     /// down, reset), F2 or a double click to rename it, Alt+Up and Alt+Down to move it, a drag to reorder, and
-    /// drops of fields and sections from other pages. <paramref name="topPages"/>: the pages above the foot of the
-    /// rail, in their order.</summary>
+    /// drops of fields and sections from other pages; none of it for About. <paramref name="topPages"/>: the pages
+    /// above the foot of the rail, in their order.</summary>
     public static void AttachRail(PageContext ctx, PageSpec page, Border item, Func<List<PageSpec>> topPages)
     {
+        // About stays as the project declares it.
+        if (page.Id == Resolve.AboutId)
+            return;
         if (page.Hidden)
             item.Opacity = 0.5;
         item.AllowDrop = true;
         item.ToolTip = Text.T("cust.page.tip", page.Title);
-        bool fixedPage = page.Id == "about";
 
         var menu = new ContextMenu();
         // Also by a double click and by F2.
@@ -2449,7 +2435,6 @@ public static class Customize
             ctx.Layout.SetPage(page.Id, "hidden", page.Hidden ? null : (JToken)true);
             Commit(ctx, page.Hidden ? page.Id : null);
         });
-        hide.IsEnabled = !fixedPage;
         menu.Items.Add(hide);
         // In a window that groups its pages: into another group (behind its last page), or out of every group (to
         // just below the group it was in). The pages at the foot of the rail are in no group.

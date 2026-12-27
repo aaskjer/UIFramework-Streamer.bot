@@ -58,9 +58,11 @@ fields and the window's size stay the user's.
 - **Swap two fields or two sections** with *Swap with* in the menu, or by dropping one on the other with Ctrl held. Each
   takes the other's place: its section, its line and its width there. A section that keeps its fields swaps them only
   among themselves, and a pinned section stays.
-- **Messages, Help, Log and About** take fields and sections too, above what they show themselves. A switch moved to
-  About goes among the switches there, which can be sorted. A message text stays on Messages, and a `template` field
-  of another page does not go there.
+- **Messages, Help and Log** take fields and sections too, above what they show themselves. A message text stays on
+  Messages, and a `template` field of another page does not go there.
+- **About** stays as the extension declares it: nothing on it can be moved, renamed or hidden, nothing goes there, and its
+  entry in the rail has no menu. What the layout file says about it is not read; a field an earlier version let onto
+  it or off it is back where the extension puts it.
 - **A section of half the width** (the half-filled frame in its top right corner, or *Half width* in its menu; on too while
   others stand beside it) leaves the other half
   of its line empty when it is by itself there. A section taken away from another keeps that width, and so does the one
@@ -99,7 +101,7 @@ fields and the window's size stay the user's.
   page but stays in the menu. A section goes into the one of the same name there, where there is one.
 - **Pages** in the rail: dragging sorts the top group. Right-click: *Rename* (or F2, or a double click), *Change icon* (an emoji, or a name
   like `gear`, `dice`, `coins`; a name the window does not know shows a dot), *Hide* / *Show*, *Move up*,
-  *Move down*, *Reset this page*. *About* cannot be hidden. *Help* (*How to play* in the games), *Log* and *About*
+  *Move down*, *Reset this page*. *Help* (*How to play* in the games), *Log* and *About*
   stay at the foot of the page list, under any page the extension puts there.
 - **Groups of pages**, where the extension declares them, are headings in the rail. Outside the mode a click (or
   Enter, Space, Left and Right) folds a group's pages away and shows them again; that is kept per group, and the
@@ -246,7 +248,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `frameworkAvailable`           | set when the update dialog is answered "not now" or the download fails: the window shows this version as a pill in the header until it is taken or skipped |
 | `pages.<id>.title`, `.icon`    | how the page is shown                                                        |
 | `pages.<id>.order`             | the order in the top group; pages with an `order` come first                 |
-| `pages.<id>.hidden`            | the page is gone (except `about`)                                            |
+| `pages.<id>.hidden`            | the page is gone. Nothing under `pages.about` is read                        |
 | `pages.<id>.group`             | the group the user put the page into, by the group's id; `""` for out of every group. Left out while the page is where the extension declares it |
 | `groups.<id>.title`            | the user's name for a group's heading                                        |
 | `groups.<id>.folded`           | `true` while the group's pages are folded away. *Reset layout* keeps it, and it holds in a locked window too, like the theme |
@@ -297,8 +299,7 @@ belongs in `uiframework.layout.json`. Copy the entry over and change it there.
   "window": { "width": 620, "height": 720 },
   "pages": {
     "table": { "name": "Table", "icon": "🃏", "order": 0, "hidden": false },
-    "house": { "name": "House", "icon": "🏠", "order": 10, "hidden": false },
-    "about": { "name": "About", "icon": "ℹ" }
+    "house": { "name": "House", "icon": "🏠", "order": 10, "hidden": false }
   },
   "fields": {
     "numDecks":       { "name": "Number of decks", "page": "table", "section": "Shoe", "order": 0, "hidden": false },
@@ -324,7 +325,7 @@ belongs in `uiframework.layout.json`. Copy the entry over and change it there.
 - On a page with tabs the sections stand under `<page>/<tab>`, each tab's on its own. `keepFields` says whether a
   section keeps its fields.
 - A page has a `group` in a window with groups in the rail; `""` is in none, and `groups` lists them.
-- The pages at the foot of the rail have no `order`, and About has no `hidden`.
+- The pages at the foot of the rail have no `order`, and About, which stays as it is, is not listed.
 - `language` is what a window without a layout file is in; it is left out where the extension names its window's
   language.
 - A locked window names the theme, the language, `helpLines` and `updateNotices`: all it reads.

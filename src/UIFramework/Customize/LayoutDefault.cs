@@ -48,7 +48,8 @@ public static class LayoutDefault
         var sections = new JObject();
         bool grouped = spec.RailGroups.Count > 0;
         int top = 0;
-        foreach (PageSpec page in spec.Pages)
+        // About stays as declared, whatever the layout file says.
+        foreach (PageSpec page in spec.Pages.Where(p => p.Id != Resolve.AboutId))
         {
             var entry = new JObject { ["name"] = page.Title, ["icon"] = page.Glyph };
             // The pages at the foot of the rail keep their place: only the top group is sorted.
@@ -58,8 +59,7 @@ public static class LayoutDefault
                 if (grouped)
                     entry["group"] = page.Group ?? "";
             }
-            if (page.Id != "about")
-                entry["hidden"] = false;
+            entry["hidden"] = false;
             pages[page.Id] = entry;
 
             List<Setting> onPage = Customize.OnPage(spec, page.Id);
