@@ -108,11 +108,12 @@ namespace UIFramework.Tests
             // The fields without a heading do not fall into the section that stands above them now.
             Assert.Equal("D[d1] ; -[h1 h2] ; A[a1 a2] ; C[c1] ; B[b1 b2]", Shape(spec));
 
-            // Below the last and above the first: the pinned ones keep their ends.
-            Customize.PlaceSection(Context(spec), "p", "a1", "b1", false, false);
+            // Not below the last nor above the first: the pinned ones keep their ends. Above the last there is room.
+            Assert.False(Customize.PlaceSection(Context(spec), "p", "a1", "b1", false, false));
+            Assert.True(Customize.PlaceSection(Context(spec), "p", "a1", "b1", true, false));
             Again(spec, schema);
             Assert.Equal("D[d1] ; -[h1 h2] ; C[c1] ; A[a1 a2] ; B[b1 b2]", Shape(spec));
-            Customize.PlaceSection(Context(spec), "p", "a1", "d1", true, false);
+            Assert.False(Customize.PlaceSection(Context(spec), "p", "a1", "d1", true, false));
             Again(spec, schema);
             Assert.StartsWith("D[d1] ; ", Shape(spec));
             Assert.EndsWith(" ; B[b1 b2]", Shape(spec));
@@ -293,6 +294,44 @@ namespace UIFramework.Tests
                 Field(spec, schema, "p", "d1", "a1", false, false);
                 Assert.Contains("D[]", Shape(spec));
                 Assert.EndsWith(" 1/2", Spot(spec, "D"));
+            }
+        });
+
+        [Fact]
+        public void A_section_dropped_where_a_pinned_one_leaves_no_room_stays() => Sta(() =>
+        {
+            foreach (string pin in new[] { "here", "top", "bottom" })
+            {
+                var spec = Window(out var schema);
+                // A | B | C, and D below.
+                foreach (string head in new[] { "b1", "c1" })
+                {
+                    Customize.PlaceSection(Context(spec), "p", head, head == "b1" ? "a1" : "b1", false, true);
+                    Again(spec, schema);
+                }
+                Customize.PinSection(Context(spec), "p", "a1", pin);
+                Again(spec, schema);
+                string was = Shape(spec);
+                bool Blocked(string dragged, bool above) => (bool)typeof(Customize).GetMethod("Blocked", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new object[] { Context(spec), SchemaPage.Runs(On("FieldsOn", spec, "p")).First(r => r.Id == "A"), dragged, above });
+                foreach (string head in new[] { "b1", "d1" })
+                {
+                    Assert.Equal(pin != "bottom", Blocked(head, true));
+                    Assert.False(Blocked(head, false));
+                    if (pin == "bottom")
+                        continue;
+                    Assert.False(Customize.StackSection(Context(spec), "p", head, "a1", true));
+                    Assert.False(Customize.PlaceSection(Context(spec), "p", head, "a1", true, false));
+                    Again(spec, schema);
+                    Assert.Equal(was, Shape(spec));
+                }
+                if (pin == "bottom")
+                {
+                    Assert.True(Customize.StackSection(Context(spec), "p", "b1", "a1", true));
+                    Again(spec, schema);
+                    Assert.EndsWith("B[b1 b2] ; A[a1 a2] | C[c1]", Shape(spec));
+                    Assert.False(Customize.PlaceSection(Context(spec), "p", "b1", "a1", false, false));
+                }
             }
         });
 

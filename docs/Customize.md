@@ -74,7 +74,8 @@ fields and the window's size stay the user's.
   - Pinned where it is, it stays on its line, the third say, and the other sections go around it.
   - Only the section clicked is pinned. The sections beside it can still be moved, or pinned themselves, and it keeps
     its column and its width when they go: the column they leave stays empty and takes a section dropped there. Where no
-    column is empty, nothing goes beside it, and nothing goes above it in its column. Outside the customise mode an empty column
+    column is empty, nothing goes beside it, and nothing goes above it in its column. A section
+    dropped where it cannot go stays where it was; the pointer says so during the drag. Outside the customise mode an empty column
     is just room.
   - Pinned to an end of the page, it takes the sections beside it along, not pinned; one of them pinned elsewhere stays,
     and it goes there alone.
