@@ -22,6 +22,8 @@ host block is unchanged.
   pinned one, into the column nearest to the drop. On an edge where the next column is taken, it goes on top of that
   column. The pinned one keeps its line, its column and its width.
 - **The box that keeps a section's fields** has a shorter tooltip.
+- **A `path` field declared for a file (`files`)** has the browse button only. The button that opens the folder stays on
+  the other path fields.
 
 ### Fixed
 
