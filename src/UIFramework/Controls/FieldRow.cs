@@ -229,15 +229,15 @@ public sealed class FieldRow : Grid
     /// <summary>The least width a text box or a text that wraps or ends in an ellipsis keeps.</summary>
     private const double LeastText = 40;
 
-    /// <summary>How much of an element's natural width is only the text it holds: what its text boxes, and its texts
-    /// that wrap or end in an ellipsis, are wider than they need be. A box of a fixed width (a colour's) gives
-    /// nothing, and neither does a button or a dropdown, which show their text whole.</summary>
+    /// <summary>How much of an element's natural width is only the text it holds: what its text boxes, masked
+    /// ones too, and its texts that wrap or end in an ellipsis, are wider than they need be. A box of a fixed width
+    /// (a colour's) gives nothing, and neither does a button or a dropdown, which show their text whole.</summary>
     private static double Give(DependencyObject node)
     {
         if (node is UIElement shown && shown.Visibility == Visibility.Collapsed)
             return 0;
-        if (node is TextBox box)
-            return Excess(box);
+        if (node is TextBox or PasswordBox)
+            return Excess((FrameworkElement)node);
         if (node is TextBlock text)
             return text.TextWrapping != TextWrapping.NoWrap || text.TextTrimming != TextTrimming.None ? Excess(text) : 0;
         if (node is Control && !(node is UserControl))

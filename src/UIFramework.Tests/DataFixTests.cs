@@ -78,5 +78,23 @@ namespace UIFramework.Tests
             }
             Assert.StartsWith("{0} ist installiert", Conventions.Load("de").Lang.Ui["currency.note"]);
         }
+
+        /// <summary>Every settings action's describe answer names an installed points system, so the window of a
+        /// project without points showed "LOYALTY POINTS: points" in its header.</summary>
+        [Theory]
+        [InlineData("pointsVariable", true)]
+        [InlineData("pointsName", true)]
+        [InlineData("webhookUrl", false)]
+        public void OnlyAProjectWithPointsShowsAnInstalledPointsSystem(string key, bool shown)
+        {
+            var schema = Schema.Parse(@"{ ""host"": ""demo"", ""version"": ""1"",
+                ""currency"": { ""source"": ""LOYALTY POINTS"", ""variable"": ""points"", ""name"": ""Points"" },
+                ""settings"": [ { ""key"": """ + key + @""", ""default"": """", ""help"": ""Own help."" } ] }");
+            var spec = SpecJson.Parse(@"{ ""title"": ""Demo"" }", Path.Combine(_folder, key + ".json"));
+            Entry.Prepare(spec, schema);
+            Assert.Equal(shown, spec.CurrencyPill != null);
+            Assert.Equal(shown ? 1 : 0, spec.HeaderPills.Count);
+            Assert.Equal(shown, spec.ResolvedSettings.Single(s => s.Key == key).Help.Contains("LOYALTY POINTS"));
+        }
     }
 }

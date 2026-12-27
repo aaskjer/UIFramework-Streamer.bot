@@ -6,6 +6,24 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.3] - 2026-12-27
+
+A masked field with a long value stands beside another field, and the points pill shows only in projects with points.
+The settings action stays 1.1.0 and the host block is unchanged.
+
+### Fixed
+
+- **A masked field with a long value took the whole line.** With a bot token in it, two fields of *Half width*, or
+  one dropped beside the other, still stood one under the other, each over the whole line: the row counted the token's
+  full length as room the field needs. A masked field gives way now like any other text field.
+- **The points pill showed in projects without points.** With Currency Core or LOYALTY POINTS installed, every window
+  had a pill like `LOYALTY POINTS: points` in its header. It shows only where the project declares `pointsVariable` or
+  `pointsName`.
+
+### Docs
+
+- `docs/Schema.md`: when the window shows an installed points system.
+
 ## [3.8.2] - 2026-12-26
 
 On a page the user sorted, what a project adds in an update shows where the project declares it. The settings action

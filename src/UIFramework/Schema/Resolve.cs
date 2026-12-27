@@ -1454,7 +1454,8 @@ public static class Resolve
     }
 
     /// <summary>A points system the game found installed: a pill in the header, and the two points settings say
-    /// they are the fallback while it is there.</summary>
+    /// they are the fallback while it is there. Every describe answer names an installed system, so a project that
+    /// declares neither setting, and has no points of its own, shows nothing about it.</summary>
     private static void Currency(WindowSpec spec, Schema schema, List<Setting> settings)
     {
         if (spec.CurrencyPill != null)
@@ -1463,7 +1464,8 @@ public static class Resolve
             spec.CurrencyPill = null;
         }
         string source = (string)schema.Currency?["source"];
-        if (string.IsNullOrWhiteSpace(source))
+        var fallbacks = settings.Where(s => s.Key is "pointsVariable" or "pointsName").ToList();
+        if (string.IsNullOrWhiteSpace(source) || fallbacks.Count == 0)
             return;
         string variable = (string)schema.Currency["variable"] ?? "", name = (string)schema.Currency["name"] ?? "";
         // In the window's language, like the help it is appended to (it was English in every language).
@@ -1473,9 +1475,8 @@ public static class Resolve
             return Text.Fill(ui != null && ui.TryGetValue(key, out string own) ? own : english, source, variable, name);
         }
         string note = Said("currency.note", "{0} is installed: the points live in the user variable '{1}' and are called '{2}'. This setting is used only without it.");
-        foreach (Setting s in settings)
-            if (s.Key == "pointsVariable" || s.Key == "pointsName")
-                s.Help = string.IsNullOrEmpty(s.Help) ? note : $"{s.Help} {note}";
+        foreach (Setting s in fallbacks)
+            s.Help = string.IsNullOrEmpty(s.Help) ? note : $"{s.Help} {note}";
         string text = $"{source}: {variable}";
         string tooltip = Said("currency.pill", "Points by {0}, in the user variable '{1}', called '{2}'. The Points variable and Points name settings are not used while it is installed.");
         spec.CurrencyPill = new HeaderPill(tooltip, ctx => (text, PillStyle.Accent));
