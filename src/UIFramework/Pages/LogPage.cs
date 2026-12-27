@@ -50,7 +50,7 @@ public static class LogPage
     }
 
     /// <summary>The styles a declaration (log.styles) may name.</summary>
-    public static readonly string[] StyleNames = ["success", "warning", "muted", "accent", "none"];
+    public static readonly string[] StyleNames = ["success", "warning", "error", "muted", "accent", "none"];
 
     /// <summary>The style a declaration names: one of <see cref="StyleNames"/>.</summary>
     public static bool TryStyle(string name, out PillStyle style)
@@ -62,6 +62,9 @@ public static class LogPage
                 return true;
             case "warning":
                 style = PillStyle.Warning;
+                return true;
+            case "error":
+                style = PillStyle.Danger;
                 return true;
             case "muted":
                 style = PillStyle.Muted;

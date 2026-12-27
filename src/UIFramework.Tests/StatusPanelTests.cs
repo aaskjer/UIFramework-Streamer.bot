@@ -229,7 +229,29 @@ namespace UIFramework.Tests
             var line = (Grid)panel.Children[5];
             Assert.Equal(new[] { "State", "Idle", "since 14:02" }, Find<TextBlock>(line).Select(t => t.Text).ToArray());
             Assert.Equal(Theme.WarningSoft, Fill(PillOf(line, "Idle")));
+            Assert.Equal(PillStyle.Danger, ResultPanel.Tone("error"));
             Assert.Equal(PillStyle.Muted, ResultPanel.Tone(null));
+        });
+
+        [Fact]
+        public void AnAnswerCanBringALayoutBack() => Sta(() =>
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "UIFramework.Tests", "layout-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                var spec = Prepared(Head + @"{ ""key"": ""restore"", ""kind"": ""action"", ""page"": ""game"", ""label"": ""Restore"", ""panel"": true } ] }");
+                var (ctx, _, page) = Built(spec, new Project((name, settings) => @"{ ""lines"": [ ""Done"" ], ""layout"": { ""theme"": { ""dark"": false } } }"));
+                var layout = LayoutFile.Load(System.IO.Path.Combine(folder, "settings.json"));
+                layout.Dark = true;
+                layout.Save();
+                spec.Layout = layout;
+                Click(Find<Button>(page).First());
+                PumpUntil(() => layout.Dark == false);
+                Assert.False(layout.Dark);
+                Assert.False(LayoutFile.Load(System.IO.Path.Combine(folder, "settings.json")).Dark);
+            }
+            finally { System.IO.Directory.Delete(folder, true); }
         });
 
         [Fact]

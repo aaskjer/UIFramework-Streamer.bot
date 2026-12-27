@@ -28,7 +28,12 @@ namespace UIFramework.Tests
 
         private const string Schema1 = @"{ ""host"": ""demo"", ""version"": ""v1"", ""settings"": [
             { ""key"": ""howTo"", ""kind"": ""note"", ""label"": ""How do I make a webhook?"", ""help"": ""1. Open the channel's settings.\n2. Copy the URL from https://example.org/hooks."" },
-            { ""key"": ""plain"", ""kind"": ""note"", ""help"": ""A note as it always was."" } ] }";
+            { ""key"": ""plain"", ""kind"": ""note"", ""help"": ""A note as it always was."" },
+            { ""key"": ""tip"", ""kind"": ""note"", ""help"": ""💡 A text of its own\nWrite %name% or see https://example.org/own."" },
+            { ""key"": ""warning"", ""kind"": ""note"", ""help"": ""⚠️ Only one line."" },
+            { ""key"": ""title"", ""default"": ""Hi"", ""placeholders"": [ ""user"", ""game"" ] },
+            { ""key"": ""long"", ""default"": """", ""kind"": ""text"", ""placeholders"": [ ""user"" ], ""placeholderStyle"": ""percent"" },
+            { ""key"": ""bare"", ""default"": """" } ] }";
 
         private static FrameworkElement Rendered(string key)
         {
@@ -45,6 +50,44 @@ namespace UIFramework.Tests
         }
 
         private static TextBlock Body(NoteFold fold) => (TextBlock)fold.Children[1];
+
+        [Fact]
+        public void ANoteThatBeginsWithABulbOrAWarningSignStandsOut() => Sta(() =>
+        {
+            Assert.IsType<TextBlock>(Rendered("plain"));
+
+            TextBlock Said(string key, out Border box)
+            {
+                box = Assert.IsType<Border>(Rendered(key));
+                return ((DockPanel)box.Child).Children.OfType<TextBlock>().Last();
+            }
+            TextBlock tip = Said("tip", out Border blue), warning = Said("warning", out Border amber);
+            var runs = tip.Inlines.OfType<System.Windows.Documents.Run>().ToList();
+            Assert.Equal("A text of its own", runs[0].Text);   // the emoji gives way to the box's own symbol
+            Assert.Equal(FontWeights.SemiBold, runs[0].FontWeight);
+            Assert.Contains(runs, r => r.Text == "%name%");
+            Assert.Contains(tip.Inlines, i => i is System.Windows.Documents.Hyperlink);
+            var only = Assert.Single(warning.Inlines.OfType<System.Windows.Documents.Run>());
+            Assert.Equal("Only one line.", only.Text);
+            Assert.Equal(FontWeights.Normal, only.FontWeight);
+            Assert.Equal(Theme.AccentText, ((System.Windows.Media.SolidColorBrush)blue.BorderBrush).Color);
+            Assert.Equal(Theme.WarningText, ((System.Windows.Media.SolidColorBrush)amber.BorderBrush).Color);
+        });
+
+        [Fact]
+        public void ATextWithPlaceholdersHasThemAsChips() => Sta(() =>
+        {
+            T[] All<T>(DependencyObject from) where T : DependencyObject =>
+                LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>().SelectMany(c => All<T>(c)).Concat(from is T it ? new[] { it } : new T[0]).ToArray();
+            FrameworkElement title = Rendered("title");
+            var chips = All<Button>(title);
+            Assert.Equal(new[] { "{user}", "{game}" }, chips.Select(c => (string)c.Content));
+            TextBox box = Assert.Single(All<TextBox>(title));
+            chips[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal("Hi{game}", box.Text);     // not been in the text yet: at its end
+            Assert.Equal("%user%", Assert.Single(All<Button>(Rendered("long"))).Content);
+            Assert.Empty(All<Button>(Rendered("bare")));
+        });
 
         [Fact]
         public void ANoteWithALabelStartsFolded() => Sta(() =>

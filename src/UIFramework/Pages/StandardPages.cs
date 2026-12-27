@@ -35,7 +35,11 @@ public static class StandardPages
     /// <summary>The About page: name, versions and what the project does, the update switches, the credits, the
     /// project's wide sections, then its sections of links beside the project's links, and the framework's logo as a
     /// watermark under all of it, which nothing a project declares can take away or cover.</summary>
-    public static UIElement BuildAbout(PageContext ctx)
+    public static UIElement BuildAbout(PageContext ctx) => BuildAbout(ctx, null);
+
+    /// <summary>The About page with switches of the project's own under the framework's (updates, stable releases
+    /// only), in their look.</summary>
+    internal static UIElement BuildAbout(PageContext ctx, List<Setting> switches)
     {
         WindowSpec spec = ctx.Spec;
         StackPanel page = Ui.PageStack();
@@ -118,6 +122,20 @@ public static class StandardPages
                 stable.IsChecked = LoaderSettings.StableOnly;
             };
             names.Children.Add(stable);
+        }
+        if (switches != null && switches.Count > 0)
+        {
+            var mine = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            SchemaPage.FillInto(ctx, mine, switches);
+            if (ctx.Customizing)
+                Customize.AcceptDrops(ctx, null, mine, "about", mine);
+            foreach (Setting s in switches)
+                if (ctx.Parts.Switches.TryGetValue(s.Key, out CheckBox toggle))
+                {
+                    toggle.Foreground = Theme.SubFg;
+                    toggle.FontSize = 12;
+                }
+            names.Children.Add(mine);
         }
         if (!string.IsNullOrWhiteSpace(spec.About.Credits))
             names.Children.Add(new TextBlock

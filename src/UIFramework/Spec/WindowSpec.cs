@@ -67,6 +67,28 @@ public sealed class WindowSpec
     internal string DeclaredRowOf(string name, string page, string tab) =>
         name == null ? null : SectionRows.LastOrDefault(r => r.Is(name, page, tab))?.Row;
 
+    /// <summary>Whether the project puts that section under the one before it in its row (<c>under</c>).</summary>
+    internal bool DeclaredUnder(string name, string page, string tab) =>
+        name != null && SectionRows.LastOrDefault(r => r.Is(name, page, tab))?.Under == true;
+
+    /// <summary>Sections the project pins to a place on their page (<c>pin</c>): to its top, to its bottom, or where
+    /// they are. The user's layout has the last word.</summary>
+    public readonly List<PinnedSection> PinnedSections = [];
+
+    /// <summary>Sections whose heading the project writes in a style (<c>style</c>). The user's layout has the last
+    /// word.</summary>
+    public readonly List<StyledSection> StyledSections = [];
+
+    /// <summary>The style the project gives the heading of that section on that page and tab (<see cref="LabelStyle"/>);
+    /// null where it gives none. The last declaration that fits wins.</summary>
+    internal string DeclaredStyleOf(string name, string page, string tab) =>
+        name == null ? null : StyledSections.LastOrDefault(s => s.Is(name, page, tab))?.Style;
+
+    /// <summary>Where the project pins the section of that name on that page and tab (<see cref="PinnedSection.Places"/>);
+    /// null where it does not. The last declaration that fits wins.</summary>
+    internal string DeclaredPinOf(string name, string page, string tab) =>
+        name == null ? null : PinnedSections.LastOrDefault(p => p.Is(name, page, tab))?.Pin;
+
     /// <summary>The tab a field goes on on a page (by its key and the page's id), as the declaration has it; null on a
     /// page without tabs. Set by <see cref="Resolve"/>.</summary>
     internal Func<string, string, string> TabOf;
@@ -259,6 +281,9 @@ public sealed class PageSpec
     public string DeclaredGroup;
     /// <summary>The page's tabs in order, titles in the window's language; empty for a page without tabs.</summary>
     public readonly List<PageTab> Tabs = [];
+    /// <summary>Every tab the window declares for the page, with those left out of <see cref="Tabs"/> because nothing is
+    /// on them: what the customise mode can move a field or a section to.</summary>
+    public readonly List<PageTab> AllTabs = [];
     /// <summary>The page's own preview button, shown on a tab without one of its own; null for none.</summary>
     public SpecPreview Preview;
 
@@ -755,6 +780,8 @@ public sealed class KeptSection
 /// <summary>A section the project puts on a line with others (<c>row</c> in <c>window.sections</c>).</summary>
 public sealed class DeclaredRow
 {
+    /// <summary>In the column of the section before it in the row, below that one, instead of a column of its own.</summary>
+    public bool Under;
     /// <summary>The section's declared name, the page it is declared for (null: every page), the tab of that page
     /// (null: every tab) and the row: sections naming the same one, one after the other, stand side by side.</summary>
     public string Name, Page, Tab, Row;
@@ -764,7 +791,38 @@ public sealed class DeclaredRow
         name == Name && (Page == null || Page == page) && (Tab == null || Tab == tab);
 }
 
-/// <summary>One thing a header pill can say: its text, its tone (ok, warn, accent, else muted), its tooltip, and
+/// <summary>A section whose heading the project writes in a style (<c>style</c> in <c>window.sections</c>).</summary>
+public sealed class StyledSection
+{
+    /// <summary>The section's declared name, the page it is declared for (null: every page), the tab of that page
+    /// (null: every tab) and the style (<see cref="LabelStyle"/>).</summary>
+    public string Name, Page, Tab, Style;
+
+    /// <summary>Whether this is the section of that name on that page and tab.</summary>
+    public bool Is(string name, string page, string tab) =>
+        name == Name && (Page == null || Page == page) && (Tab == null || Tab == tab);
+}
+
+/// <summary>A section the project pins to a place on its page (<c>pin</c> in <c>window.sections</c>).</summary>
+public sealed class PinnedSection
+{
+    /// <summary>The places a section can be pinned to: the top of its page, its bottom, or the line it is on.</summary>
+    public const string Top = "top", Bottom = "bottom", Here = "here";
+    /// <summary>What the layout file says for a section the user let go of where the project pins it.</summary>
+    internal const string Loose = "none";
+    /// <summary>The places a declaration can name.</summary>
+    public static readonly string[] Places = [Top, Bottom, Here];
+
+    /// <summary>The section's declared name, the page it is declared for (null: every page), the tab of that page
+    /// (null: every tab) and the place, one of <see cref="Places"/>.</summary>
+    public string Name, Page, Tab, Pin;
+
+    /// <summary>Whether this is the section of that name on that page and tab.</summary>
+    public bool Is(string name, string page, string tab) =>
+        name == Name && (Page == null || Page == page) && (Tab == null || Tab == tab);
+}
+
+/// <summary>One thing a header pill can say: its text, its tone (ok, warn, error, accent, else muted), its tooltip, and
 /// the condition it says it under (none: always).</summary>
 public sealed class PillState
 {
@@ -774,7 +832,7 @@ public sealed class PillState
     /// <summary><see cref="When"/> read into its comparisons (<see cref="Requirement.Parse"/>).</summary>
     public List<Requirement.Part> Parts = [];
 
-    /// <summary>The tone as a style: ok/success green, warn/warning amber, accent; anything else muted.</summary>
+    /// <summary>The tone as a style: ok/success green, warn/warning amber, error red, accent; anything else muted.</summary>
     public PillStyle Style
     {
         get
@@ -787,6 +845,8 @@ public sealed class PillState
                 case "warn":
                 case "warning":
                     return PillStyle.Warning;
+                case "error":
+                    return PillStyle.Danger;
                 case "accent":
                     return PillStyle.Accent;
                 default:
@@ -796,7 +856,7 @@ public sealed class PillState
     }
 
     /// <summary>The tones a state can name.</summary>
-    public static readonly string[] Tones = ["ok", "warn", "accent", "muted"];
+    public static readonly string[] Tones = ["ok", "warn", "error", "accent", "muted"];
 }
 
 /// <summary>A pill in the header, redrawn from the live controls on every change.</summary>

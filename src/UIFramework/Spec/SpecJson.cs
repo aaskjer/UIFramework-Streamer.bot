@@ -302,7 +302,13 @@ public static class SpecJson
                     spec.KeptSections.Add(new KeptSection { Name = name, Page = page, Tab = tab });
                 // Side by side with the sections that name the same row, one after the other.
                 if (!string.IsNullOrWhiteSpace(Str(section["row"])))
-                    spec.SectionRows.Add(new DeclaredRow { Name = name, Page = page, Tab = tab, Row = Str(section["row"]).Trim() });
+                    spec.SectionRows.Add(new DeclaredRow { Name = name, Page = page, Tab = tab, Row = Str(section["row"]).Trim(), Under = section["under"]?.Type == JTokenType.Boolean && (bool)section["under"] });
+                // Its heading in bold, italic, underlined or struck through.
+                if (!string.IsNullOrWhiteSpace(Str(section["style"])))
+                    spec.StyledSections.Add(new StyledSection { Name = name, Page = page, Tab = tab, Style = Str(section["style"]).Trim() });
+                // Pinned to the top or the bottom of its page, or to the line it is on.
+                if (!string.IsNullOrWhiteSpace(Str(section["pin"])))
+                    spec.PinnedSections.Add(new PinnedSection { Name = name, Page = page, Tab = tab, Pin = Str(section["pin"]).Trim().ToLowerInvariant() });
             }
 
         // The old actions whose values the window takes over: an object with the action's id and its mappings, or

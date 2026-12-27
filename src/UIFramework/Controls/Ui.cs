@@ -25,7 +25,7 @@ namespace UIFramework;
 public static class Ui
 {
     /// <summary>The column a page's content goes in, with the page's margins.</summary>
-    public static StackPanel PageStack() => new() { Margin = new Thickness(16, 2, 16, 20) };
+    public static StackPanel PageStack() => new PagePanel { Margin = new Thickness(16, 2, 16, 20) };
 
     /// <summary>A page's content under a vertical scrollbar that shows when needed; never a horizontal one.</summary>
     public static ScrollViewer Scroll(UIElement content)
@@ -272,6 +272,52 @@ public static class Ui
         TextBlock note = Note("");
         AddLinked(note.Inlines, text, open, AddHelpText);
         return note;
+    }
+
+    /// <summary>A note on a page. One that begins with 💡 or ⚠️ stands out: a box with a bar and a symbol in the accent's
+    /// colour or in amber instead of the emoji, and the first of several lines as its heading. Any other is the grey
+    /// text of <see cref="NoteWithLinks"/>.</summary>
+    public static FrameworkElement PageNote(string text, Action<string> open)
+    {
+        text = (text ?? "").TrimStart();
+        bool warns = text.StartsWith("\u26A0", StringComparison.Ordinal);
+        if (!warns && !text.StartsWith("\U0001F4A1", StringComparison.Ordinal))
+            return NoteWithLinks(text, open);
+
+        // The emoji takes one or two characters, and may be followed by the sign that asks for its coloured form.
+        text = text.Substring(warns ? 1 : 2).TrimStart('\uFE0F', ' ');
+        Color colour = warns ? Theme.WarningText : Theme.AccentText;
+        var said = new TextBlock { FontSize = 12, Foreground = Theme.LabelFg, TextWrapping = TextWrapping.Wrap, LineHeight = 18 };
+        int end = text.IndexOf('\n');
+        if (end > 0)
+        {
+            said.Inlines.Add(new Run(text.Substring(0, end).TrimEnd()) { FontWeight = FontWeights.SemiBold });
+            said.Inlines.Add(new System.Windows.Documents.LineBreak());
+            text = text.Substring(end + 1);
+        }
+        AddLinked(said.Inlines, text, open, AddHelpText);
+
+        var symbol = new TextBlock
+        {
+            Text = warns ? "\uE7BA" : "\uE946",
+            FontFamily = Icons.Font,
+            FontSize = 14,
+            Foreground = new SolidColorBrush(colour),
+            Margin = new Thickness(0, 2, 10, 0)
+        };
+        DockPanel.SetDock(symbol, Dock.Left);
+        var row = new DockPanel();
+        row.Children.Add(symbol);
+        row.Children.Add(said);
+        return new Border
+        {
+            Background = new SolidColorBrush(Colours.Mix(colour, Theme.ContentBg, 0.9)),
+            BorderBrush = new SolidColorBrush(colour),
+            BorderThickness = new Thickness(3, 0, 0, 0),
+            CornerRadius = new CornerRadius(3),
+            Padding = new Thickness(11, 8, 12, 9),
+            Child = row
+        };
     }
 
     /// <summary>A text whose http(s) addresses and <c>[words](https://…)</c> are links, each with its address as

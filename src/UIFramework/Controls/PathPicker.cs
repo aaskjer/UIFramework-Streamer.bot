@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -27,6 +29,37 @@ public static class PathPicker
         public string Folder;
         /// <summary>The file's name filled in; null for a folder dialog.</summary>
         public string FileName;
+        /// <summary>The kinds of file offered first, before every file: the extensions the setting names
+        /// (<c>files</c>), without a dot. Null or empty where it names none.</summary>
+        public List<string> Extensions;
+    }
+
+    /// <summary>The extensions in a setting's <c>files</c> ("png,jpg"), without dots and stars, each once; empty for "*",
+    /// any file.</summary>
+    public static List<string> Extensions(string files) =>
+        (files ?? "").Split([',', ';', ' ', '|'], StringSplitOptions.RemoveEmptyEntries).Select(e => e.Trim('*', '.').ToLowerInvariant()).Where(e => e.Length > 0).Distinct().ToList();
+
+    /// <summary>The plan for a setting that holds a file (<c>files</c>): always a file dialog. A web address in the field
+    /// is no path, so the dialog starts in the base folder then.</summary>
+    public static Plan ForFile(string value, string fallback, string baseFolder, string files)
+    {
+        Plan plan = For(value, fallback, baseFolder);
+        plan.File = true;
+        plan.Extensions = Extensions(files);
+        return plan;
+    }
+
+    /// <summary>The file dialog's filter: the kinds the plan offers first, else the kind of the file filled in, then every
+    /// file.</summary>
+    public static string FilterOf(Plan plan, string allFiles)
+    {
+        List<string> kinds = plan.Extensions ?? [];
+        string own = Path.GetExtension(plan.FileName ?? "").TrimStart('.');
+        if (kinds.Count == 0 && own.Length > 0)
+            kinds = [own];
+        string masks = string.Join(";", kinds.Select(k => $"*.{k}"));
+        string first = kinds.Count == 0 ? "" : $"{string.Join(", ", kinds.Select(k => k.ToUpperInvariant()))} ({masks})|{masks}|";
+        return $"{first}{allFiles} (*.*)|*.*";
     }
 
     /// <summary>The value made absolute: without the spaces and quotes around it, a relative one joined to
@@ -118,8 +151,6 @@ public static class PathPicker
     {
         if (!plan.File)
             return ChooseFolder(plan.Folder, owner, title);
-        string extension = Path.GetExtension(plan.FileName ?? "");
-        string ownType = extension.Length > 1 ? $"{extension.Substring(1).ToUpperInvariant()} (*{extension})|*{extension}|" : "";
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = title,
@@ -127,7 +158,7 @@ public static class PathPicker
             CheckFileExists = false,
             InitialDirectory = plan.Folder ?? "",
             FileName = plan.FileName ?? "",
-            Filter = $"{ownType}{allFiles} (*.*)|*.*"
+            Filter = FilterOf(plan, allFiles)
         };
         bool? chosen = owner != null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
         return chosen == true ? dialog.FileName : null;

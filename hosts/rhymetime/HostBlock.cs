@@ -16,7 +16,7 @@ public static class UiSchema
         public bool TwitchOnly;
         public string FollowsAction, SetsAction;
         public bool Masked;
-        public string Hint;
+        public string Hint, Style, Files;
         public string Format;
         public string RowsFrom;
         public string ShowWhen; public string[] Shows;
@@ -32,11 +32,11 @@ public static class UiSchema
         bool readOnly = false, double? step = null, string group = null, bool ask = false,
         string global = null, string optionsFrom = null, int? every = null, bool saveFirst = false,
         string rowKey = null, bool fixedRows = false, string filter = null, string hint = null, string format = null, string rowsFrom = null,
-        bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null)
+        bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null, string style = null, string files = null)
     {
         return new Setting
         {
-            Tab = tab,
+            Tab = tab, Style = style, Files = files,
             Key = key, Default = @default, Page = page, Label = label, Help = help, Kind = kind, Section = section, Min = min, Max = max,
             Unit = unit, Factor = factor, UnlimitedAtZero = unlimitedAtZero, Options = options, Requires = requires, Confirm = confirm,
             Hidden = hidden, Aliases = aliases, AliasFactor = aliasFactor, Columns = columns, File = file, Field = field,
@@ -147,6 +147,8 @@ public static class UiSchema
         if (s.Panel) item["panel"] = true;
         if (s.Auto) item["auto"] = true;
         if (s.TwitchOnly) item["twitchOnly"] = true;
+        if (s.Style != null) item["style"] = s.Style;
+        if (s.Files != null) item["files"] = s.Files;
         if (s.FollowsAction != null) item["followsAction"] = s.FollowsAction;
         if (s.SetsAction != null) item["setsAction"] = s.SetsAction;
         if (s.Masked) item["masked"] = true;
@@ -650,7 +652,7 @@ public sealed class UiWindow
     }
 
     public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null, bool keepFields = false,
-        string tab = null, string row = null)
+        string tab = null, string row = null, bool under = false, string pin = null, string style = null)
     {
         var section = new Newtonsoft.Json.Linq.JObject { ["name"] = name };
         if (showWhen != null) section["showWhen"] = showWhen;
@@ -660,6 +662,9 @@ public sealed class UiWindow
         if (keepFields) section["keepFields"] = true;
         if (tab != null) section["tab"] = tab;
         if (row != null) section["row"] = row;
+        if (under) section["under"] = true;
+        if (pin != null) section["pin"] = pin;
+        if (style != null) section["style"] = style;
         SectionList.Add(section);
         return this;
     }

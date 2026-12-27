@@ -64,12 +64,12 @@ namespace UIFramework.Tests
                 { ""name"": ""Kick"", ""row"": ""platforms1"" },
                 { ""name"": ""Nowhere"", ""row"": ""x"" } ] } }";
 
-        private WindowSpec Window(out Schema schema, bool customizing = true)
+        private WindowSpec Window(out Schema schema, bool customizing = true, string json = SchemaJson)
         {
             string root = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "rows-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             _folders.Add(root);
-            schema = Schema.Parse(SchemaJson);
+            schema = Schema.Parse(json);
             var spec = Entry.SpecFor(schema, Path.Combine(root, "settings.json"));
             spec.Customizing = customizing;
             Entry.Prepare(spec, schema);
@@ -154,6 +154,19 @@ namespace UIFramework.Tests
             Assert.Equal("Twitch|YouTube\nPicarto", Shape(spec, "friends"));
             Assert.EndsWith("Kick", Shape(spec, "bot", "hooks"));
         });
+
+        [Fact]
+        public void A_section_declared_under_another_stands_in_its_column()
+        {
+            var spec = Window(out var schema, json: SchemaJson.Replace(@"""Kick"", ""row"": ""platforms1""", @"""Kick"", ""row"": ""platforms1"", ""under"": true"));
+            Assert.True(spec.ResolvedSettings.First(s => s.Key == "k1").SectionUnder);
+            Assert.False(spec.ResolvedSettings.First(s => s.Key == "y1").SectionUnder);
+            Assert.True((bool)LayoutDefault.Of(spec, "en")["sections"]["friends"]["Kick"]["under"]);
+            // The user's row has the last word: beside the others again, in a column of its own.
+            spec.Layout.SetSection("friends", "Kick", "row", "platforms1");
+            Again(spec, schema);
+            Assert.False(spec.ResolvedSettings.First(s => s.Key == "k1").SectionUnder);
+        }
 
         [Fact]
         public void The_default_layout_carries_the_declared_rows()

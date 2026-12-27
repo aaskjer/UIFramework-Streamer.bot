@@ -57,6 +57,8 @@ public static class Customize
     /// move it.</summary>
     public static FrameworkElement Wrap(PageContext ctx, Setting setting, FrameworkElement element, string pageId)
     {
+        if (IsMessage(setting))
+            pageId = Messages;
         element.IsEnabled = false;
         var grip = new TextBlock
         {
@@ -118,13 +120,14 @@ public static class Customize
             ctx.Layout.SetField(setting.Key, "hidden", HiddenOverride(!setting.Hidden, HiddenByGame(ctx.Spec, setting.Key)));
             Commit(ctx, pageId);
         }));
-        bool message = setting.Kind == "template" && setting.Page == "messages";
+        bool message = IsMessage(setting);
         // Half the width of its line with nothing beside it; two such fields one after the other share a line. A
         // field in a row with others has the row's width. A number with no other number beside it is half the width
         // by itself: taken off, it gets the whole line ("half": false).
         if (!message)
         {
-            bool inRow = SchemaPage.SharesRow(setting.Row);
+            // A row whose other fields have gone holds the field back no longer.
+            bool named = SchemaPage.SharesRow(setting.Row), inRow = named && SharesLine(ctx, pageId, setting);
             (bool isHalf, bool byItself) = HalfNow(ctx, pageId, setting);
             var half = new MenuItem { Header = Text.T("cust.half"), IsCheckable = true, IsChecked = isHalf && !inRow, IsEnabled = !inRow };
             if (inRow)
@@ -136,9 +139,19 @@ public static class Customize
             {
                 JToken value = isHalf ? (byItself ? (JToken)false : null) : (byItself ? null : (JToken)true);
                 ctx.Layout.SetField(setting.Key, "half", value);
+                if (named)
+                    ctx.Layout.SetField(setting.Key, "row", "");
                 Commit(ctx, pageId);
             };
             menu.Items.Add(half);
+            if (SchemaPage.TakesStyle(setting))
+                menu.Items.Add(StyleMenu(setting.Style, style =>
+                {
+                    string declared = ctx.Spec.Schema?.Settings.FirstOrDefault(s => s.Key == setting.Key)?.Style;
+                    ctx.Layout.SetField(setting.Key, "style", StyleOverride(style, declared));
+                    _focusField = setting.Key;
+                    Commit(ctx, pageId);
+                }));
         }
         // A field whose section keeps its fields moves within it only; the section moves it along as a whole.
         bool kept = !message && setting.SectionKeepsFields;
@@ -155,13 +168,7 @@ public static class Customize
         else
         {
             var move = new MenuItem { Header = Text.T("cust.moveTo") };
-            foreach (PageSpec page in PagesForFields(ctx))
-            {
-                string targetId = page.Id;
-                MenuItem entry = Item(page.Title, () => MoveToPage(ctx, setting, targetId));
-                entry.IsEnabled = targetId != pageId;
-                move.Items.Add(entry);
-            }
+            AddPages(ctx, move, pageId, setting.TabId, [setting], (page, tab) => MoveToPage(ctx, setting, page, tab));
             menu.Items.Add(move);
             // Into another section of its tab, or a new one under its own. A section that keeps its fields takes none.
             var into = new MenuItem { Header = Text.T("cust.moveToSection") };
@@ -182,7 +189,7 @@ public static class Customize
         // Without the mouse: Tab reaches the field, the Menu key (or Shift+F10) opens this menu, and Move up and
         // Move down, also Alt+Up and Alt+Down, do what dragging does. The moved field keeps the keyboard. A step goes
         // to the next field of the field's own tab; one on another tab is not next to it on the page.
-        List<Setting> Mates() => FieldsOn(ctx.Spec, pageId).Where(s => s.TabId == setting.TabId).ToList();
+        List<Setting> Mates() => FieldsOn(ctx.Spec, pageId).Where(s => s.TabId == setting.TabId && AboutSwitch(s) == AboutSwitch(setting)).ToList();
         // What a step that way does, or null where there is none.
         Action Step(int by)
         {
@@ -194,11 +201,10 @@ public static class Customize
             // A heading between the field and the next one that way: the step takes the field across it, into the
             // section on the other side, and leaves it where it is. Swapped with that field, it landed past the
             // last field of the section above or the first of the one below, and never next to the heading. A
-            // section that keeps its fields lets none out and none in.
-            Setting lower = fields[Math.Max(at, to)];
-            Setting heading = fields.Take(Math.Min(at, to) + 1).LastOrDefault(s => s.Section != null);
-            Setting across = by < 0 ? heading : lower;
-            if (pageId != "messages" && lower.Section != null && lower.Section != heading?.Section && across?.SectionId != null)
+            // section that keeps its fields lets none out and none in. Above the first heading, it leaves its section.
+            Setting across = fields[to];
+            List<SectionRun> runs = SchemaPage.Runs(fields);
+            if (pageId != Messages && RunOf(runs, across.Key) != RunOf(runs, setting.Key))
             {
                 if (!MayJoin(setting, across))
                     return null;
@@ -229,6 +235,24 @@ public static class Customize
         down.InputGestureText = "Alt+↓";
         menu.Items.Add(up);
         menu.Items.Add(down);
+        // Swapped with another field of its tab, each takes the other's place, those in sections under their heading.
+        MenuItem swap = SwapMenu();
+        foreach (SectionRun run in message ? [new SectionRun { Id = null }] : SchemaPage.Runs(FieldsOn(ctx.Spec, pageId).Where(s => s.TabId == setting.TabId)))
+        {
+            ItemsControl to = run.Title == null ? swap : new MenuItem { Header = run.Title };
+            foreach (Setting other in (message ? FieldsOn(ctx.Spec, pageId).Where(s => s.Group == setting.Group) : run.Fields).Where(s => MaySwap(pageId, setting, s)))
+                to.Items.Add(Item(string.IsNullOrWhiteSpace(other.Label) ? other.Key : other.Label, () =>
+                {
+                    if (!SwapFields(ctx, pageId, setting.Key, other.Key))
+                        return;
+                    _focusField = setting.Key;
+                    Commit(ctx, pageId);
+                }));
+            if (to != swap && to.Items.Count > 0)
+                swap.Items.Add(to);
+        }
+        swap.IsEnabled = swap.Items.Count > 0;
+        menu.Items.Add(swap);
         menu.Items.Add(new Separator());
         // The name the user's own language has for the field goes with what the layout file says about it.
         MenuItem reset = Item(Text.T("cust.resetField"), () =>
@@ -304,7 +328,15 @@ public static class Customize
             string over = Dragged(ctx, e.Data, FieldFormat);
             bool field = over != null && over != setting.Key;
             e.Effects = over != null ? DragDropEffects.Move : DragDropEffects.None;
-            if (field)
+            if (field && Swapping(e))
+            {
+                // Ctrl: the two change places. All of the frame shows it.
+                bool may = MaySwap(pageId, ctx.Spec.ResolvedSettings.FirstOrDefault(x => x.Key == over), setting);
+                e.Effects = may ? DragDropEffects.Move : DragDropEffects.None;
+                box.BorderBrush = may ? accent : line;
+                box.BorderThickness = new Thickness(may ? 2 : 1);
+            }
+            else if (field)
             {
                 box.BorderBrush = accent;
                 switch (Zone(box, e.GetPosition(box)))
@@ -329,6 +361,97 @@ public static class Customize
         box.Drop += (s, e) => Plain();
         return box;
     }
+
+    private static MenuItem SwapMenu() => new() { Header = Text.T("cust.swap"), ToolTip = Text.T("cust.swap.tip") };
+
+    private static bool Swapping(DragEventArgs e) => (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
+
+    /// <summary>Whether two fields can change places: both on this page and tab, neither the place of a section without
+    /// fields, and no section that keeps its fields between them.</summary>
+    private static bool MaySwap(string pageId, Setting one, Setting other) =>
+        one != null && other != null && one.Key != other.Key && !one.Stub && !other.Stub && PageOf(one) == pageId && PageOf(other) == pageId
+        && one.TabId == other.TabId && (pageId == Messages || MayJoin(one, other));
+
+    /// <summary>Swaps two fields of a page: each takes the other's place, with the section, the line and the width it has
+    /// there. False when they cannot. The file is not written here.</summary>
+    public static bool SwapFields(PageContext ctx, string pageId, string key, string otherKey)
+    {
+        Setting one = ctx.Spec.ResolvedSettings.FirstOrDefault(s => s.Key == key), other = ctx.Spec.ResolvedSettings.FirstOrDefault(s => s.Key == otherKey);
+        if (one != null && IsMessage(one))
+            pageId = Messages;
+        if (!MaySwap(pageId, one, other))
+            return false;
+        var keys = FieldsOn(ctx.Spec, pageId).Select(s => s.Key).ToList();
+        int at = keys.IndexOf(key), to = keys.IndexOf(otherKey);
+        if (at < 0 || to < 0)
+            return false;
+        (keys[at], keys[to]) = (otherKey, key);
+        if (pageId != Messages)
+        {
+            TakePlace(ctx, one, other);
+            TakePlace(ctx, other, one);
+            TakeSection(ctx, pageId, one, other);
+            TakeSection(ctx, pageId, other, one);
+        }
+        WriteOrders(ctx, pageId, keys, one, other);
+        return true;
+    }
+
+    // The line and the width of another field's place.
+    private static void TakePlace(PageContext ctx, Setting field, Setting place)
+    {
+        if (field.Row != place.Row)
+        {
+            bool declares = ctx.Spec.Schema?.Settings.FirstOrDefault(s => s.Key == field.Key)?.Row != null;
+            ctx.Layout.SetField(field.Key, "row", place.Row ?? (declares ? "" : null));
+        }
+        if (field.Half != place.Half || field.FullWidth != place.FullWidth)
+            ctx.Layout.SetField(field.Key, "half", place.Half ? true : place.FullWidth ? (JToken)false : null);
+    }
+
+    /// <summary>Swaps two sections of a page and a tab (by their first fields): each takes the other's place, beside or
+    /// under others where that one stood so. False when they cannot: a pinned one, and one on its line, stays. The file is
+    /// not written here.</summary>
+    public static bool SwapSections(PageContext ctx, string pageId, string head, string other)
+    {
+        if (pageId == Messages)
+            return false;
+        List<SectionRun> runs = RunsOn(ctx, pageId);
+        SectionRun one = RunOf(runs, head), two = RunOf(runs, other);
+        if (!MaySwap(one, two))
+            return false;
+        List<List<SectionRun>> lines = SectionLines(runs);
+        string was = Shape(lines);
+        List<SectionRun> here = lines.First(l => l.Contains(one)), there = lines.First(l => l.Contains(two));
+        int at = here.IndexOf(one), to = there.IndexOf(two);
+        here[at] = two;
+        there[to] = one;
+        (one.Under, two.Under) = (two.Under, one.Under);
+        return WriteSections(ctx, pageId, was, lines);
+    }
+
+    private static bool MaySwap(SectionRun one, SectionRun two) =>
+        one?.Title != null && two?.Title != null && one != two && one.Tab == two.Tab && !one.Held && !two.Held;
+
+    /// <summary>The menu's entry for how a label or a heading is written: each of the styles with a tick, any of them
+    /// together.</summary>
+    private static MenuItem StyleMenu(string style, Action<string> write)
+    {
+        var menu = new MenuItem { Header = Text.T("cust.style") };
+        List<string> has = LabelStyle.Parse(style);
+        foreach (string word in LabelStyle.Names)
+        {
+            MenuItem entry = Item(Text.T($"cust.style.{word}"), () => write(LabelStyle.Toggled(style, word)));
+            entry.IsCheckable = true;
+            entry.IsChecked = has.Contains(word);
+            menu.Items.Add(entry);
+        }
+        return menu;
+    }
+
+    // Nothing where the extension writes it that way already, else the user's style, "" for none.
+    private static JToken StyleOverride(string style, string declared) =>
+        LabelStyle.Parse(style).SequenceEqual(LabelStyle.Parse(declared)) ? null : (JToken)style;
 
     /// <summary>Whether the game itself hides a field (its schema), whatever the user's layout says.</summary>
     private static bool HiddenByGame(WindowSpec spec, string key)
@@ -373,17 +496,21 @@ public static class Customize
     /// <summary>Makes a customise page take a dragged field anywhere. Let go over another field, the dragged
     /// one takes that field's place: after it when it came from above, before it when it came from below.
     /// Let go over a heading or a gap, it goes between the fields there; below the last field, to the end.
-    /// The page scrolls slowly while the drag is at its top or bottom edge.</summary>
-    public static void AcceptDrops(PageContext ctx, ScrollViewer scroll, StackPanel page, string pageId)
+    /// The page scrolls slowly while the drag is at its top or bottom edge. <paramref name="area"/>: what takes the
+    /// drops, where the fields are only a part of what scrolls (above the Help and the About page, and among About's
+    /// switches); null for all of it.</summary>
+    public static void AcceptDrops(PageContext ctx, ScrollViewer scroll, StackPanel page, string pageId, FrameworkElement area = null)
     {
         if (string.IsNullOrEmpty(pageId))
             return;
         page.Background = Brushes.Transparent;
         page.AllowDrop = true;
-        scroll.AllowDrop = true;
-        scroll.PreviewDragOver += (s, e) =>
+        bool part = area != null;
+        area ??= scroll;
+        area.AllowDrop = true;
+        area.PreviewDragOver += (s, e) =>
         {
-            if (Dragged(ctx, e.Data, FieldFormat) == null && Dragged(ctx, e.Data, SectionFormat) == null)
+            if (scroll == null || (Dragged(ctx, e.Data, FieldFormat) == null && Dragged(ctx, e.Data, SectionFormat) == null))
                 return;
             double y = e.GetPosition(scroll).Y;
             if (y < 20)
@@ -391,13 +518,13 @@ public static class Customize
             else if (y > scroll.ActualHeight - 20)
                 scroll.ScrollToVerticalOffset(scroll.VerticalOffset + 5);
         };
-        scroll.DragOver += (s, e) =>
+        area.DragOver += (s, e) =>
         {
-            bool ours = Dragged(ctx, e.Data, FieldFormat) != null || (pageId != "messages" && Dragged(ctx, e.Data, SectionFormat) != null);
+            bool ours = Dragged(ctx, e.Data, FieldFormat) != null || (pageId != Messages && Dragged(ctx, e.Data, SectionFormat) != null);
             e.Effects = ours ? DragDropEffects.Move : DragDropEffects.None;
             e.Handled = true;
         };
-        scroll.Drop += (s, e) =>
+        area.Drop += (s, e) =>
         {
             // A whole section: over another one, beside it (its left or right quarter), or above or under it: in its
             // column where it stands beside others, else above or below its line; over the fields without a heading
@@ -411,9 +538,9 @@ public static class Customize
                 bool moved;
                 if (onto != null)
                 {
-                    DropZone zone = Zone(onto, e.GetPosition(onto));
+                    DropZone zone = SectionZone(onto, e.GetPosition(onto));
                     string other = ((SectionMark)onto.Tag).Head;
-                    moved = zone == DropZone.Left || zone == DropZone.Right
+                    moved = Swapping(e) ? SwapSections(ctx, pageId, section, other) : zone == DropZone.Left || zone == DropZone.Right
                         ? PlaceSection(ctx, pageId, section, other, zone == DropZone.Left, true)
                         : StackSection(ctx, pageId, section, other, zone == DropZone.Above);
                 }
@@ -439,6 +566,12 @@ public static class Customize
             Border target = FieldAt(page, e.GetPosition(page));
             if (target != null && (string)target.Tag != dragged)
             {
+                if (Swapping(e))
+                {
+                    if (SwapFields(ctx, pageId, dragged, (string)target.Tag))
+                        Commit(ctx, pageId);
+                    return;
+                }
                 DropZone zone = Zone(target, e.GetPosition(target));
                 PlaceField(ctx, pageId, dragged, (string)target.Tag, zone == DropZone.Left || zone == DropZone.Above, zone == DropZone.Left || zone == DropZone.Right);
                 return;
@@ -476,9 +609,9 @@ public static class Customize
                     }
                 }
             }
-            if (before == null && within != null && boxes.Count > 0)
+            if (before == null && (within != null || part) && boxes.Count > 0)
             {
-                // Below the last field of a section that is not the page's last: to that section's end.
+                // Below the last field of a section that is not the page's last, or of a part of it: to that one's end.
                 string last = (string)boxes[boxes.Count - 1].Tag;
                 if (last != dragged)
                     PlaceField(ctx, pageId, dragged, last, false, false);
@@ -502,9 +635,71 @@ public static class Customize
         }
     }
 
-    /// <summary>The pages a field or a section can be moved to: those the window draws from its fields.</summary>
+    /// <summary>The pages a field or a section can be moved to: those the window builds. On the
+    /// framework's own (Messages, Help, Log, About) they stand above what it shows there.</summary>
     private static IEnumerable<PageSpec> PagesForFields(PageContext ctx) =>
-        ctx.Spec.Pages.Where(p => p.Build != null && p.Id != "about" && p.Id != "help" && p.Id != "log" && p.Id != "sblog" && p.Id != "messages");
+        ctx.Spec.Pages.Where(p => p.Build != null);
+
+    /// <summary>What the customise mode calls the page of the message templates, which are no fields: those declared on or
+    /// moved to the page <c>messages</c> stand above them, as on any other page.</summary>
+    private const string Messages = "messages/templates";
+
+    private static bool IsMessage(Setting setting) => setting.Kind == "template" && setting.Page == "messages";
+
+    // The page a field is on, the templates of the Messages page apart from its fields.
+    private static string PageOf(Setting setting) => IsMessage(setting) ? Messages : setting.Page;
+
+    /// <summary>Whether a field can go to a page: a template among the messages would become one of them.</summary>
+    private static bool Fits(Setting setting, string pageId) => pageId != "messages" || setting.Kind != "template";
+
+    /// <summary>Whether the About page shows a field among its own switches: a switch in no section. The others stand
+    /// above, whatever their order.</summary>
+    internal static bool AboutSwitch(Setting setting) => setting.Page == "about" && setting.Kind == "bool" && setting.Section == null;
+
+    /// <summary>The pages of a <i>Move to page</i> menu. A page with more than one tab opens them beside it; where the
+    /// thing is already is greyed.</summary>
+    private static void AddPages(PageContext ctx, MenuItem menu, string herePage, string hereTab, IEnumerable<Setting> fields, Action<string, string> go)
+    {
+        foreach (PageSpec page in PagesForFields(ctx).Where(p => fields.All(f => Fits(f, p.Id))))
+        {
+            string pageId = page.Id;
+            if (page.AllTabs.Count < 2)
+            {
+                MenuItem entry = Item(page.Title, () => go(pageId, null));
+                entry.IsEnabled = pageId != herePage;
+                menu.Items.Add(entry);
+                continue;
+            }
+            var tabs = new MenuItem { Header = page.Title };
+            foreach (PageTab tab in page.AllTabs)
+            {
+                string tabId = tab.Id;
+                MenuItem entry = Item(tab.Title, () => go(pageId, tabId));
+                entry.IsEnabled = pageId != herePage || tabId != hereTab;
+                tabs.Items.Add(entry);
+            }
+            menu.Items.Add(tabs);
+        }
+    }
+
+    /// <summary>Writes the page and the tab a field goes to. The tab is written only where it is another than the one
+    /// the project's declaration puts the field on there. Returns the tab it ends up on.</summary>
+    private static string PutOn(PageContext ctx, Setting setting, string pageId, string tab)
+    {
+        string declared = ctx.Spec.TabOf?.Invoke(setting.Key, pageId);
+        if (setting.Page != pageId)
+            ctx.Layout.SetField(setting.Key, "page", pageId);
+        ctx.Layout.SetField(setting.Key, "tab", tab == null || tab == declared ? null : tab);
+        return tab ?? declared;
+    }
+
+    /// <summary>Saves a move to a page and shows the tab it went to.</summary>
+    private static void CommitTo(PageContext ctx, string pageId, string tab)
+    {
+        if (tab != null)
+            ctx.Spec.ShownTabs[pageId] = tab;
+        Commit(ctx, pageId);
+    }
 
     /// <summary>The fields the customise mode shows on a page, in their order: the templates on the Messages page, and
     /// on any other page its fields but those the Messages and Log pages draw wherever they are declared (the sender
@@ -516,9 +711,14 @@ public static class Customize
         var elsewhere = new HashSet<string>(new[] { senders.UseBot, senders.SendAction, senders.CooldownUseBot, senders.CooldownSendAction, senders.NumberSeparator, spec.Log?.WriteLogKey }
             .Where(k => k != null), StringComparer.Ordinal);
         return spec.ResolvedSettings
-            .Where(s => s.Page == pageId && (pageId == "messages" ? s.Kind == "template" : !elsewhere.Contains(s.Key)))
-            .OrderBy(s => s.Order).ToList();
+            .Where(s => PageOf(s) == pageId && !elsewhere.Contains(s.Key))
+            // The switches among About's own are in none of its sections.
+            .OrderBy(s => AboutSwitch(s) ? 0 : 1).ThenBy(s => s.Order).ToList();
     }
+
+    /// <summary>Everything on a page, on the Messages page the templates behind its fields.</summary>
+    internal static List<Setting> OnPage(WindowSpec spec, string pageId) =>
+        pageId == "messages" ? FieldsOn(spec, pageId).Concat(FieldsOn(spec, Messages)).ToList() : FieldsOn(spec, pageId);
 
     /// <summary>Puts the dragged field before or after the target. Beside it: both on the target's line (its row,
     /// or a new one named after it). Above or below it: the dragged field on a line of its own.</summary>
@@ -535,17 +735,19 @@ public static class Customize
         Setting draggedSetting = ctx.Spec.ResolvedSettings.FirstOrDefault(s => s.Key == dragged);
         if (targetSetting == null || draggedSetting == null)
             return false;
-        if ((draggedSetting.Kind == "template" && draggedSetting.Page == "messages") != (pageId == "messages"))
+        if (IsMessage(draggedSetting) != (pageId == Messages) || !Fits(draggedSetting, pageId))
             return false;
         // Taken into the target's section: not out of a section that keeps its fields, nor into one.
-        if (pageId != "messages" && (!MayJoin(draggedSetting, targetSetting) || (draggedSetting.Page != pageId && draggedSetting.SectionKeepsFields)))
+        if (pageId != Messages && (!MayJoin(draggedSetting, targetSetting) || (PageOf(draggedSetting) != pageId && draggedSetting.SectionKeepsFields)))
             return false;
+        // The place of a pinned section without fields: the field goes into it, on a line of its own.
+        beside = beside && !targetSetting.Stub;
         if (beside)
         {
             string row = targetSetting.Row;
             if (!SchemaPage.SharesRow(row))
             {
-                row = $"row-{target}";
+                row = NewRow(ctx, target, dragged);
                 ctx.Layout.SetField(target, "row", row);
             }
             ctx.Layout.SetField(dragged, "row", row);
@@ -584,12 +786,111 @@ public static class Customize
                 last++;
         }
         onPage.Insert(at < 0 ? onPage.Count : before ? first : last + 1, dragged);
-        if (draggedSetting.Page != pageId)
-            ctx.Layout.SetField(dragged, "page", pageId);
+        if (PageOf(draggedSetting) != pageId || draggedSetting.TabId != targetSetting.TabId)
+            PutOn(ctx, draggedSetting, pageId, targetSetting.TabId);
         TakeSection(ctx, pageId, draggedSetting, targetSetting);
-        for (int i = 0; i < onPage.Count; i++)
-            ctx.Layout.SetField(onPage[i], "order", i * 10);
+        WriteOrders(ctx, pageId, onPage, draggedSetting);
         return true;
+    }
+
+    /// <summary>A name for the line a field is put on with another: after that field, unless a line of its earlier
+    /// neighbours still has that name.</summary>
+    private static string NewRow(PageContext ctx, string target, string dragged)
+    {
+        string name = $"row-{target}";
+        for (int n = 2; ctx.Spec.ResolvedSettings.Any(s => s.Row == name && s.Key != dragged); n++)
+            name = $"row-{target}-{n}";
+        return name;
+    }
+
+    /// <summary>Whether another field stands on the field's line, as the page draws it.</summary>
+    private static bool SharesLine(PageContext ctx, string pageId, Setting setting)
+    {
+        List<Setting> fields = FieldsOn(ctx.Spec, pageId);
+        List<int> lines = Lines(fields);
+        int at = fields.FindIndex(f => f.Key == setting.Key);
+        return at >= 0 && lines.Count(l => l == lines[at]) > 1;
+    }
+
+    /// <summary>Writes the order of a page's fields as <paramref name="keys"/> has them. A section a pin keeps in its
+    /// place stays when <paramref name="moved"/> was its last field: its own entry keeps the order then, here and on the
+    /// page the field came from. Call it once the layout says where the field went.</summary>
+    private static void WriteOrders(PageContext ctx, string pageId, List<string> keys, Setting moved, Setting swapped = null)
+    {
+        if (PageOf(moved) != pageId && !IsMessage(moved))
+            KeepEmptied(ctx, moved.Page, FieldsOn(ctx.Spec, moved.Page).Select(s => s.Key).Where(k => k != moved.Key).ToList(), moved, true);
+        if (pageId == Messages)
+            for (int i = 0; i < keys.Count; i++)
+                ctx.Layout.SetField(keys[i], "order", i * 10);
+        else
+            KeepEmptied(ctx, pageId, keys, moved, false, swapped);
+    }
+
+    /// <summary>Writes the order of a page's fields and of its sections without any. <paramref name="onlyThen"/>: only
+    /// where a section is without fields now that was not before.</summary>
+    private static void KeepEmptied(PageContext ctx, string pageId, List<string> keys, Setting moved, bool onlyThen, Setting swapped = null)
+    {
+        List<Setting> was = FieldsOn(ctx.Spec, pageId);
+        List<SectionRun> runs = SchemaPage.Runs(was);
+        KeepSections(ctx, runs, moved, swapped);
+        // Where each field is after the move, by what the layout file says now.
+        bool In(Setting field, SectionRun run)
+        {
+            LayoutField mine = ctx.Layout.Field(field.Key);
+            string page = mine?.Page ?? field.Page;
+            string tab = page != pageId ? null : mine?.Tab ?? (field.Page == pageId && ctx.Spec.TabOf == null ? field.TabId : ctx.Spec.TabOf?.Invoke(field.Key, pageId));
+            string section = mine?.Section ?? field.SectionId;
+            return page == pageId && tab == run.Tab && section == run.Id;
+        }
+        var places = new Dictionary<string, SectionRun>(StringComparer.Ordinal);
+        bool emptied = false;
+        foreach (SectionRun run in runs.Where(r => r.Id != null && r.Held))
+        {
+            bool filled = ctx.Spec.ResolvedSettings.Any(s => !s.Stub && In(s, run));
+            Setting stub = run.Fields.FirstOrDefault(f => f.Stub);
+            if (filled)
+            {
+                if (stub != null)
+                    keys.Remove(stub.Key);
+                ctx.Layout.SetSection(pageId, run.Tab, run.Id, "order", null);
+                continue;
+            }
+            string key = stub?.Key;
+            if (key == null)
+            {
+                emptied = true;
+                key = $"~{run.Id}";
+                // Behind what stood before it, else in front.
+                int first = was.FindIndex(s => s.Key == run.Fields[0].Key);
+                string before = was.Take(first).Select(s => s.Key).LastOrDefault(keys.Contains);
+                keys.Insert(before == null ? 0 : keys.IndexOf(before) + 1, key);
+            }
+            places[key] = run;
+        }
+        if (onlyThen && !emptied)
+            return;
+        HoldPlaces(ctx, pageId, runs);
+        for (int i = 0; i < keys.Count; i++)
+            if (places.TryGetValue(keys[i], out SectionRun run))
+                ctx.Layout.SetSection(pageId, run.Tab, run.Id, "order", i * 10);
+            else
+                ctx.Layout.SetField(keys[i], "order", i * 10);
+    }
+
+    /// <summary>Writes the line each section pinned where it is stands on, where the file does not have it yet: what the
+    /// others do from now on leaves it there.</summary>
+    private static void HoldPlaces(PageContext ctx, string pageId, List<SectionRun> runs)
+    {
+        foreach (IGrouping<string, List<SectionRun>> tab in SectionLines(runs).GroupBy(l => l[0].Tab))
+        {
+            var lines = tab.ToList();
+            for (int i = 0; i < lines.Count; i++)
+                foreach (SectionRun run in lines[i].Where(r => r.Pin == PinnedSection.Here && r.At == null))
+                {
+                    run.At = i;
+                    ctx.Layout.SetSection(pageId, run.Tab, run.Id, "at", i);
+                }
+        }
     }
 
 
@@ -645,7 +946,7 @@ public static class Customize
         if (draggedSetting == null || dragged == before)
             return;
         // A message template stays on the Messages page, and nothing else is dropped between the messages.
-        if ((draggedSetting.Kind == "template" && draggedSetting.Page == "messages") != (pageId == "messages"))
+        if (IsMessage(draggedSetting) != (pageId == Messages) || !Fits(draggedSetting, pageId))
             return;
         var wanted = new List<string>(onPage);
         wanted.Remove(dragged);
@@ -653,52 +954,63 @@ public static class Customize
         if (at < 0)
             at = wanted.Count;
         wanted.Insert(at, dragged);
-        if (draggedSetting.Page == pageId && wanted.SequenceEqual(onPage))
+        if (PageOf(draggedSetting) == pageId && wanted.SequenceEqual(onPage))
             return;
         // Dropped in front of a field, it joins that field's section; at the end, the last one's. The fields around it
         // are those of its own tab: a field stays on its tab, and the last one of a tab is not in front of the next
         // tab's first. In front of a section that keeps its fields, it goes to the end of the section above instead;
         // a field of such a section stays in it.
         Setting Find(string key) => key == null ? null : ctx.Spec.ResolvedSettings.FirstOrDefault(s => s.Key == key);
-        List<string> mates = draggedSetting.Page == pageId ? wanted.Where(k => k == dragged || Find(k)?.TabId == draggedSetting.TabId).ToList() : wanted;
+        List<string> mates = PageOf(draggedSetting) == pageId ? wanted.Where(k => k == dragged || Find(k)?.TabId == draggedSetting.TabId).ToList() : wanted;
         int here = mates.IndexOf(dragged);
         Setting next = here + 1 < mates.Count ? Find(mates[here + 1]) : null, previous = here > 0 ? Find(mates[here - 1]) : null;
         Setting neighbour = next ?? previous;
-        if (pageId != "messages" && !MayJoin(draggedSetting, neighbour))
+        if (pageId != Messages && !MayJoin(draggedSetting, neighbour))
         {
             if (previous == null || previous == neighbour || !MayJoin(draggedSetting, previous))
                 return;
             neighbour = previous;
         }
-        if (pageId != "messages" && draggedSetting.Page != pageId && draggedSetting.SectionKeepsFields)
+        if (pageId != Messages && draggedSetting.Page != pageId && draggedSetting.SectionKeepsFields)
             return;
-        if (draggedSetting.Page != pageId)
-            ctx.Layout.SetField(dragged, "page", pageId);
+        if (PageOf(draggedSetting) != pageId)
+            PutOn(ctx, draggedSetting, pageId, neighbour?.TabId);
         TakeSection(ctx, pageId, draggedSetting, neighbour);
-        for (int i = 0; i < wanted.Count; i++)
-            ctx.Layout.SetField(wanted[i], "order", i * 10);
+        WriteOrders(ctx, pageId, wanted, draggedSetting);
         Commit(ctx, pageId);
     }
 
-    /// <summary>Moves a field to another page (its menu, or dropped on the page in the rail): after the last field of
-    /// its own section where the page has that section, else at the page's end, so no heading shows twice. Every field
+    /// <summary>Moves a field to another page or another tab (its menu, or dropped on the page in the rail, which names
+    /// no tab): after the last field of its own section where that tab has the section, else at the end, so no heading shows twice. Every field
     /// there gets an order, as on a drop: by the order the game declared, the field landed wherever that number fell
     /// among the orders of a page the user had sorted, often inside another section.</summary>
-    private static void MoveToPage(PageContext ctx, Setting setting, string pageId)
+    private static void MoveToPage(PageContext ctx, Setting setting, string pageId, string tab = null)
     {
         // A field of a section that keeps its fields goes along with its section only.
         if (setting.SectionKeepsFields)
             return;
         var there = FieldsOn(ctx.Spec, pageId).Where(s => s.Key != setting.Key).ToList();
-        int at = setting.Section == null ? -1 : there.FindLastIndex(s => s.Section == setting.Section);
+        string lands = PutOn(ctx, setting, pageId, tab);
+        string section = setting.SectionId;
+        if (AboutSwitch(setting) && ctx.Layout.Field(setting.Key)?.Section == "")
+        {
+            // Back from among About's switches, into the section the project declares.
+            section = DeclaredSection(ctx, setting);
+            ctx.Layout.SetField(setting.Key, "section", null);
+        }
+        int at = section == null ? -1 : there.FindLastIndex(s => s.SectionId == section && s.TabId == lands);
+        if (pageId == "about" && setting.Kind == "bool" && at < 0)
+        {
+            // A switch goes among the page's own, behind them.
+            ctx.Layout.SetField(setting.Key, "section", DeclaredSection(ctx, setting) != null ? "" : null);
+            at = there.FindLastIndex(AboutSwitch);
+        }
         there.Insert(at < 0 ? there.Count : at + 1, setting);
-        ctx.Layout.SetField(setting.Key, "page", pageId);
         // A row is a line of the page it was on: the field arrives on a line of its own.
         if (!string.IsNullOrEmpty(setting.Row))
             ctx.Layout.SetField(setting.Key, "row", "");
-        for (int i = 0; i < there.Count; i++)
-            ctx.Layout.SetField(there[i].Key, "order", i * 10);
-        Commit(ctx, pageId);
+        WriteOrders(ctx, pageId, there.Select(s => s.Key).ToList(), setting);
+        CommitTo(ctx, pageId, lands);
     }
 
     /// <summary>A field dropped among the fields of another section joins it, so no section is split in two and its
@@ -706,12 +1018,33 @@ public static class Customize
     /// every language; "Reset this field" brings the field's own back.</summary>
     private static void TakeSection(PageContext ctx, string pageId, Setting dragged, Setting neighbour)
     {
-        if (pageId == "messages" || neighbour == null || neighbour.Key == dragged.Key)
+        if (pageId == Messages || neighbour == null || neighbour.Key == dragged.Key)
             return;
-        string section = neighbour.SectionId;
-        if (section == null || section == dragged.SectionId)
+        string section = neighbour.SectionId ?? RunOf(RunsOn(ctx, neighbour.Page), neighbour.Key)?.Id;
+        if (section == dragged.SectionId && (section != null || !neighbour.Headless))
             return;
+        // Among the fields before the first heading it is in none: "" where the project declares one for it, or where a
+        // section pinned to the top stands above them.
+        if (section == null && (neighbour.Headless || DeclaredSection(ctx, dragged) != null))
+            section = "";
         ctx.Layout.SetField(dragged.Key, "section", section);
+    }
+
+    private static string DeclaredSection(PageContext ctx, Setting field) => ctx.Spec.Schema?.Settings.FirstOrDefault(s => s.Key == field.Key)?.Section;
+
+    /// <summary>Writes the section of each field that names none itself and is in the one of the field before it, where
+    /// that would no longer tell: on a page with a pinned section, whose sections stand in another order than they are
+    /// declared in. Not <paramref name="moved"/> and
+    /// <paramref name="swapped"/>, which have their new ones already.</summary>
+    private static void KeepSections(PageContext ctx, List<SectionRun> runs, Setting moved, Setting swapped = null)
+    {
+        foreach (SectionRun run in runs)
+            foreach (Setting field in run.Fields.Where(f => !f.Stub && f.Key != moved?.Key && f.Key != swapped?.Key))
+            {
+                string section = field.SectionId ?? (field.Headless ? "" : null);
+                if (section != null && ctx.Layout.Field(field.Key)?.Section == null && section != DeclaredSection(ctx, field))
+                    ctx.Layout.SetField(field.Key, "section", section);
+            }
     }
 
     /// <summary>Whether a field may go into the section another field is in: it is its own, or neither of the two
@@ -739,7 +1072,7 @@ public static class Customize
     {
         Setting setting = ctx.Spec.ResolvedSettings.FirstOrDefault(s => s.Key == key);
         name = Clean(name);
-        if (setting == null || name == null || pageId == "messages" || setting.Page != pageId || setting.SectionKeepsFields)
+        if (setting == null || name == null || pageId == Messages || PageOf(setting) != pageId || setting.SectionKeepsFields)
             return false;
         string id = SectionIdFor(ctx, name);
         var runs = RunsOn(ctx, pageId).Where(r => r.Tab == setting.TabId).ToList();
@@ -757,8 +1090,7 @@ public static class Customize
         ctx.Layout.SetField(setting.Key, "section", id);
         if (SchemaPage.SharesRow(setting.Row))
             ctx.Layout.SetField(setting.Key, "row", "");
-        for (int i = 0; i < onPage.Count; i++)
-            ctx.Layout.SetField(onPage[i], "order", i * 10);
+        WriteOrders(ctx, pageId, onPage, setting);
         return true;
     }
 
@@ -780,7 +1112,48 @@ public static class Customize
 
     /// <summary>What a section's frame carries: the key of its first field, which tells it from the page's other
     /// sections (two of them may show the same heading).</summary>
-    private sealed class SectionMark { public string Head; }
+    private sealed class SectionMark
+    {
+        public string Head;
+        /// <summary>On a line with a pinned section: nothing goes beside it.</summary>
+        public bool Held;
+    }
+
+    /// <summary>Where a section dropped over another lands, as <see cref="Zone"/> has it; above or below one that is
+    /// pinned.</summary>
+    private static DropZone SectionZone(Border block, Point at) =>
+        ((SectionMark)block.Tag).Held ? at.Y < block.ActualHeight / 2 ? DropZone.Above : DropZone.Below : Zone(block, at);
+
+    /// <summary>What stands in a pinned section without fields: a word that it stays, which takes a dropped field.</summary>
+    internal static FrameworkElement EmptySection(PageContext ctx, Setting stub)
+    {
+        var line = new SolidColorBrush(Theme.Line);
+        var box = new Border
+        {
+            Tag = stub.Key,
+            Child = Ui.Note(Text.T("cust.emptySection")),
+            Padding = new Thickness(6, 4, 6, 4),
+            Margin = new Thickness(0, 2, 0, 2),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            BorderBrush = line,
+            Background = Brushes.Transparent,
+            AllowDrop = true
+        };
+        box.DragOver += (s, e) =>
+        {
+            if (Dragged(ctx, e.Data, SectionFormat) != null)
+                return;
+            bool field = Dragged(ctx, e.Data, FieldFormat) != null;
+            e.Effects = field ? DragDropEffects.Move : DragDropEffects.None;
+            if (field)
+                box.BorderBrush = new SolidColorBrush(Theme.Accent);
+            e.Handled = true;
+        };
+        box.DragLeave += (s, e) => box.BorderBrush = line;
+        box.Drop += (s, e) => box.BorderBrush = line;
+        return box;
+    }
 
     private static List<SectionRun> RunsOn(PageContext ctx, string pageId) => SchemaPage.Runs(FieldsOn(ctx.Spec, pageId));
 
@@ -846,7 +1219,13 @@ public static class Customize
     /// (<paramref name="was"/>, its <see cref="Shape"/> before the move).</summary>
     private static bool WriteSections(PageContext ctx, string pageId, string was, List<List<SectionRun>> lines)
     {
-        lines = Normal(lines);
+        // A pinned section stays where it is, and the others go around it. The lines before the move say where that is.
+        List<SectionRun> before = RunsOn(ctx, pageId);
+        HoldPlaces(ctx, pageId, before);
+        KeepSections(ctx, before, null);
+        foreach (SectionRun run in lines.SelectMany(l => l).Where(r => r.Pin == PinnedSection.Here && r.At == null))
+            run.At = RunOf(before, run.Fields[0].Key)?.At;
+        lines = Normal(lines).GroupBy(l => l[0].Tab).SelectMany(tab => SchemaPage.Arrange(tab.ToList())).ToList();
         if (Shape(lines) == was)
             return false;
         int order = 0;
@@ -855,7 +1234,10 @@ public static class Customize
             WriteLine(ctx, pageId, line);
             foreach (SectionRun run in line)
                 foreach (Setting field in run.Fields)
-                    ctx.Layout.SetField(field.Key, "order", order++ * 10);
+                    if (field.Stub)
+                        ctx.Layout.SetSection(pageId, run.Tab, run.Id, "order", order++ * 10);
+                    else
+                        ctx.Layout.SetField(field.Key, "order", order++ * 10);
         }
         return true;
     }
@@ -882,12 +1264,15 @@ public static class Customize
     /// moved.</summary>
     public static bool PlaceSection(PageContext ctx, string pageId, string head, string target, bool before, bool beside)
     {
-        if (pageId == "messages")
+        if (pageId == Messages)
             return false;
         List<SectionRun> runs = RunsOn(ctx, pageId);
         SectionRun moved = RunOf(runs, head), onto = RunOf(runs, target);
         // Each tab has its own sections: one stays on its tab.
         if (moved == null || onto == null || moved == onto || moved.Title == null || moved.Tab != onto.Tab)
+            return false;
+        // A pinned section stays, and with it the line it shares: none leaves that line and none joins it.
+        if (moved.Held || (beside && onto.Held))
             return false;
         string was = Shape(SectionLines(runs));
         List<List<SectionRun>> lines = Without(runs, moved);
@@ -918,13 +1303,15 @@ public static class Customize
     /// does. False when nothing moved.</summary>
     public static bool StackSection(PageContext ctx, string pageId, string head, string target, bool before)
     {
-        if (pageId == "messages")
+        if (pageId == Messages)
             return false;
         List<SectionRun> runs = RunsOn(ctx, pageId);
         SectionRun moved = RunOf(runs, head), onto = RunOf(runs, target);
         if (moved == null || onto == null || moved == onto || moved.Title == null || moved.Tab != onto.Tab)
             return false;
-        if (onto.Title == null || onto.Columns < 2)
+        if (moved.Held)
+            return false;
+        if (onto.Title == null || onto.Columns < 2 || onto.Held)
             return PlaceSection(ctx, pageId, head, target, before, false);
         string was = Shape(SectionLines(runs));
         List<List<SectionRun>> lines = Without(runs, moved);
@@ -948,7 +1335,7 @@ public static class Customize
     /// below it, or past the next line. Null when there is nowhere to go.</summary>
     private static List<List<SectionRun>> Stepped(List<SectionRun> runs, SectionRun moved, int by)
     {
-        if (moved == null || moved.Title == null)
+        if (moved == null || moved.Title == null || moved.Held)
             return null;
         List<List<SectionRun>> lines = SectionLines(runs);
         int at = lines.FindIndex(l => l.Contains(moved));
@@ -959,6 +1346,9 @@ public static class Customize
             return lines;
         }
         int to = at + by;
+        // Past a pinned section, which stays, to the next that can make room.
+        while (to >= 0 && to < lines.Count && lines[to][0].Held && lines[to][0].Tab == moved.Tab)
+            to += by;
         if (to < 0 || to >= lines.Count || lines[to][0].Title == null || lines[to][0].Tab != moved.Tab)
             return null;
         lines.RemoveAt(at);
@@ -981,7 +1371,7 @@ public static class Customize
     /// be.</summary>
     private static List<List<SectionRun>> Sided(List<SectionRun> runs, SectionRun moved, bool alone)
     {
-        if (moved == null || moved.Title == null)
+        if (moved == null || moved.Title == null || moved.Held)
             return null;
         List<List<SectionRun>> lines = SectionLines(runs);
         int at = lines.FindIndex(l => l.Contains(moved));
@@ -993,7 +1383,7 @@ public static class Customize
             lines.Insert(at + 1, [moved]);
             return lines;
         }
-        if (at == 0 || lines[at - 1][0].Title == null || lines[at - 1][0].Tab != moved.Tab)
+        if (at == 0 || lines[at - 1][0].Title == null || lines[at - 1][0].Held || lines[at - 1][0].Tab != moved.Tab)
             return null;
         lines = Without(runs, moved);
         lines[at - 1].Add(moved);
@@ -1009,14 +1399,17 @@ public static class Customize
         return lines != null && WriteSections(ctx, pageId, was, lines);
     }
 
-    /// <summary>Moves a section with all its fields to the end of another page. The fields keep the rows they
-    /// share; the section leaves the line it stood on.</summary>
-    public static bool MoveSectionToPage(PageContext ctx, string pageId, string head, string targetPage)
+    /// <summary>Moves a section with all its fields to the end of another page, or of a tab
+    /// (<paramref name="targetTab"/> null: the one the project's declaration puts its fields on there). Where that tab
+    /// has a section of its name, the fields go to the end of that one, so no heading shows twice. The fields keep the
+    /// rows they share; the section leaves the line it stood on.</summary>
+    public static bool MoveSectionToPage(PageContext ctx, string pageId, string head, string targetPage, string targetTab = null)
     {
         List<SectionRun> runs = RunsOn(ctx, pageId);
         SectionRun moved = RunOf(runs, head);
-        if (moved == null || moved.Title == null || targetPage == pageId || targetPage == "messages")
+        if (moved == null || moved.Title == null || moved.Held || moved.Fields.Any(f => !Fits(f, targetPage)) || (targetPage == pageId && (targetTab == null || targetTab == moved.Tab)))
             return false;
+        HoldPlaces(ctx, pageId, runs);
         // The line it leaves: a section under it heads its column, and what is left of one column is lines of their own.
         int line = moved.Line;
         foreach (List<SectionRun> left in Normal(Without(runs, moved).Where(l => l.Any(r => r.Line == line)).ToList()))
@@ -1024,25 +1417,76 @@ public static class Customize
         // A heading the layout file keeps goes along (a window that names its language), and so does the bond to its
         // fields, to the tab the section lands on there.
         string title = ctx.Layout.SectionOf(pageId, moved.Tab, moved.Id)?.Title;
-        string tab = ctx.Spec.TabOf?.Invoke(moved.Fields[0].Key, targetPage);
-        ctx.Layout.ResetSection(pageId, moved.Tab, moved.Id);
-        if (title != null)
-            ctx.Layout.SetSection(targetPage, tab, moved.Id, "title", title);
-        // At the end of the page, on a line of its own, whatever row the project declares for it there.
-        ctx.Layout.SetSection(targetPage, tab, moved.Id, "row", OwnLine(ctx, targetPage, tab, moved.Id));
-        bool keptThere = ctx.Spec.KeptSections.Any(k => k.Is(moved.Id, targetPage, tab));
-        ctx.Layout.SetSection(targetPage, tab, moved.Id, "keepFields", moved.KeepsFields == keptThere ? null : (JToken)moved.KeepsFields);
+        string tab = targetTab ?? ctx.Spec.TabOf?.Invoke(moved.Fields[0].Key, targetPage);
         var there = FieldsOn(ctx.Spec, targetPage).Where(s => !moved.Fields.Contains(s)).ToList();
-        there.AddRange(moved.Fields);
+        int last = there.FindLastIndex(s => s.SectionId == moved.Id && s.TabId == tab);
+        ctx.Layout.ResetSection(pageId, moved.Tab, moved.Id);
+        // A section of that name there keeps its own heading and its place.
+        if (last < 0)
+        {
+            if (title != null)
+                ctx.Layout.SetSection(targetPage, tab, moved.Id, "title", title);
+            // At the end of the page, on a line of its own, whatever row the project declares for it there.
+            ctx.Layout.SetSection(targetPage, tab, moved.Id, "row", OwnLine(ctx, targetPage, tab, moved.Id));
+        }
+        bool keeps = moved.KeepsFields || (last >= 0 && there[last].SectionKeepsFields);
+        bool keptThere = ctx.Spec.KeptSections.Any(k => k.Is(moved.Id, targetPage, tab));
+        ctx.Layout.SetSection(targetPage, tab, moved.Id, "keepFields", keeps == keptThere ? null : (JToken)keeps);
+        there.InsertRange(last < 0 ? there.Count : last + 1, moved.Fields);
         foreach (Setting field in moved.Fields)
-            ctx.Layout.SetField(field.Key, "page", targetPage);
-        for (int i = 0; i < there.Count; i++)
-            ctx.Layout.SetField(there[i].Key, "order", i * 10);
+        {
+            PutOn(ctx, field, targetPage, tab);
+            // A switch that names no section itself would go among About's own.
+            if (targetPage == "about" && field.SectionId == null && !field.Stub)
+                ctx.Layout.SetField(field.Key, "section", moved.Id);
+        }
+        KeepEmptied(ctx, targetPage, there.Select(s => s.Key).ToList(), null, false);
+        return true;
+    }
+
+    /// <summary>Pins a section (by its first field) to the top or the bottom of its page or to the line it is on
+    /// (<see cref="PinnedSection.Places"/>), or lets go of it (<paramref name="pin"/> null). A line of sections side by
+    /// side is pinned as a whole. A section without fields that only the pin kept goes when it is let go of. False when
+    /// nothing changed. The file is not written here.</summary>
+    public static bool PinSection(PageContext ctx, string pageId, string head, string pin)
+    {
+        List<SectionRun> runs = RunsOn(ctx, pageId);
+        SectionRun run = RunOf(runs, head);
+        if (run == null || run.Title == null || !Resolve.TakesPins(pageId) || (pin != null && Array.IndexOf(PinnedSection.Places, pin) < 0))
+            return false;
+        List<List<SectionRun>> lines = SectionLines(runs.Where(r => r.Tab == run.Tab));
+        List<SectionRun> line = lines.First(l => l.Contains(run));
+        string was = line.Select(r => r.Pin).FirstOrDefault(p => p != null);
+        if (was == pin)
+            return false;
+        // The one with the pin keeps it; let go of, a section pinned where it is stays there until it is moved.
+        SectionRun holder = line.FirstOrDefault(r => r.Pin != null) ?? run;
+        foreach (SectionRun other in line)
+        {
+            string wanted = other == holder ? pin : null, declared = ctx.Spec.DeclaredPinOf(other.Id, pageId, other.Tab);
+            ctx.Layout.SetSection(pageId, other.Tab, other.Id, "pin", wanted == declared ? null : wanted ?? PinnedSection.Loose);
+            ctx.Layout.SetSection(pageId, other.Tab, other.Id, "at", wanted == PinnedSection.Here ? lines.IndexOf(line) : null);
+            if (pin == null)
+                ctx.Layout.SetSection(pageId, other.Tab, other.Id, "order", null);
+        }
+        if (was == PinnedSection.Here && pin == null)
+        {
+            KeepSections(ctx, runs, null);
+            int order = 0;
+            foreach (Setting field in runs.SelectMany(r => r.Fields))
+            {
+                if (!field.Stub)
+                    ctx.Layout.SetField(field.Key, "order", order * 10);
+                else if (RunOf(runs, field.Key) is SectionRun kept && !line.Contains(kept))
+                    ctx.Layout.SetSection(pageId, kept.Tab, kept.Id, "order", order * 10);
+                order++;
+            }
+        }
         return true;
     }
 
     /// <summary>A section's heading in the customise mode: a grip to drag the whole section by, and its menu
-    /// (rename, move to a page, up and down, beside the section above, reset).</summary>
+    /// (rename, move to a page, up and down, beside the section above, pin, reset).</summary>
     public static FrameworkElement WrapHeading(PageContext ctx, SectionRun run, TextBlock title, string pageId)
     {
         string head = run.Fields[0].Key;
@@ -1059,31 +1503,27 @@ public static class Customize
             Cursor = Cursors.SizeAll
         };
         var line = new StackPanel { Orientation = Orientation.Horizontal };
-        line.Children.Add(grip);
+        // A pinned section, or one beside it, cannot be dragged: no grip.
+        if (!run.Held)
+            line.Children.Add(grip);
         line.Children.Add(title);
-        // A section that keeps its fields shows a lock behind its heading.
-        if (run.KeepsFields)
-            line.Children.Add(new TextBlock
-            {
-                Text = Icons.Lock,
-                FontFamily = Icons.Font,
-                FontSize = 11,
-                Foreground = Theme.SubFg,
-                Margin = new Thickness(6, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = Text.T("cust.kept.tip")
-            });
+        // In the corner, a box that binds the fields to the section, as the menu's entry does, and the pin.
+        var corner = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, -3, -2, -3), VerticalAlignment = VerticalAlignment.Center };
+        var header = new DockPanel();
+        DockPanel.SetDock(corner, Dock.Right);
+        header.Children.Add(corner);
+        header.Children.Add(line);
         // The heading keeps its height: the frame's padding is taken off the gap above and below it.
         var box = new NamedFrame
         {
-            Child = line,
+            Child = header,
             Margin = new Thickness(0, Math.Max(0, margin.Top - 3), 0, Math.Max(0, margin.Bottom - 3)),
             Padding = new Thickness(6, 3, 6, 3),
             CornerRadius = new CornerRadius(6),
             Background = Brushes.Transparent,
             Cursor = Cursors.Hand,
             Focusable = true,
-            ToolTip = Text.T("cust.drag.section")
+            ToolTip = Text.T(run.Held ? "cust.held.section" : "cust.drag.section")
         };
         System.Windows.Automation.AutomationProperties.SetName(box, run.Title);
 
@@ -1116,14 +1556,19 @@ public static class Customize
         MenuItem rename = Item(Text.T("cust.rename"), Rename);
         rename.InputGestureText = "F2";
         menu.Items.Add(rename);
-        var move = new MenuItem { Header = Text.T("cust.moveTo") };
-        foreach (PageSpec page in PagesForFields(ctx))
+        menu.Items.Add(StyleMenu(run.Style, style =>
         {
-            string targetId = page.Id;
-            MenuItem entry = Item(page.Title, () => { if (MoveSectionToPage(ctx, pageId, head, targetId)) Commit(ctx, targetId); });
-            entry.IsEnabled = targetId != pageId && mine != null;
-            move.Items.Add(entry);
-        }
+            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "style", StyleOverride(style, ctx.Spec.DeclaredStyleOf(run.Id, pageId, run.Tab)));
+            _focusSection = head;
+            Commit(ctx, pageId);
+        }));
+        var move = new MenuItem { Header = Text.T("cust.moveTo") };
+        AddPages(ctx, move, pageId, run.Tab, run.Fields, (page, tab) =>
+        {
+            if (MoveSectionToPage(ctx, pageId, head, page, tab))
+                CommitTo(ctx, page, tab);
+        });
+        move.IsEnabled = mine != null && !mine.Held;
         menu.Items.Add(move);
         MenuItem up = Item(Text.T("cust.moveUp"), () => Step(-1));
         up.IsEnabled = Stepped(runs, mine, -1) != null;
@@ -1139,15 +1584,72 @@ public static class Customize
         alone.IsEnabled = Sided(runs, mine, true) != null;
         menu.Items.Add(beside);
         menu.Items.Add(alone);
+        MenuItem swap = SwapMenu();
+        foreach (SectionRun two in runs.Where(r => MaySwap(mine, r)))
+            swap.Items.Add(Item(two.Title, () =>
+            {
+                if (!SwapSections(ctx, pageId, head, two.Fields[0].Key))
+                    return;
+                _focusSection = head;
+                Commit(ctx, pageId);
+            }));
+        swap.IsEnabled = swap.Items.Count > 0;
+        menu.Items.Add(swap);
+        // Pinned, the section keeps its place whatever is moved around it, with fields or without: where it is by the pin
+        // in its corner, at an end of the page by its menu. A click on what it is pinned by lets go.
+        if (mine != null && Resolve.TakesPins(pageId))
+        {
+            string pinned = runs.Where(r => r.Line == mine.Line).Select(r => r.Pin).FirstOrDefault(p => p != null);
+            void Pin(string place)
+            {
+                if (!PinSection(ctx, pageId, head, place))
+                    return;
+                _focusSection = head;
+                Commit(ctx, pageId);
+            }
+            foreach (string place in new[] { PinnedSection.Top, PinnedSection.Bottom })
+            {
+                MenuItem entry = Item(Text.T(place == PinnedSection.Top ? "cust.pin.top" : "cust.pin.bottom"), () => Pin(place == pinned ? null : place));
+                entry.IsCheckable = true;
+                entry.IsChecked = place == pinned;
+                menu.Items.Add(entry);
+            }
+            string says = Text.T(pinned switch
+            {
+                null => "cust.pin.here",
+                PinnedSection.Top => "cust.pinned.top",
+                PinnedSection.Bottom => "cust.pinned.bottom",
+                _ => "cust.pinned.here"
+            });
+            Button pin = Ui.IconButton(Icons.Pin, Icons.Font, says);
+            pin.Width = pin.Height = 20;
+            pin.FontSize = 11;
+            pin.Foreground = pinned == null ? Theme.SubFg : new SolidColorBrush(Theme.AccentText);
+            pin.Template = Ui.ButtonTemplate(pinned == null ? Colors.Transparent : Theme.AccentSoft, Theme.Hover, Colors.Transparent, 4, new Thickness(0));
+            pin.Click += (s, e) => Pin(pinned == null ? PinnedSection.Here : null);
+            corner.Children.Add(pin);
+        }
         // Its fields stay in it, and no other field joins it; the section still moves as a whole. Written only where
         // it differs from what the extension declares.
-        MenuItem keep = Item(Text.T("cust.keepFields"), () =>
+        void Keep()
         {
             bool declared = ctx.Spec.KeptSections.Any(k => k.Is(run.Id, pageId, run.Tab));
             ctx.Layout.SetSection(pageId, run.Tab, run.Id, "keepFields", !run.KeepsFields == declared ? null : (JToken)!run.KeepsFields);
             _focusSection = head;
             Commit(ctx, pageId);
-        });
+        }
+        var bond = new CheckBox
+        {
+            IsChecked = run.KeepsFields,
+            ToolTip = $"{Text.T("cust.keepFields")}\n{Text.T("cust.kept.tip")}",
+            Template = Ui.CheckTemplate(),
+            Cursor = Cursors.Hand,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        System.Windows.Automation.AutomationProperties.SetName(bond, Text.T("cust.keepFields"));
+        bond.Click += (s, e) => Keep();
+        corner.Children.Insert(0, bond);
+        MenuItem keep = Item(Text.T("cust.keepFields"), Keep);
         keep.IsCheckable = true;
         keep.IsChecked = run.KeepsFields;
         menu.Items.Add(keep);
@@ -1186,6 +1688,9 @@ public static class Customize
         Point? pressed = null;
         box.PreviewMouseLeftButtonDown += (s, e) =>
         {
+            // The box and the pin in the corner take their clicks themselves.
+            if (corner.IsMouseOver)
+                return;
             if (e.ClickCount == 2)
             {
                 pressed = null;
@@ -1197,7 +1702,7 @@ public static class Customize
         };
         box.PreviewMouseMove += (s, e) =>
         {
-            if (pressed == null || e.LeftButton != MouseButtonState.Pressed || mine == null)
+            if (pressed == null || e.LeftButton != MouseButtonState.Pressed || mine == null || mine.Held)
                 return;
             Vector delta = e.GetPosition(box) - pressed.Value;
             if (Math.Abs(delta.X) < 6 && Math.Abs(delta.Y) < 6)
@@ -1226,7 +1731,7 @@ public static class Customize
         var room = new Thickness(6, 4, 6, 6);
         var block = new Border
         {
-            Tag = new SectionMark { Head = head },
+            Tag = new SectionMark { Head = head, Held = run.Held },
             Child = content,
             Background = Brushes.Transparent,
             CornerRadius = new CornerRadius(8),
@@ -1257,7 +1762,13 @@ public static class Customize
                 Plain();
                 return;
             }
-            switch (Zone(block, e.GetPosition(block)))
+            if (Swapping(e))
+            {
+                e.Effects = run.Held ? DragDropEffects.None : DragDropEffects.Move;
+                Edge(new Thickness(run.Held ? 1 : 3));
+                return;
+            }
+            switch (SectionZone(block, e.GetPosition(block)))
             {
                 case DropZone.Left:
                     Edge(new Thickness(4, 1, 1, 1));
@@ -1495,7 +2006,7 @@ public static class Customize
         StackPanel page = Ui.PageStack();
         page.Children.Add(Ui.Note(Text.T("cust.messages.note")));
         string group = null;
-        var templates = ctx.Spec.ResolvedSettings.Where(s => s.Kind == "template" && s.Page == "messages").OrderBy(s => s.Order).ToList();
+        var templates = ctx.Spec.ResolvedSettings.Where(IsMessage).OrderBy(s => s.Order).ToList();
         foreach (Setting setting in templates)
         {
             string mine = setting.Group ?? Text.T("cust.messages.group");
@@ -1517,7 +2028,7 @@ public static class Customize
         if (templates.Count == 0)
             page.Children.Add(Ui.Note(Text.T("cust.noTemplates")));
         ScrollViewer scroll = Ui.Scroll(page);
-        AcceptDrops(ctx, scroll, page, "messages");
+        AcceptDrops(ctx, scroll, page, Messages);
         return scroll;
     }
 
@@ -1674,10 +2185,10 @@ public static class Customize
         Setting FieldFor(DragEventArgs e)
         {
             string key = Dragged(ctx, e.Data, FieldFormat);
-            if (key == null || page.Build == null || fixedPage || page.Id == "help" || page.Id == "log" || page.Id == "sblog" || page.Id == "messages")
+            if (key == null || PagesForFields(ctx).All(p => p.Id != page.Id))
                 return null;
             Setting setting = ctx.Spec.ResolvedSettings.FirstOrDefault(x => x.Key == key);
-            if (setting == null || (setting.Kind == "template" && setting.Page == "messages") || setting.Page == page.Id || setting.SectionKeepsFields)
+            if (setting == null || IsMessage(setting) || !Fits(setting, page.Id) || setting.Page == page.Id || setting.SectionKeepsFields)
                 return null;
             return setting;
         }
@@ -1688,7 +2199,7 @@ public static class Customize
             if (head == null || PagesForFields(ctx).All(p => p.Id != page.Id))
                 return null;
             Setting first = ctx.Spec.ResolvedSettings.FirstOrDefault(x => x.Key == head);
-            return first == null || first.Page == page.Id ? null : head;
+            return first == null || first.Page == page.Id || RunOf(RunsOn(ctx, first.Page), head)?.Held == true ? null : head;
         }
         item.DragOver += (s, e) =>
         {
@@ -2215,6 +2726,8 @@ public static class Customize
     /// were for the undo, and builds the window again on the given page (null: the one in front).</summary>
     private static void Commit(PageContext ctx, string pageId, OwnLanguage own = null)
     {
+        if (pageId == Messages)
+            pageId = "messages";
         CustomizeHistory history = History(ctx);
         string before = ctx.Layout.Saved;
         try

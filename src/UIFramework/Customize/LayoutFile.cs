@@ -402,13 +402,15 @@ public sealed class LayoutFile
         return new LayoutField
         {
             Page = Str(e, "page"),
+            Tab = Str(e, "tab"),
             Label = Str(e, "label"),
             Section = Str(e, "section"),
             Order = Int(e, "order"),
             Row = Str(e, "row"),
             Hidden = Bool(e, "hidden"),
             Half = Bool(e, "half") == true,
-            FullWidth = Bool(e, "half") == false
+            FullWidth = Bool(e, "half") == false,
+            Style = Str(e, "style")
         };
     }
 
@@ -462,8 +464,24 @@ public sealed class LayoutFile
         if (e == null)
             return null;
         string row = Str(e, "row");
-        return new LayoutSection { Row = string.IsNullOrEmpty(row) ? null : row, OwnLine = row is { Length: 0 }, Under = Bool(e, "under") == true, Title = Str(e, "title"), KeepFields = Bool(e, "keepFields") };
+        return new LayoutSection
+        {
+            Row = string.IsNullOrEmpty(row) ? null : row,
+            OwnLine = row is { Length: 0 },
+            Under = Bool(e, "under") == true,
+            Title = Str(e, "title"),
+            KeepFields = Bool(e, "keepFields"),
+            Pin = Str(e, "pin"),
+            At = Int(e, "at"),
+            Order = Int(e, "order"),
+            Style = Str(e, "style")
+        };
     }
+
+    /// <summary>The sections the file has an entry for on a tab of a page (<paramref name="tab"/> null: a page without
+    /// tabs), by the names the extension declared.</summary>
+    internal List<string> SectionIds(string page, string tab) =>
+        ((Root["sections"] as JObject)?[SectionsOf(page, tab)] as JObject)?.Properties().Select(p => p.Name).ToList() ?? [];
 
     /// <summary>Sets one property of a section's entry; null removes it. The file is not written here.</summary>
     public void SetSection(string page, string id, string property, JToken value) => SetSection(page, null, id, property, value);
@@ -502,7 +520,7 @@ public sealed class LayoutFile
             Root.Remove("sections");
     }
 
-    /// <summary>Takes back the row, the place in a column, the heading and the bond to its fields the user gave a
+    /// <summary>Takes back the row, the place in a column, the pin, the heading and the bond to its fields the user gave a
     /// section. The file is not written here.</summary>
     public void ResetSection(string page, string id) => ResetSection(page, null, id);
 
@@ -510,7 +528,7 @@ public sealed class LayoutFile
     /// The file is not written here.</summary>
     public void ResetSection(string page, string tab, string id)
     {
-        string[] properties = ["row", "under", "title", "keepFields"];
+        string[] properties = ["row", "under", "title", "keepFields", "pin", "at", "order", "style"];
         foreach (string property in properties)
         {
             SetSection(page, tab, id, property, null);
@@ -618,6 +636,15 @@ public sealed class LayoutSection
     /// <summary>True: the section's fields stay in it in the customise mode, and no other field joins it; false: they
     /// move freely where the extension binds them. Null leaves it as declared.</summary>
     public bool? KeepFields;
+    /// <summary>Where the user pinned the section (<see cref="PinnedSection.Places"/>), or "none" where they let go of
+    /// one the extension pins. Null leaves it as declared.</summary>
+    public string Pin;
+    /// <summary>At: the line a section pinned where it is stays on, counted from 0. Order: the place of a section whose
+    /// fields are all gone, as a field's order.</summary>
+    public int? At, Order;
+    /// <summary>How the heading is written (<see cref="LabelStyle"/>), "" for as usual where the extension gives it a style.
+    /// Null leaves it as declared.</summary>
+    public string Style;
 }
 
 /// <summary>What the user changed about a group of pages, as <see cref="LayoutFile.Group"/> reads it.</summary>
@@ -633,6 +660,9 @@ public sealed class LayoutField
     /// <summary>Row: the line the user put the field on, beside others with the same name; "" puts it on a line
     /// of its own, out of a row the game declared. Null leaves the game's layout.</summary>
     public string Page, Label, Section, Row;
+    /// <summary>The tab of its page the user put the field on; null, or one the page does not have, leaves the
+    /// project's.</summary>
+    public string Tab;
     /// <summary>The field's place on its page; null where the user did not move it.</summary>
     public int? Order;
     /// <summary>True hides the field, false shows one the extension hides; null leaves it as declared.</summary>
@@ -642,4 +672,7 @@ public sealed class LayoutField
     /// <summary>A number with no other number beside it takes the whole width of its line, not half of it
     /// (<c>"half": false</c>).</summary>
     public bool FullWidth;
+    /// <summary>How the label is written (<see cref="LabelStyle"/>), "" for as usual where the extension gives it a style.
+    /// Null leaves it as declared.</summary>
+    public string Style;
 }

@@ -124,16 +124,20 @@ public static class Resolve
             // The user's layout has the last word on where a field sits and what it is called. A section it names
             // by a name the game declared reads in the window's language, as the game's own sections do.
             LayoutField mine = layout?.Field(setting.Key);
-            setting.SectionId = mine?.Section ?? declaredSection;
+            // "" is no section: the user put the field among those before the first heading.
+            bool headless = mine?.Section is { Length: 0 };
+            setting.SectionId = headless ? null : mine?.Section ?? declaredSection;
+            setting.Headless = headless;
             if (mine != null)
             {
                 setting.Page = mine.Page ?? setting.Page;
                 setting.Label = mine.Label ?? setting.Label;
-                setting.Section = mine.Section != null ? lang.Section(mine.Section) : setting.Section;
+                setting.Section = headless ? null : mine.Section != null ? lang.Section(mine.Section) : setting.Section;
                 if (mine.Hidden.HasValue)
                     setting.Hidden = mine.Hidden.Value;
                 setting.Half = mine.Half;
                 setting.FullWidth = mine.FullWidth;
+                setting.Style = mine.Style ?? setting.Style;
                 if (mine.Order.HasValue)
                 {
                     setting.Order = mine.Order.Value;
@@ -145,7 +149,7 @@ public static class Resolve
             }
             // A section shown only on a condition: its fields carry it, the section they sit in after the user's
             // layout, by the declared name or its translation.
-            string sectionName = mine?.Section != null
+            string sectionName = headless ? null : mine?.Section != null
                 ? spec.SectionConditions.Keys.FirstOrDefault(k => k == mine.Section || lang.Text(k) == mine.Section) ?? mine.Section
                 : declaredSection;
             setting.SectionShowWhen = sectionName != null && spec.SectionConditions.TryGetValue(sectionName, out string sectionCondition) ? sectionCondition : null;
@@ -344,9 +348,9 @@ public static class Resolve
                 pageTabs[page.Id] = usable;
         }
         var declaredTabs = settings.GroupBy(s => s.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Tab, StringComparer.Ordinal);
-        // The tab a field goes on, on a page with tabs: the first tab that claims it, else the one it names, else the
+        // The tab the project puts a field on, on a page with tabs: the first tab that claims it, else the one it names, else the
         // page's first. Null on a page without tabs.
-        string TabOf(string key, string pageId)
+        string DeclaredTabOf(string key, string pageId)
         {
             if (pageId == null || !pageTabs.TryGetValue(pageId, out List<SpecTab> tabs))
                 return null;
@@ -355,8 +359,14 @@ public static class Resolve
             string named = declaredTabs.TryGetValue(key, out string own) ? own : null;
             return named != null && tabs.Any(t => t.Id == named) ? named : tabs[0].Id;
         }
-        CheckSplitSections(spec, asDeclared, claimedByWindow, TabOf);
-        spec.TabOf = TabOf;
+        // The tab it ends up on: the one the user's layout names, where the page has it, else the project's.
+        string TabOf(string key, string pageId)
+        {
+            string byUser = layout?.Field(key)?.Tab;
+            return byUser != null && pageId != null && pageTabs.TryGetValue(pageId, out List<SpecTab> tabs) && tabs.Any(t => t.Id == byUser) ? byUser : DeclaredTabOf(key, pageId);
+        }
+        CheckSplitSections(spec, asDeclared, claimedByWindow, DeclaredTabOf);
+        spec.TabOf = DeclaredTabOf;
 
         foreach (Setting setting in settings.OrderBy(s => s.Order))
         {
@@ -374,13 +384,13 @@ public static class Resolve
             }
             pageFields[pageId].Add(setting);
         }
-        // The fields the user's layout puts on another page or in another section than the project does: they say
+        // The fields the user's layout puts on another page, tab or in another section than the project does: they say
         // nothing about where the project wants a field without an order.
         var movedByUser = new HashSet<string>(StringComparer.Ordinal);
         foreach ((Setting setting, (string Key, string Page, int Order, string Section, bool Hidden) home) in settings.Zip(asDeclared, (s, d) => (s, d)))
         {
             string homePage = claimedByWindow.TryGetValue(setting.Key, out string claimedBy) ? claimedBy : home.Page;
-            if (setting.Page != homePage || setting.Section != home.Section)
+            if (setting.Page != homePage || setting.Section != home.Section || TabOf(setting.Key, homePage) != DeclaredTabOf(setting.Key, homePage))
                 movedByUser.Add(setting.Key);
         }
         // The line a field's section shares with others: the user's row, else the one the project declares; "" in the
@@ -413,10 +423,58 @@ public static class Resolve
         }
         // A tab no setting is declared on shows nothing: left out, unless it has a preview of its own to offer.
         var declaredOn = new HashSet<(string Page, string Tab)>(asDeclared.Where(s => !s.Hidden)
-            .Select(s => { string at = claimedByWindow.TryGetValue(s.Key, out string by) ? by : s.Page ?? "game"; return (at, TabOf(s.Key, at)); }));
+            .Select(s => { string at = claimedByWindow.TryGetValue(s.Key, out string by) ? by : s.Page ?? "game"; return (at, DeclaredTabOf(s.Key, at)); }));
         foreach (KeyValuePair<string, List<SpecTab>> pair in pageTabs)
             foreach (SpecTab tab in pair.Value.Where(t => t.Preview == null && !declaredOn.Contains((pair.Key, t.Id))))
                 spec.Problems.Add($"The tab '{tab.Id}' of the page '{pair.Key}' has no setting on it; it is left out.");
+
+        // The user's layout for the sections, by the page and the tab each field ended up on: the line a section
+        // shares with others and its column there, whether its fields stay in it, and a heading of the user's where the names go into no
+        // language of their own. In the customise mode, where every field has its tab and the file is written, what
+        // the file says about a section of a page with tabs by the page alone goes to the section of that name on each
+        // tab, so that two sections of one name on two tabs are kept apart from then on.
+        if (customizing && layout != null)
+            foreach (IGrouping<(string Page, string Id), Setting> named in settings.Where(s => s.SectionId != null && s.TabId != null && s.Page != null)
+                .GroupBy(s => (s.Page, s.SectionId)))
+                layout.SectionToTabs(named.Key.Page, named.Key.Id, named.Select(s => s.TabId));
+        foreach (Setting setting in settings)
+        {
+            LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
+            setting.SectionRow = RowOf(setting, setting.TabId);
+            // A row in the file says whether the section stands under another; without one, the project does.
+            setting.SectionUnder = its?.Under == true || (its?.Row == null && its?.OwnLine != true && spec.DeclaredUnder(setting.SectionId, setting.Page, setting.TabId));
+            setting.SectionKeepsFields = setting.SectionId != null
+                && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page, setting.TabId)));
+            setting.SectionStyle = its?.Style ?? spec.DeclaredStyleOf(setting.SectionId, setting.Page, setting.TabId);
+            if (its?.Title != null)
+                setting.Section = its.Title;
+        }
+        // The pinned sections in their places, on the pages drawn from their fields.
+        var homes = new List<(string Page, string Tab, string Section, int Order)>();
+        foreach ((Setting declared, Setting setting) in schema.Settings.Zip(settings, (d, s) => (d, s)).Where(p => p.d.Section != null))
+        {
+            string at = claimedByWindow.TryGetValue(setting.Key, out string by) ? by : asDeclared.First(d => d.Key == setting.Key).Page ?? "game";
+            homes.Add((at, DeclaredTabOf(setting.Key, at), declared.Section, declaredOrder[setting.Key]));
+        }
+        foreach (string pageId in pageOrder.Select(p => p.Id).Concat(homes.Select(h => h.Page)).Where(p => p != null).Distinct(StringComparer.Ordinal).ToList())
+        {
+            if (!TakesPins(pageId) || spec.SpecPages.Any(p => p.Id == pageId && p.Custom))
+                continue;
+            List<string> tabs = pageTabs.TryGetValue(pageId, out List<SpecTab> has) ? has.Select(t => t.Id).ToList() : [null];
+            var onPage = settings.Where(s => s.Page == pageId && !drawn.Contains(s.Key) && s.Key != spec.Log.WriteLogKey).ToList();
+            foreach (string tab in tabs)
+                foreach (Setting stub in Pinned(spec, layout, lang, pageId, tab, onPage.Where(s => TabOf(s.Key, pageId) == tab), homes, s => RowOf(s, tab), customizing ? null : hiddenByGame))
+                {
+                    spec.ResolvedSettings.Add(stub);
+                    if (!pageFields.TryGetValue(pageId, out List<Setting> shown))
+                    {
+                        pageFields[pageId] = shown = [];
+                        if (pageOrder.All(p => p.Id != pageId))
+                            pageOrder.Add(new SpecPage { Id = pageId });
+                    }
+                    shown.Add(stub);
+                }
+        }
 
         // Standard pages the spec did not name: messages when there are templates, help when there are help
         // sections, custom triggers or methods to list, about always.
@@ -514,7 +572,12 @@ public static class Resolve
             else if (page.Id == "help")
                 build = StandardPages.BuildHelp;
             else if (page.Id == "about")
-                build = StandardPages.BuildAbout;
+            {
+                // Switches without a section go under the page's own, the other fields above it.
+                var switches = fields.Where(Customize.AboutSwitch).ToList();
+                fields = fields.Except(switches).ToList();
+                build = ctx => StandardPages.BuildAbout(ctx, switches);
+            }
             else
             {
                 List<Setting> captured = fields;
@@ -534,15 +597,16 @@ public static class Resolve
                 string drawnBy = page.Custom ? "the host builds it" : "the framework draws it";
                 spec.Problems.Add($"The page '{page.Id}' declares a preview, but {drawnBy}; the preview is left out.");
             }
-            var shownTabs = new List<PageTab>();
+            List<PageTab> shownTabs = [], allTabs = [];
             if (pageTabs.TryGetValue(page.Id, out List<SpecTab> declaredTabList))
                 foreach (SpecTab tab in declaredTabList)
                 {
-                    // A tab nothing ends up on (in the customise mode as well) shows only for a preview of its own.
-                    if (tab.Preview == null && !fields.Any(f => f.TabId == tab.Id))
-                        continue;
                     string tabTitle = string.IsNullOrWhiteSpace(tab.Title) ? Conventions.Humanize(tab.Id) : lang.Translates ? lang.Text(tab.Title) : tab.Title;
-                    shownTabs.Add(new PageTab { Id = tab.Id, Title = tabTitle, Preview = Worded(tab.Preview) ?? pagePreview });
+                    var pageTab = new PageTab { Id = tab.Id, Title = tabTitle, Preview = Worded(tab.Preview) ?? pagePreview };
+                    allTabs.Add(pageTab);
+                    // A tab nothing ends up on (in the customise mode as well) shows only for a preview of its own.
+                    if (tab.Preview != null || fields.Any(f => f.TabId == tab.Id))
+                        shownTabs.Add(pageTab);
                 }
             // The About page is the framework's own, its watermark with it: tabs would put a page of fields in its place.
             if (page.Id == "about" && shownTabs.Count > 0)
@@ -573,28 +637,112 @@ public static class Resolve
                 Preview = pagePreview
             };
             pageSpec.Tabs.AddRange(shownTabs);
+            if (page.Id != "about")
+                pageSpec.AllTabs.AddRange(allTabs);
             spec.Pages.Add(pageSpec);
         }
+    }
 
-        // 6. The user's layout for the sections, by the page and the tab each field ended up on: the line a section
-        // shares with others and its column there, whether its fields stay in it, and a heading of the user's where the names go into no
-        // language of their own. In the customise mode, where every field has its tab and the file is written, what
-        // the file says about a section of a page with tabs by the page alone goes to the section of that name on each
-        // tab, so that two sections of one name on two tabs are kept apart from then on.
-        if (customizing && layout != null)
-            foreach (IGrouping<(string Page, string Id), Setting> named in settings.Where(s => s.SectionId != null && s.TabId != null && s.Page != null)
-                .GroupBy(s => (s.Page, s.SectionId)))
-                layout.SectionToTabs(named.Key.Page, named.Key.Id, named.Select(s => s.TabId));
-        foreach (Setting setting in settings)
+    /// <summary>Whether sections can be pinned on a page: one the window draws from its fields.</summary>
+    internal static bool TakesPins(string pageId) => pageId != "messages" && Array.IndexOf(TrailingPages, pageId) < 0;
+
+    /// <summary>Puts the pinned sections of one tab (<paramref name="tab"/> null: of a page without tabs) in their places,
+    /// by a new order for its fields, hidden ones included, so that a line counts the same in the customise mode and out of
+    /// it. Nothing changes on a tab without a pin. <paramref name="hiddenByProject"/>: the fields the project hides, null in
+    /// the customise mode. Returns what stands for the sections there that have no field to
+    /// show: a pinned one stays all the same, and so does one on a line with it, which would get wider without it.</summary>
+    private static List<Setting> Pinned(WindowSpec spec, LayoutFile layout, Lang lang, string pageId, string tab, IEnumerable<Setting> fields,
+        List<(string Page, string Tab, string Section, int Order)> homes, Func<Setting, string> rowOf, HashSet<string> hiddenByProject)
+    {
+        var here = fields.OrderBy(s => s.Order).ToList();
+        foreach (Setting field in here)
+            field.TabId = tab;
+        LayoutSection Its(string id) => layout?.SectionOf(pageId, tab, id);
+        string PinOf(string id)
         {
-            LayoutSection its = setting.SectionId == null ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
-            setting.SectionRow = RowOf(setting, setting.TabId);
-            setting.SectionUnder = its?.Under == true;
-            setting.SectionKeepsFields = setting.SectionId != null
-                && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page, setting.TabId)));
-            if (its?.Title != null)
-                setting.Section = its.Title;
+            string pin = Its(id)?.Pin?.Trim().ToLowerInvariant() ?? spec.DeclaredPinOf(id, pageId, tab);
+            return Array.IndexOf(PinnedSection.Places, pin) >= 0 ? pin : null;
         }
+        void Fill(Setting setting, string id)
+        {
+            LayoutSection its = Its(id);
+            setting.SectionId = id;
+            setting.SectionPin = PinOf(id);
+            setting.SectionAt = its?.At;
+            setting.SectionStyle = its?.Style ?? spec.DeclaredStyleOf(id, pageId, tab);
+        }
+        Setting Stub(string id, string title, int order)
+        {
+            LayoutSection its = Its(id);
+            var stub = new Setting
+            {
+                Key = $"~{LayoutFile.SectionsOf(pageId, tab)}/{id}",
+                Kind = "note",
+                Label = title,
+                Stub = true,
+                Page = pageId,
+                TabId = tab,
+                Section = title,
+                SectionId = id,
+                Order = order,
+                SectionUnder = its?.Under == true || (its?.Row == null && its?.OwnLine != true && spec.DeclaredUnder(id, pageId, tab)),
+                SectionKeepsFields = its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(id, pageId, tab)),
+                SectionShowWhen = spec.SectionConditions.TryGetValue(id, out string condition) ? condition : null
+            };
+            stub.SectionRow = rowOf(stub);
+            Fill(stub, id);
+            return stub;
+        }
+
+        // The sections without a field: pinned ones, and those the customise mode kept a place for.
+        var homesHere = homes.Where(h => h.Page == pageId && h.Tab == tab).ToList();
+        var stubs = new List<Setting>();
+        foreach (string id in homesHere.Select(h => h.Section).Concat(layout?.SectionIds(pageId, tab) ?? []).Distinct(StringComparer.Ordinal))
+        {
+            int? order = Its(id)?.Order;
+            if (here.Any(s => s.SectionId == id) || (PinOf(id) == null && order == null))
+                continue;
+            int place = order ?? (homesHere.Any(h => h.Section == id) ? homesHere.Where(h => h.Section == id).Min(h => h.Order) : int.MaxValue);
+            stubs.Add(Stub(id, Its(id)?.Title ?? (lang.Translates ? lang.Section(id) : id), place));
+        }
+        if (stubs.All(s => s.SectionPin == null) && here.All(s => s.SectionId == null || PinOf(s.SectionId) == null))
+            return [];
+        foreach (Setting field in here.Where(s => s.SectionId != null))
+            Fill(field, field.SectionId);
+        List<SectionRun> Runs() => SchemaPage.Runs(stubs.Concat(here).OrderBy(s => s.Order));
+        // A section kept beside a pinned one goes with that one's pin.
+        var loose = new HashSet<string>(Runs().Where(r => !r.Held).Select(r => r.Id).Where(id => id != null), StringComparer.Ordinal);
+        stubs.RemoveAll(s => loose.Contains(s.SectionId));
+        List<SectionRun> runs = Runs();
+        foreach (SectionRun run in runs)
+            foreach (Setting field in run.Fields.Where(f => f.Section == null))
+            {
+                // A field that names no section is in the one before it, or before every heading: said outright, as the
+                // sections change places.
+                if (run.Id == null)
+                {
+                    field.Headless = true;
+                    continue;
+                }
+                Setting first = run.Fields[0];
+                field.Section = first.Section;
+                field.SectionRow = first.SectionRow;
+                field.SectionUnder = first.SectionUnder;
+                field.SectionKeepsFields = first.SectionKeepsFields;
+                Fill(field, run.Id);
+            }
+        int next = 0;
+        foreach (List<SectionRun> line in SchemaPage.Arrange(runs.GroupBy(r => r.Line).Select(l => l.ToList()).ToList()))
+            foreach (SectionRun run in line)
+            {
+                foreach (Setting field in run.Fields)
+                    field.Order = next++ * 10;
+                // Outside the customise mode, which shows hidden fields: with every field of it hidden by the user, the
+                // heading stays. A section the project hides does not show.
+                if (hiddenByProject != null && run.Held && run.Id != null && run.Fields.All(f => f.Hidden) && run.Fields.Any(f => !f.Stub && !hiddenByProject.Contains(f.Key)))
+                    stubs.Add(Stub(run.Id, run.Title, run.Fields[0].Order));
+            }
+        return stubs;
     }
 
     /// <summary>The pages in the rail's order with the window's groups (<see cref="WindowSpec.Groups"/>): each group
@@ -892,6 +1040,22 @@ public static class Resolve
             spec.Problems.Add($"The section '{kept.Name}' keeps its fields, but no setting is in a section of that name.");
         foreach (string name in spec.SectionRows.Select(r => r.Name).Where(n => !declaredSections.Contains(n)).Distinct(StringComparer.Ordinal))
             spec.Problems.Add($"The section '{name}' has a row, but no setting is in a section of that name.");
+        foreach (StyledSection styled in spec.StyledSections)
+        {
+            if (!declaredSections.Contains(styled.Name))
+                spec.Problems.Add($"The section '{styled.Name}' has a style, but no setting is in a section of that name.");
+            foreach (string word in LabelStyle.Unknown(styled.Style))
+                spec.Problems.Add($"The section '{styled.Name}' has the style '{word}'; it is made of {string.Join(", ", LabelStyle.Names)}.");
+        }
+        foreach (PinnedSection pinned in spec.PinnedSections)
+        {
+            if (!declaredSections.Contains(pinned.Name))
+                spec.Problems.Add($"The section '{pinned.Name}' is pinned, but no setting is in a section of that name.");
+            if (Array.IndexOf(PinnedSection.Places, pinned.Pin) < 0)
+                spec.Problems.Add($"The section '{pinned.Name}' has the pin '{pinned.Pin}'; it is one of {string.Join(", ", PinnedSection.Places)}. It is not pinned.");
+            else if (pinned.Page != null && !TakesPins(pinned.Page))
+                spec.Problems.Add($"The section '{pinned.Name}' is pinned on the page '{pinned.Page}', which the framework draws; it is not pinned.");
+        }
         foreach (SectionTitle title in spec.SectionTitles)
         {
             CheckCondition(spec, byKey, $"The section '{title.Name}'", $"is titled '{title.Title}' when", title.When);
@@ -940,22 +1104,28 @@ public static class Resolve
                 if (s.SaveFirst && s.Auto)
                     spec.Problems.Add($"'{s.Key}' has saveFirst, which only a button has; an auto action has none to press, and nothing is saved before it asks.");
             }
+            if (s.Files != null && s.Kind != "path")
+                spec.Problems.Add($"'{s.Key}' has files, which only a path has; it is {Article(s.Kind)}.");
+            if (!string.IsNullOrEmpty(s.Style) && !SchemaPage.TakesStyle(s))
+                spec.Problems.Add($"'{s.Key}' has a style, which is for the label of a field; {Article(s.Kind)} shows none here.");
+            foreach (string word in LabelStyle.Unknown(s.Style))
+                spec.Problems.Add($"'{s.Key}' has the style '{word}'; it is made of {string.Join(", ", LabelStyle.Names)}.");
             if (s.TwitchOnly && s.Kind == "note")
                 spec.Problems.Add($"'{s.Key}' has twitchOnly, which a note cannot show: it has no label to carry the mark.");
-            if (s.Placeholders != null && s.Placeholders.Count > 0 && s.Kind != "template")
-                spec.Problems.Add($"'{s.Key}' has placeholders, which only a message has (kind template); they do nothing on {Article(s.Kind)}.");
+            if (s.Placeholders != null && s.Placeholders.Count > 0 && s.Kind != "template" && !SchemaPage.TakesChips(s))
+                spec.Problems.Add($"'{s.Key}' has placeholders, which only a message or a text has; they do nothing on {Article(s.Kind)}.");
             if (s.Platform != null && Array.IndexOf(PlatformNames, s.Platform.Trim().ToLowerInvariant()) < 0)
                 spec.Problems.Add($"'{s.Key}' names the platform '{s.Platform}'; it is one of {string.Join(", ", PlatformNames)}.");
             foreach (SettingColumn column in s.Columns ?? [])
                 if (column.Platform != null && Array.IndexOf(PlatformNames, column.Platform.Trim().ToLowerInvariant()) < 0)
                     spec.Problems.Add($"The column '{column.Key}' of '{s.Key}' names the platform '{column.Platform}'; it is one of {string.Join(", ", PlatformNames)}.");
-            if (s.PlaceholderStyle != null && s.Kind != "template")
-                spec.Problems.Add($"'{s.Key}' has a placeholderStyle, which only a message has (kind template); it does nothing on {Article(s.Kind)}.");
+            if (s.PlaceholderStyle != null && s.Kind != "template" && !SchemaPage.TakesChips(s))
+                spec.Problems.Add($"'{s.Key}' has a placeholderStyle, which only a message has or a text with placeholders; it does nothing on {Article(s.Kind)}.");
             else if (!TokenStyle.Known(s.PlaceholderStyle))
                 spec.Problems.Add($"'{s.Key}' has the placeholderStyle '{s.PlaceholderStyle}'; it is {TokenStyle.Braces} ({{name}}) or {TokenStyle.Percent} (%name%). Its placeholders are read as {{name}}.");
-            // A placeholder in a message's own text that its list lacks gets no chip, no help and no sample in
+            // A placeholder in a message's or a text field's own text that its list lacks gets no chip, no help and no sample in
             // the preview, and is easily one the game does not fill. Read in the message's style: {name}, or %name%.
-            if (s.Kind == "template" && s.Placeholders != null && s.Placeholders.Count > 0 && s.Default?.Type == Newtonsoft.Json.Linq.JTokenType.String)
+            if ((s.Kind == "template" || SchemaPage.TakesChips(s)) && s.Placeholders != null && s.Placeholders.Count > 0 && s.Default?.Type == Newtonsoft.Json.Linq.JTokenType.String)
             {
                 bool percent = TokenStyle.IsPercent(s.PlaceholderStyle ?? spec.PlaceholderStyle);
                 foreach (string token in TokenStyle.In((string)s.Default, percent))

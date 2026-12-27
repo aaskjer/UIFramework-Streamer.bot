@@ -1592,7 +1592,8 @@ public sealed class Shell
                 foreach (Setting setting in _spec.ResolvedSettings)
                 {
                     // A note is text to read, not something to set; a field the window does not show cannot be gone to.
-                    if (setting.Hidden || setting.Kind == "note" || !parts.Elements.TryGetValue(setting.Key, out FrameworkElement field))
+                    // A folded note is a question with its answer, and is found by both.
+                    if (setting.Hidden || (setting.Kind == "note" && !setting.Folds) || !parts.Elements.TryGetValue(setting.Key, out FrameworkElement field))
                         continue;
                     int index = pages.FindIndex(p => Inside(field, p.Page));
                     if (index < 0)
@@ -1608,9 +1609,15 @@ public sealed class Shell
                         Title = string.IsNullOrWhiteSpace(setting.Label) ? Conventions.Humanize(setting.Key) : setting.Label,
                         Where = string.Join(" › ", new[] { pages[index].Spec.Title, TabTitle(pages[index], setting.TabId), setting.Section }.Where(t => !string.IsNullOrWhiteSpace(t))),
                         Help = setting.Help,
-                        // A multi field's choices stand on the page as its check boxes: found by them too.
-                        Also = setting.Kind == "multi" ? string.Join(" ", Fields.MultiChoices(setting.Options).Select(o => o.Label)) : null,
-                        Go = () => { ShowPage(index); SearchBar.Reveal(window, layers, shown); }
+                        // A multi field's choices stand on the page as its check boxes, a dropdown's in its list: found by them too.
+                        Also = setting.Kind == "multi" ? string.Join(" ", Fields.MultiChoices(setting.Options).Select(o => o.Label))
+                            : setting.Kind is "options" or "int" or "double" ? string.Join(" ", (setting.Options ?? []).Select(o => o.Label)) : null,
+                        Go = () =>
+                        {
+                            ShowPage(index);
+                            (shown as NoteFold)?.Open(true);
+                            SearchBar.Reveal(window, layers, shown);
+                        }
                     });
                 }
                 int messagesPage = pages.FindIndex(p => p.Spec.Id == "messages");

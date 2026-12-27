@@ -62,17 +62,24 @@ public static class LayoutDefault
                 entry["hidden"] = false;
             pages[page.Id] = entry;
 
-            List<Setting> onPage = Customize.FieldsOn(spec, page.Id);
+            List<Setting> onPage = Customize.OnPage(spec, page.Id);
             for (int i = 0; i < onPage.Count; i++)
             {
                 Setting setting = onPage[i];
+                // The place of a pinned section without fields is no field.
+                if (setting.Stub)
+                    continue;
                 var field = new JObject { ["name"] = setting.Label, ["page"] = page.Id };
+                if (setting.TabId != null)
+                    field["tab"] = setting.TabId;
                 if (setting.SectionId != null)
                     field["section"] = setting.SectionId;
                 field["order"] = i * 10;
                 if (!string.IsNullOrEmpty(setting.Row))
                     field["row"] = setting.Row;
                 field["hidden"] = setting.Hidden;
+                if (!string.IsNullOrEmpty(setting.Style))
+                    field["style"] = setting.Style;
                 fields[setting.Key] = field;
             }
             // A page with tabs has the sections of each tab under "<page>/<tab>".
@@ -82,7 +89,15 @@ public static class LayoutDefault
                 var here = sections[key] as JObject;
                 if (here == null)
                     sections[key] = here = [];
-                here[run.Id] = new JObject { ["name"] = run.Title, ["row"] = run.Row ?? "", ["keepFields"] = run.KeepsFields };
+                var section = new JObject { ["name"] = run.Title, ["row"] = run.Row ?? "" };
+                if (run.Under)
+                    section["under"] = true;
+                section["keepFields"] = run.KeepsFields;
+                if (run.Pin != null)
+                    section["pin"] = run.Pin;
+                if (!string.IsNullOrEmpty(run.Style))
+                    section["style"] = run.Style;
+                here[run.Id] = section;
             }
         }
         root["pages"] = pages;
