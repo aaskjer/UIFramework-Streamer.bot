@@ -210,6 +210,9 @@ public static class StreamerBotLogPage
         return at < 0 ? LevelOrder.Length : at;
     }
 
+    // Always offered, so "are there any errors?" can be asked of a day that has none.
+    private static readonly string[] CommonLevels = ["ERR", "WRN", "INF", "DBG"];
+
     /// <summary>The page, opened on the newest day that has a file.</summary>
     public static UIElement Build(PageContext ctx)
     {
@@ -351,7 +354,8 @@ public static class StreamerBotLogPage
             empty.Visibility = view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        // The filters offer what the day holds; a pick stays while the day still has it.
+        // The levels are the common ones and any other the day holds; the sources are the day's. A pick stays while
+        // it is still offered.
         void FillFilters()
         {
             filling = true;
@@ -360,7 +364,7 @@ public static class StreamerBotLogPage
                 string keepLevel = levels.SelectedItem as string, keepSource = sources.SelectedItem as string;
                 levels.Items.Clear();
                 levels.Items.Add(AllLevels);
-                foreach (string level in entries.Select(e => e.Level).Where(l => l.Length > 0).Distinct().OrderBy(Rank).ThenBy(l => l, StringComparer.Ordinal))
+                foreach (string level in CommonLevels.Concat(entries.Select(e => e.Level).Where(l => l.Length > 0)).Distinct().OrderBy(Rank).ThenBy(l => l, StringComparer.Ordinal))
                     levels.Items.Add(level);
                 levels.SelectedItem = keepLevel != null && levels.Items.Contains(keepLevel) ? keepLevel : AllLevels;
                 sources.Items.Clear();

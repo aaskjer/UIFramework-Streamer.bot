@@ -6,6 +6,16 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.4] - 2026-12-27
+
+The Status Log can always be filtered for errors and warnings. The settings action stays 1.1.0 and the host block is
+unchanged.
+
+### Changed
+
+- **The Status Log always offers ERR, WRN, INF and DBG.** Its level filter listed only the levels the day had, so on a
+  quiet day there was no way to ask for errors or warnings. A level the day has none of shows an empty list.
+
 ## [3.8.3] - 2026-12-27
 
 A masked field with a long value stands beside another field, and the points pill shows only in projects with points.
