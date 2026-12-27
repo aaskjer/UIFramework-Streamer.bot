@@ -51,7 +51,7 @@ conventions cannot know.
 | `unit`         | no       | in brackets behind the label (`s`, `%`, `px`); a slider shows it after its value, and a `percent` always says `%` |
 | `options`      | no       | the choices of `options` or a `slider`, the symbols of a `namelist`, or what the names of a `namelist` or a `grouplist` belong to: `["a", "b"]`, with labels `[{ "value": "a", "label": "Label A" }]`; the host block's short form `"a|Label A"` is read from a schema written by hand too |
 | `optionsFrom`  | no       | for a dropdown whose options the project names (`options:` in `UiHost.Handle`): the key of the field they depend on. The project is asked when the pages are built and again shortly after that field changes, with the values as they stand in the window (the regions of the country picked). `"groups"` offers Streamer.bot's groups without asking the project; `""` asks once. Options the setting declares itself show until the answer is there, and stay when the project names none. The stored value and the default are never lost: where no option has them they are entries of their own, and such a dropdown never picks an option by itself. A pick the new options lack goes back to the stored value |
-| `placeholders` | no       | for `template`, and from 3.8.5 for a text field (`string`, `text`): the names without braces, shown as chips; a click writes one at the caret |
+| `placeholders` | no       | for `template`, and from 3.8.5 for a text field (`string`, `text`): the names without braces, shown as chips; a click writes one at the caret (host block: `placeholders` on `Msg()`, and `placeholders:` on `S()` in a host block after 3.8.9) |
 | `placeholderStyle` | no   | for `template`: `percent` for a message whose text writes `%user%` where the others write `{user}`. Its chips insert the placeholders so, the preview fills them, and the check of the default text looks for them. For every message at once it goes on the window (`placeholderStyle:` on `UiWindow`); a message that says `braces` keeps `{user}` there (host block: `placeholderStyle:` on `Msg()`) |
 | `section`      | no       | a heading; where it changes, a new section of the page begins                               |
 | `tab`          | no       | on a page with tabs, the id of the tab the setting is on; without it, the page's first tab. A tab that claims the key (`T(id, title, fields…)`) wins over it (see *Tabs inside a page*) |
@@ -327,7 +327,8 @@ through the customise mode or a theme switch).
 - **The search** finds a setting on any tab and opens its tab; the result says where (*Broadcaster › Online ›
   Card*). A tab is found by its title too, a dropdown by its
   choices, a folded note by its label and its text.
-- **The customise mode** shows the tabs; a field moves within its tab, and to another page by its menu.
+- **The customise mode** shows the tabs; a field is dragged within its tab, and *Move to page* in its menu
+  moves it to another tab or another page.
 - **Screenshots** from the preview (`-shots`, `-windowshots`) take each tab: the first under the page's name, the
   others with the tab's id behind it (`broadcaster-online.png`).
 

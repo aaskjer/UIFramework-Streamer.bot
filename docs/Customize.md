@@ -51,8 +51,8 @@ fields and the window's size stay the user's.
   of that page with all its fields. In a section that stands beside another, two numbers share a line instead of
   three and a switch has a line to itself; beside two others a number has one too. A window too narrow for the
   columns (less than about 180 pixels each) shows the sections under each other until there is room again.
-  Right-click the heading: *Rename* (a double click or F2 does the same), *Style*, *Move to page*, *Move up*, *Move down*, *Swap with*
-  (one line at a time; out of a line it shares first), *Beside the section above* (in a column of its own at the
+  Right-click the heading: *Rename* (a double click or F2 does the same), *Style*, *Move to page*, *Move up*, *Move down*
+  (one line at a time; out of a line it shares first), *Swap with*, *Beside the section above* (in a column of its own at the
   end of that line), *On a line of its own*, *Half width*, *Pin to the top*,
   *Pin to the bottom*, *Keep its fields in it*, *Reset this section*. The messages on the Messages page have no sections to move.
 - **Swap two fields or two sections** with *Swap with* in the menu, or by dropping one on the other with Ctrl held. Each

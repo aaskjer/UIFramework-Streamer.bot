@@ -65,7 +65,8 @@ jobs:
           # The oldest settings action this DLL works with, for latest.json: the DLL carries it in its product version
           # and refuses an older stub itself. A tag from before 1.8.4 names none; latest.json's own is kept then.
           "stub=$([regex]::Match($xml, '<MinHostStub>([^<]+)</MinHostStub>').Groups[1].Value)" >> $env:GITHUB_OUTPUT
-          # Stable releases are round versions only (2.0.0, 3.0.0); everything else is a pre-release (2026-11-08).
+          # Published as stable are round versions only (2.0.0, 3.0.0); everything else as a pre-release (2026-11-08).
+          # One marked stable afterwards (3.5.0) is changed by hand, on GitHub and under "stable" in latest.json.
           "prerelease=$(if ($version -notmatch '^[1-9][0-9]*\.0\.0$') { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
 
       - name: Release notes from CHANGELOG.md

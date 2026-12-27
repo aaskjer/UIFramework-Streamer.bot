@@ -34,9 +34,11 @@ it. One person maintains this, so an answer can take a few days.
 
 | Line | Fixes |
 |---|---|
-| 2.x | in a new release, which every window offers the next time it opens |
-| 1.x | serious problems only |
+| 3.x | in a new release, which every window offers the next time it opens |
+| 1.x, 2.x | serious problems only |
 
-A settings action reads the releases of its own line, so a project still on a 1.x stub is not offered a 2.x fix
-until it ships the newer stub. A user who turned the release check off (`"autoUpdate": false` in
+A settings action from stub 1.0.0 on is offered every release from 3.0.0 on. An older one reads the releases of its
+own line, 1.x or 2.x, so a project that still ships it is not offered a 3.x fix until it ships the newer stub
+([docs/Loader.md](docs/Loader.md)). A fix in a pre-release is not offered where *Stable releases only* is on, until a
+stable release has it. A user who turned the release check off (`"autoUpdate": false` in
 `UIFramework\loader.json`) is offered none.

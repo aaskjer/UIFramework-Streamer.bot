@@ -32,11 +32,12 @@ public static class UiSchema
         bool readOnly = false, double? step = null, string group = null, bool ask = false,
         string global = null, string optionsFrom = null, int? every = null, bool saveFirst = false,
         string rowKey = null, bool fixedRows = false, string filter = null, string hint = null, string format = null, string rowsFrom = null,
-        bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null, string style = null, string files = null)
+        bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null, string style = null, string files = null,
+        string[] placeholders = null)
     {
         return new Setting
         {
-            Tab = tab, Style = style, Files = files,
+            Tab = tab, Style = style, Files = files, Placeholders = placeholders,
             Key = key, Default = @default, Page = page, Label = label, Help = help, Kind = kind, Section = section, Min = min, Max = max,
             Unit = unit, Factor = factor, UnlimitedAtZero = unlimitedAtZero, Options = options, Requires = requires, Confirm = confirm,
             Hidden = hidden, Aliases = aliases, AliasFactor = aliasFactor, Columns = columns, File = file, Field = field,

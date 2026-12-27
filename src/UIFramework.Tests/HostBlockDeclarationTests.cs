@@ -44,6 +44,18 @@ namespace UIFramework.Tests
             Assert.Null(Read(plain).Every);
         }
 
+        /// <summary>S took no placeholders, so the chips under a text field could not be declared the way docs/Schema.md says.</summary>
+        [Theory]
+        [InlineData("string")]
+        [InlineData("text")]
+        public void ATextFieldDeclaresItsPlaceholders(string kind)
+        {
+            var greeting = UiSchema.ToJson(UiSchema.S("greeting", "Hi {user}", kind: kind, placeholders: new[] { "user", "game" }));
+            Assert.Equal(new[] { "user", "game" }, greeting["placeholders"].Values<string>().ToArray());
+            Assert.Equal(new[] { "user", "game" }, Setting.Parse(greeting).Placeholders.ToArray());
+            Assert.Null(UiSchema.ToJson(UiSchema.S("greeting", "Hi", kind: kind))["placeholders"]);
+        }
+
         [Fact]
         public void TheWindowsOldestUIFrameworkAndItsGroupsReachTheSpec()
         {
