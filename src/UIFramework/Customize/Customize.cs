@@ -560,11 +560,12 @@ public static class Customize
                 bool moved;
                 if (onto != null)
                 {
-                    DropZone zone = SectionZone(onto, e.GetPosition(onto), section);
+                    Point spot = e.GetPosition(onto);
+                    DropZone zone = SectionZone(ctx, pageId, onto, spot, section);
                     string other = ((SectionMark)onto.Tag).Head;
                     moved = Swapping(e) ? SwapSections(ctx, pageId, section, other) : zone == DropZone.Left || zone == DropZone.Right
                         ? PlaceSection(ctx, pageId, section, other, zone == DropZone.Left, true)
-                        : StackSection(ctx, pageId, section, other, zone == DropZone.Above);
+                        : WriteSettled(ctx, pageId, StackedLines(ctx, pageId, section, other, zone == DropZone.Above, Across(onto, spot)));
                 }
                 else
                 {
@@ -572,7 +573,7 @@ public static class Customize
                     Border next = blocks.FirstOrDefault(b => at.Y < b.TranslatePoint(new Point(0, 0), page).Y + b.ActualHeight / 2);
                     // To the end is above what is pinned to the bottom.
                     Border beside = next ?? blocks.LastOrDefault(b => SchemaPage.PinOf(((SectionMark)b.Tag).Run.Shared) != PinnedSection.Bottom);
-                    moved = beside != null && PlaceSection(ctx, pageId, section, ((SectionMark)beside.Tag).Head, next != null, false);
+                    moved = beside != null && WriteSettled(ctx, pageId, PlacedLines(ctx, pageId, section, ((SectionMark)beside.Tag).Head, next != null, false, at.X / Math.Max(1, page.ActualWidth)));
                 }
                 if (moved)
                     Commit(ctx, pageId);
@@ -1168,24 +1169,32 @@ public static class Customize
     }
 
     /// <summary>Where a section dropped over another lands, as <see cref="Zone"/> has it; above or below where a
-    /// pinned one leaves no room beside it.</summary>
-    private static DropZone SectionZone(Border block, Point at, string dragged) =>
-        ((SectionMark)block.Tag).Full(dragged) ? at.Y < block.ActualHeight / 2 ? DropZone.Above : DropZone.Below : Zone(block, at);
-
-    /// <summary>Whether a section dropped above or below a pinned one cannot go there: nothing moves then.</summary>
-    private static bool Blocked(PageContext ctx, SectionRun onto, string dragged, bool above)
+    /// pinned one leaves no room on that side.</summary>
+    private static DropZone SectionZone(PageContext ctx, string pageId, Border block, Point at, string dragged)
     {
-        if (!onto.Held)
-            return false;
-        // In its column: below it always, above it where one has left.
-        if (onto.Columns > 1 && (!above || onto.Shared.IndexOf(onto) - onto.Shared.FindLastIndex(onto.Shared.IndexOf(onto), r => !r.Under) < onto.Depth))
-            return false;
-        string pin = SchemaPage.PinOf(onto.Shared);
-        if (pin != PinnedSection.Here)
-            return above == (pin == PinnedSection.Top);
-        List<SectionRun> runs = RunsOn(ctx, PageOf(onto.Fields[0]));
-        int from = RunOf(runs, dragged)?.Line ?? -1, at = RunOf(runs, onto.Fields[0].Key)?.Line ?? -1;
-        return above ? from >= at : from <= at;
+        var mark = (SectionMark)block.Tag;
+        DropZone zone = Zone(block, at);
+        return zone is DropZone.Left or DropZone.Right && mark.Full(dragged) && PlacedLines(ctx, pageId, dragged, mark.Head, zone == DropZone.Left, true) == null
+            ? at.Y < block.ActualHeight / 2 ? DropZone.Above : DropZone.Below
+            : zone;
+    }
+
+    /// <summary>How far across the page a point over a section is, from 0 to 1.</summary>
+    private static double Across(Border block, Point at)
+    {
+        SectionRun run = ((SectionMark)block.Tag).Run;
+        return (run.Column + at.X / Math.Max(1, block.ActualWidth)) / run.Columns;
+    }
+
+    /// <summary>Whether a section dropped there would move. Asked only where a pinned section may be in the way.</summary>
+    private static bool Lands(PageContext ctx, string pageId, string dragged, SectionRun onto, DropZone zone, double across)
+    {
+        if (!RunsOn(ctx, pageId).Any(r => r.Held && r.Tab == onto.Tab))
+            return true;
+        string target = onto.Fields[0].Key;
+        return (zone is DropZone.Left or DropZone.Right
+            ? PlacedLines(ctx, pageId, dragged, target, zone == DropZone.Left, true)
+            : StackedLines(ctx, pageId, dragged, target, zone == DropZone.Above, across)) != null;
     }
 
     /// <summary>What stands in a pinned section without fields: a word that it stays, which takes a dropped field.</summary>
@@ -1327,26 +1336,38 @@ public static class Customize
         return SectionLines(runs.Where(r => r != moved));
     }
 
-    /// <summary>Writes the page's sections as these lines have them: an order for every field, and for every
-    /// section the line it shares (a row named after the line's first field) or none, and whether it stands under
-    /// the one before it there. Nothing is written, and false returned, when that is how the page was already
-    /// (<paramref name="was"/>, its <see cref="Shape"/> before the move), or when the pinned sections leave it otherwise
-    /// than <paramref name="asked"/> for.</summary>
-    private static bool WriteSections(PageContext ctx, string pageId, string was, List<List<SectionRun>> lines, Func<List<List<SectionRun>>, bool> asked = null)
+    /// <summary>The lines as the page would have them after a move: the pinned sections in their places and the others
+    /// around them. Null when that is how the page is already (<paramref name="was"/>, its <see cref="Shape"/> before the
+    /// move), or when a pinned one would not keep its place. Nothing is written.</summary>
+    private static List<List<SectionRun>> Settled(PageContext ctx, string pageId, string was, List<List<SectionRun>> lines)
     {
-        // A pinned section stays where it is, and the others go around it. The lines before the move say where that is.
-        List<SectionRun> before = RunsOn(ctx, pageId);
-        HoldPlaces(ctx, pageId, before);
-        KeepSections(ctx, before, null);
+        // The lines before the move say where a section pinned on its line is.
+        List<List<SectionRun>> before = SectionLines(RunsOn(ctx, pageId));
         foreach (SectionRun run in lines.SelectMany(l => l).Where(r => r.Pin == PinnedSection.Here && r.At == null))
-            run.At = RunOf(before, run.Fields[0].Key)?.At;
+            run.At = before.Where(l => l[0].Tab == run.Tab).ToList().FindIndex(l => RunOf(l, run.Fields[0].Key) != null);
         if (!lines.All(SchemaPage.Holds))
-            return false;
+            return null;
         foreach (List<SectionRun> line in lines)
             KeepWidth(line);
         lines = Normal(lines).GroupBy(l => l[0].Tab).SelectMany(tab => SchemaPage.Arrange(tab.ToList())).ToList();
-        if (Shape(lines) == was || asked?.Invoke(lines) == false)
+        return Shape(lines) == was ? null : lines;
+    }
+
+    /// <summary>Writes the page's sections as these lines have them, once <see cref="Settled"/>. False when nothing
+    /// moved.</summary>
+    private static bool WriteSections(PageContext ctx, string pageId, string was, List<List<SectionRun>> lines) =>
+        WriteSettled(ctx, pageId, Settled(ctx, pageId, was, lines));
+
+    /// <summary>Writes lines that are <see cref="Settled"/>: an order for every field, and for every section the line it
+    /// shares (a row named after the line's first field) or none, and whether it stands under the one before it there.
+    /// False for null.</summary>
+    private static bool WriteSettled(PageContext ctx, string pageId, List<List<SectionRun>> lines)
+    {
+        if (lines == null)
             return false;
+        List<SectionRun> before = RunsOn(ctx, pageId);
+        HoldPlaces(ctx, pageId, before);
+        KeepSections(ctx, before, null);
         int order = 0;
         foreach (List<SectionRun> line in lines)
         {
@@ -1394,54 +1415,136 @@ public static class Customize
 
     /// <summary>Puts a section (by its first field) before or after another. Beside it: on that section's line, in a
     /// column of its own left or right of that one's. Above or below it: on a line of its own, above or below the
-    /// whole line the other is on. The fields before the page's first heading stay on top. False when nothing
-    /// moved.</summary>
-    public static bool PlaceSection(PageContext ctx, string pageId, string head, string target, bool before, bool beside)
+    /// whole line the other is on. Where a pinned section keeps that place, it goes beside that one instead, into a
+    /// column there. The fields before the page's first heading stay on top. False when nothing moved.</summary>
+    public static bool PlaceSection(PageContext ctx, string pageId, string head, string target, bool before, bool beside) =>
+        WriteSettled(ctx, pageId, PlacedLines(ctx, pageId, head, target, before, beside));
+
+    /// <summary>The lines after <see cref="PlaceSection"/>, or null when nothing would move. Nothing is written.
+    /// <paramref name="across"/>: how far across the page it was dropped, from 0 to 1, which picks the column beside a
+    /// pinned section.</summary>
+    private static List<List<SectionRun>> PlacedLines(PageContext ctx, string pageId, string head, string target, bool before, bool beside, double? across = null)
     {
         if (pageId == Messages)
-            return false;
+            return null;
         List<SectionRun> runs = RunsOn(ctx, pageId);
         SectionRun moved = RunOf(runs, head), onto = RunOf(runs, target);
-        // Each tab has its own sections: one stays on its tab.
-        if (moved == null || onto == null || moved == onto || moved.Title == null || moved.Tab != onto.Tab)
-            return false;
-        // A pinned section stays. Beside it there is room where a column is empty.
-        if (moved.Held)
-            return false;
+        // Each tab has its own sections: one stays on its tab. A pinned one stays altogether.
+        if (moved == null || onto == null || moved == onto || moved.Title == null || moved.Held || moved.Tab != onto.Tab)
+            return null;
         string was = Shape(SectionLines(runs));
-        List<List<SectionRun>> lines = Without(runs, moved);
-        int at = lines.FindIndex(l => l.Contains(onto));
-        if (onto.Title == null)
-            lines.Insert(at + 1, [moved]);
-        else if (beside)
+
+        // Each try starts from the page as it is, for it changes the sections it moves.
+        List<List<SectionRun>> Try(Func<List<List<SectionRun>>, int, bool> put)
         {
-            // Beside the whole column the other one is in.
-            List<SectionRun> line = lines[at];
-            int i = line.IndexOf(onto);
-            if (before)
-                while (i > 0 && line[i].Under)
-                    i--;
-            else
-                for (i++; i < line.Count && line[i].Under; i++)
-                {
-                }
-            line.Insert(i, moved);
-            if (!SchemaPage.Holds(line))
-            {
-                line.Remove(moved);
-                if (!Joins(line, moved))
-                    return false;
-            }
+            runs = RunsOn(ctx, pageId);
+            (moved, onto) = (RunOf(runs, head), RunOf(runs, target));
+            List<List<SectionRun>> lines = Without(runs, moved);
+            return put(lines, lines.FindIndex(l => l.Contains(onto))) ? Settled(ctx, pageId, was, lines) : null;
         }
-        else
-            lines.Insert(before ? at : at + 1, [moved]);
-        // Where a pinned section leaves no room on that side, nothing moves: on its other side the section would be out of
-        // sight below a tall line.
-        return WriteSections(ctx, pageId, was, lines, beside || onto.Title == null ? null : arranged =>
+
+        if (beside && onto.Title != null)
+            return Try((lines, at) => Besides(lines[at], moved, onto, before));
+
+        // Below the fields without a heading, whichever side was asked for.
+        before = before && onto.Title != null;
+        // The pinned line next to that side, which would come to stand between the two.
+        int Next(List<List<SectionRun>> lines, int at)
         {
-            int to = arranged.FindIndex(l => l.Contains(moved)), other = arranged.FindIndex(l => l.Contains(onto));
-            return before ? to < other : to > other;
+            int next = before ? at - 1 : at + 1;
+            return next >= 0 && next < lines.Count && lines[next][0].Tab == moved.Tab && SchemaPage.PinOf(lines[next]) != null ? next : -1;
+        }
+        bool Reached(List<List<SectionRun>> lines, bool close)
+        {
+            if (lines == null)
+                return false;
+            int by = lines.FindIndex(l => l.Contains(moved)) - lines.FindIndex(l => l.Contains(onto));
+            return close ? by == (before ? -1 : 1) : before ? by < 0 : by > 0;
+        }
+
+        bool held = false, pinned = false;
+        int count = 0, from = 0;
+        List<List<SectionRun>> plain = Try((lines, at) =>
+        {
+            (pinned, held, count, from) = (SchemaPage.PinOf(lines[at]) != null, Next(lines, at) >= 0, lines.Count, at);
+            lines.Insert(before ? at : at + 1, [moved]);
+            return true;
         });
+        if (Reached(plain, held))
+            return plain;
+        // From above a pinned line to right below it: the section after it takes the line that gets free.
+        if (pinned && !before)
+            for (int i = from + 2; i <= count; i++)
+            {
+                List<List<SectionRun>> filled = Try((lines, at) =>
+                {
+                    lines.Insert(i, [moved]);
+                    return true;
+                });
+                if (Reached(filled, true))
+                    return filled;
+            }
+        // The pinned line cannot make room: beside the pinned section, then.
+        return !held && !(pinned && before) ? null
+            : Try((lines, at) => Docks(lines[pinned && before ? at : Next(lines, at)], moved, pinned && before ? onto : null, across));
+    }
+
+    /// <summary>Puts a section on another one's line, in a column of its own beside the whole column that one is in. Where
+    /// pinned sections leave no room for one more, on top of the next column on that side, or in an empty one. False when
+    /// there is none.</summary>
+    private static bool Besides(List<SectionRun> line, SectionRun moved, SectionRun onto, bool before)
+    {
+        int first = line.IndexOf(onto), end = first + 1;
+        while (first > 0 && line[first].Under)
+            first--;
+        while (end < line.Count && line[end].Under)
+            end++;
+        line.Insert(before ? first : end, moved);
+        if (SchemaPage.Holds(line))
+            return true;
+        line.Remove(moved);
+        int next = before ? first - 1 : end;
+        while (next > 0 && next < line.Count && line[next].Under)
+            next--;
+        return (next >= 0 && next < line.Count && Tops(line, moved, next)) || Joins(line, moved);
+    }
+
+    /// <summary>Puts a section on top of a column of a line, by that column's first section. False, and nothing changed,
+    /// where a pinned one below it would go down.</summary>
+    private static bool Tops(List<SectionRun> line, SectionRun moved, int first)
+    {
+        SectionRun top = line[first];
+        line.Insert(first, moved);
+        top.Under = true;
+        if (SchemaPage.Holds(line))
+            return true;
+        line.RemoveAt(first);
+        top.Under = false;
+        return false;
+    }
+
+    /// <summary>Puts a section on a pinned line: into the column nearest to where it was dropped, else to
+    /// <paramref name="onto"/> or to the side it stood on; on top of the sections there, for the pinned ones stay. False
+    /// when no column takes it.</summary>
+    private static bool Docks(List<SectionRun> line, SectionRun moved, SectionRun onto, double? across)
+    {
+        int columns = line.Max(r => r.Columns);
+        double? wanted = across * columns - 0.5 ?? onto?.Column ?? (moved.Columns > 1 ? moved.Column : null);
+        // With no wish, an empty column comes first.
+        foreach (int column in Enumerable.Range(0, columns).OrderBy(c => wanted is double w ? Math.Abs(c - w) : line.Any(r => r.Column == c) ? 1 : 0))
+        {
+            int first = line.FindIndex(r => r.Column == column);
+            if (first >= 0 && Tops(line, moved, first))
+                return true;
+            if (first >= 0)
+                continue;
+            int at = line.FindIndex(r => r.Column > column);
+            line.Insert(at < 0 ? line.Count : at, moved);
+            if (SchemaPage.Holds(line))
+                return true;
+            line.Remove(moved);
+        }
+        return false;
     }
 
     /// <summary>Puts a section on a line, in a column of its own at the end or, where pinned sections there leave no room at
@@ -1469,18 +1572,22 @@ public static class Customize
     /// <summary>Puts a section (by its first field) above or under another in that one's column, where that one
     /// stands beside others on its line; elsewhere above or below the other's line, as <see cref="PlaceSection"/>
     /// does. False when nothing moved.</summary>
-    public static bool StackSection(PageContext ctx, string pageId, string head, string target, bool before)
+    public static bool StackSection(PageContext ctx, string pageId, string head, string target, bool before) =>
+        WriteSettled(ctx, pageId, StackedLines(ctx, pageId, head, target, before));
+
+    /// <summary>The lines after <see cref="StackSection"/>, or null when nothing would move. Nothing is written.
+    /// <paramref name="across"/> as <see cref="PlacedLines(PageContext, string, string, string, bool, bool, double?)"/> has
+    /// it.</summary>
+    private static List<List<SectionRun>> StackedLines(PageContext ctx, string pageId, string head, string target, bool before, double? across = null)
     {
         if (pageId == Messages)
-            return false;
+            return null;
         List<SectionRun> runs = RunsOn(ctx, pageId);
         SectionRun moved = RunOf(runs, head), onto = RunOf(runs, target);
-        if (moved == null || onto == null || moved == onto || moved.Title == null || moved.Tab != onto.Tab)
-            return false;
-        if (moved.Held)
-            return false;
+        if (moved == null || onto == null || moved == onto || moved.Title == null || moved.Held || moved.Tab != onto.Tab)
+            return null;
         if (onto.Title == null || onto.Columns < 2)
-            return PlaceSection(ctx, pageId, head, target, before, false);
+            return PlacedLines(ctx, pageId, head, target, before, false, across);
         string was = Shape(SectionLines(runs));
         List<List<SectionRun>> lines = Without(runs, moved);
         List<SectionRun> line = lines.First(l => l.Contains(onto));
@@ -1497,9 +1604,7 @@ public static class Customize
             line.Insert(at + 1, moved);
         }
         // Not above a pinned section, which would go down.
-        if (!SchemaPage.Holds(line))
-            return PlaceSection(ctx, pageId, head, target, before, false);
-        return WriteSections(ctx, pageId, was, lines);
+        return SchemaPage.Holds(line) ? Settled(ctx, pageId, was, lines) : PlacedLines(ctx, pageId, head, target, before, false, across);
     }
 
     /// <summary>The lines after a section moved one line up or down: out of the line it shares, to just above or
@@ -1696,6 +1801,17 @@ public static class Customize
         return true;
     }
 
+    /// <summary>The picture of half the width: a frame with its left half filled.</summary>
+    private static FrameworkElement HalfIcon(Brush brush) => new Border
+    {
+        Width = 13,
+        Height = 11,
+        CornerRadius = new CornerRadius(2),
+        BorderThickness = new Thickness(1),
+        BorderBrush = brush,
+        Child = new Border { Width = 5, HorizontalAlignment = HorizontalAlignment.Left, Background = brush }
+    };
+
     /// <summary>A section's heading in the customise mode: a grip to drag the whole section by, and its menu
     /// (rename, move to a page, up and down, beside the section above, pin, reset).</summary>
     public static FrameworkElement WrapHeading(PageContext ctx, SectionRun run, TextBlock title, string pageId)
@@ -1718,7 +1834,7 @@ public static class Customize
         if (!run.Held)
             line.Children.Add(grip);
         line.Children.Add(title);
-        // In the corner, a box that binds the fields to the section, as the menu's entry does, and the pin.
+        // In the corner, half the width and a box that binds the fields to the section, as the menu's entries do, and the pin.
         var corner = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, -3, -2, -3), VerticalAlignment = VerticalAlignment.Center };
         var header = new DockPanel();
         DockPanel.SetDock(corner, Dock.Right);
@@ -1800,7 +1916,7 @@ public static class Customize
         var bond = new CheckBox
         {
             IsChecked = run.KeepsFields,
-            ToolTip = $"{Text.T("cust.keepFields")}\n{Text.T("cust.kept.tip")}",
+            ToolTip = Text.T("cust.kept.tip"),
             Template = Ui.CheckTemplate(),
             Cursor = Cursors.Hand,
             VerticalAlignment = VerticalAlignment.Center
@@ -1808,6 +1924,29 @@ public static class Customize
         System.Windows.Automation.AutomationProperties.SetName(bond, Text.T("cust.keepFields"));
         bond.Click += (s, e) => Keep();
         corner.Children.Insert(0, bond);
+        // Half the width, as the menu's entry; a pinned section keeps the width it has.
+        void Halve()
+        {
+            if (!HalveSection(ctx, pageId, head, run.Columns < 2))
+                return;
+            _focusSection = head;
+            Commit(ctx, pageId);
+        }
+        bool narrow = run.Columns > 1;
+        Button width = Ui.IconButton(null, null, Text.T("cust.half"));
+        width.Content = HalfIcon(narrow ? new SolidColorBrush(Theme.AccentText) : Theme.SubFg);
+        width.Width = width.Height = 20;
+        width.Margin = new Thickness(0, 0, 6, 0);
+        width.Template = Ui.ButtonTemplate(narrow ? Theme.AccentSoft : Colors.Transparent, Theme.Hover, Colors.Transparent, 4, new Thickness(0));
+        width.Click += (s, e) => Halve();
+        if (run.Held)
+        {
+            width.IsEnabled = false;
+            width.Opacity = 0.4;
+            width.ToolTip = Text.T("cust.half.held");
+            ToolTipService.SetShowOnDisabled(width, true);
+        }
+        corner.Children.Insert(0, width);
         void Fill(ContextMenu menu)
         {
             List<SectionRun> runs = RunsOn(ctx, pageId);
@@ -1843,16 +1982,9 @@ public static class Customize
             alone.IsEnabled = Sided(runs, mine, true) != null;
             menu.Items.Add(beside);
             menu.Items.Add(alone);
-            bool halved = mine?.Columns > 1;
-            MenuItem half = Item(Text.T("cust.half"), () =>
-            {
-                if (!HalveSection(ctx, pageId, head, !halved))
-                    return;
-                _focusSection = head;
-                Commit(ctx, pageId);
-            });
+            MenuItem half = Item(Text.T("cust.half"), Halve);
             half.IsCheckable = true;
-            half.IsChecked = halved;
+            half.IsChecked = mine?.Columns > 1;
             half.IsEnabled = mine != null && !mine.Held;
             menu.Items.Add(half);
             MenuItem swap = SwapMenu();
@@ -1975,6 +2107,9 @@ public static class Customize
         }
         void Plain() => Edge(new Thickness(1));
         Plain();
+        // Where the drag was last and what a drop there does: asked again only once it is elsewhere.
+        (string Over, DropZone Zone, bool Upper, int Across) last = default;
+        (DropZone Zone, bool Lands) drop = default;
         block.DragOver += (s, e) =>
         {
             string over = Dragged(ctx, e.Data, SectionFormat);
@@ -1994,14 +2129,23 @@ public static class Customize
                 Edge(new Thickness(run.Held ? 1 : 3));
                 return;
             }
-            DropZone zone = SectionZone(block, e.GetPosition(block), over);
-            if (zone is DropZone.Above or DropZone.Below && Blocked(ctx, run, over, zone == DropZone.Above))
+            Point point = e.GetPosition(block);
+            double across = Across(block, point);
+            (string, DropZone, bool, int) now = (over, Zone(block, point), point.Y < block.ActualHeight / 2, (int)(across * 24));
+            if (now != last)
+            {
+                last = now;
+                string pageId = PageOf(run.Fields[0]);
+                DropZone there = SectionZone(ctx, pageId, block, point, over);
+                drop = (there, Lands(ctx, pageId, over, run, there, across));
+            }
+            if (!drop.Lands)
             {
                 e.Effects = DragDropEffects.None;
                 Plain();
                 return;
             }
-            switch (zone)
+            switch (drop.Zone)
             {
                 case DropZone.Left:
                     Edge(new Thickness(4, 1, 1, 1));
