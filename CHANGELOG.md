@@ -6,6 +6,17 @@ only a round version (2.0.0, 3.0.0) is a stable release; every other one is publ
 `lib/v1/latest.json`, which the games' settings actions read, names the newest 1.x of either kind; 2.x.y goes
 to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 
+## [3.8.7] - 2026-12-27
+
+A section dropped above a pinned one no longer slips out of sight. The settings action stays 1.1.0 and the host block is
+unchanged.
+
+### Fixed
+
+- **A drop with no room stays where it was.** A section dropped above a pinned one, where nothing can go, was put below
+  that whole line, often outside the visible part of the window, as if it were gone. Now nothing moves, and the pointer
+  shows during the drag that it cannot go there. The same holds below a section pinned to the bottom.
+
 ## [3.8.6] - 2026-12-27
 
 Pinning a section no longer pins the ones beside it, and changes in the customise mode show several times faster. The
