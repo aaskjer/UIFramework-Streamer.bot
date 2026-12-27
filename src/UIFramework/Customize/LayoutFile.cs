@@ -409,7 +409,8 @@ public sealed class LayoutFile
             Row = Str(e, "row"),
             Hidden = Bool(e, "hidden"),
             Half = Bool(e, "half") == true,
-            FullWidth = Bool(e, "half") == false
+            FullWidth = Bool(e, "half") == false,
+            Style = Str(e, "style")
         };
     }
 
@@ -472,7 +473,8 @@ public sealed class LayoutFile
             KeepFields = Bool(e, "keepFields"),
             Pin = Str(e, "pin"),
             At = Int(e, "at"),
-            Order = Int(e, "order")
+            Order = Int(e, "order"),
+            Style = Str(e, "style")
         };
     }
 
@@ -526,7 +528,7 @@ public sealed class LayoutFile
     /// The file is not written here.</summary>
     public void ResetSection(string page, string tab, string id)
     {
-        string[] properties = ["row", "under", "title", "keepFields", "pin", "at", "order"];
+        string[] properties = ["row", "under", "title", "keepFields", "pin", "at", "order", "style"];
         foreach (string property in properties)
         {
             SetSection(page, tab, id, property, null);
@@ -640,6 +642,9 @@ public sealed class LayoutSection
     /// <summary>At: the line a section pinned where it is stays on, counted from 0. Order: the place of a section whose
     /// fields are all gone, as a field's order.</summary>
     public int? At, Order;
+    /// <summary>How the heading is written (<see cref="LabelStyle"/>), "" for as usual where the extension gives it a style.
+    /// Null leaves it as declared.</summary>
+    public string Style;
 }
 
 /// <summary>What the user changed about a group of pages, as <see cref="LayoutFile.Group"/> reads it.</summary>
@@ -667,4 +672,7 @@ public sealed class LayoutField
     /// <summary>A number with no other number beside it takes the whole width of its line, not half of it
     /// (<c>"half": false</c>).</summary>
     public bool FullWidth;
+    /// <summary>How the label is written (<see cref="LabelStyle"/>), "" for as usual where the extension gives it a style.
+    /// Null leaves it as declared.</summary>
+    public string Style;
 }

@@ -127,6 +127,8 @@ public static class StandardPages
         {
             var mine = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             SchemaPage.FillInto(ctx, mine, switches);
+            if (ctx.Customizing)
+                Customize.AcceptDrops(ctx, null, mine, "about", mine);
             foreach (Setting s in switches)
                 if (ctx.Parts.Switches.TryGetValue(s.Key, out CheckBox toggle))
                 {

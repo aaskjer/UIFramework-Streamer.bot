@@ -17,6 +17,8 @@ public sealed class NoteFold : StackPanel
 {
     private readonly TextBlock _arrow, _title;
     private readonly FrameworkElement _body;
+    // The label's own lines (LabelStyle), which the mouse over it covers with its underline.
+    private TextDecorationCollection _plain;
 
     /// <summary>The heading the user clicks; the fold's name for a screen reader.</summary>
     public readonly Heading Head;
@@ -66,8 +68,8 @@ public sealed class NoteFold : StackPanel
             Toggle();
             e.Handled = true;
         };
-        Head.MouseEnter += (s, e) => _title.TextDecorations = TextDecorations.Underline;
-        Head.MouseLeave += (s, e) => _title.TextDecorations = null;
+        Head.MouseEnter += (s, e) => { _plain = _title.TextDecorations; _title.TextDecorations = TextDecorations.Underline; };
+        Head.MouseLeave += (s, e) => _title.TextDecorations = _plain;
         Margin = new Thickness(0, 8, 0, 0);
         Children.Add(Head);
         Children.Add(_body);

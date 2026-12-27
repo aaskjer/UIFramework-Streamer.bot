@@ -318,7 +318,8 @@ namespace UIFramework.Tests
             Assert.False(entries[Text.T("cust.section.beside")].IsEnabled);
             Assert.False(entries[Text.T("cust.section.ownLine")].IsEnabled);
             Assert.False(entries[Text.T("cust.resetSection")].IsEnabled);
-            Assert.Equal(2, entries[Text.T("cust.moveTo")].Items.Count);
+            // The two pages of fields and About.
+            Assert.Equal(3, entries[Text.T("cust.moveTo")].Items.Count);
 
             // The second section's menu puts it beside the first.
             var second = (Border)((StackPanel)frames[1].Child).Children[0];

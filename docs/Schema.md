@@ -73,6 +73,8 @@ conventions cannot know.
 | `followsAction` | no      | on a switch: the name of an action of Streamer.bot the window watches (`Actions`, below). While that action is disabled or gone, the switch shows off, cannot be changed and says why in a line under it; its own value is kept, is what a save writes, and shows again once the action is back. See *Actions of Streamer.bot* below |
 | `setsAction`   | no       | on a switch: the name of a watched action the switch stands for. It shows whether the action is enabled and enables or disables it in Streamer.bot at once, with the click; it holds no value, is never saved and is no change. While the action is gone it cannot be used and says so |
 | `twitchOnly`   | no       | a switch carries a "Twitch only" pill; any other field with a label says "(Twitch only)" in it (a reward's id, a button)                                         |
+| `files`        | no       | for a `path` that holds a file: the extensions its dialog offers first, `"png,jpg,webp"`, or `"*"` for any file. The browse button opens the file dialog even while the field is empty; a web address in the field stays allowed. From 3.8.5; an older window tells a file from a folder by the value and the default |
+| `style`        | no       | how the label is written: `bold`, `italic`, `underline`, `strikethrough`, or several in one text (`"bold italic"`), on a field, a switch, a button and a folded note. A list and an open note show no label. From 3.8.5; an older window shows it as usual |
 | `transient`    | no       | true: shown, never saved, never counted as a change; only a live snapshot for the project carries it (the inputs of a Try button) |
 | `live`         | no       | for `action`: the project gets the values as they stand in the window, unsaved and transient ones included |
 | `ask`          | no       | on a field that is no button: the project is asked whenever the field changes (`test` with the field's key and the live values), and `set` in its answer fills other fields (a preset slider that sets five numbers). `live` on such a field meant the same before `ask` had a name and is still read. UIFramework 1.9.0 hands `ask` alone the saved values and the live ones only with `live` beside it; the host block writes `live` beside `ask`, so a 1.9.0 window asks with the live values too |
@@ -474,10 +476,14 @@ window is, and at the end of a page longer than it), to the top, or to the line 
 ```
 
 `pin` is `"top"`, `"bottom"` or `"here"`; in the schema `{ "name": "Help And Links", "page": "home", "pin": "bottom" }`.
-`page` and `tab` keep it to one section of that name, as for `row`. Nothing the user moves pushes it away; *Let go* in
-the customise mode frees it (docs/Customize.md). Sections on one `row` are pinned together: declare it for one of
+`page` and `tab` keep it to one section of that name, as for `row`. Nothing the user moves pushes it away; A click on its
+pin in the customise mode frees it (docs/Customize.md). Sections on one `row` are pinned together: declare it for one of
 them. A name no setting declares, another word, or a page the framework draws is listed under the red "i". From 3.8.5;
 an older window shows the section where it is declared.
+
+A heading takes a `style` as a setting's label does (`bold`, `italic`, `underline`, `strikethrough`, or several):
+`.Section("Setup", style: "bold underline")`, in the schema `"style"`, with `page` and `tab` as above. The user can change
+the style of any label and heading in the customise mode.
 
 ### Languages
 

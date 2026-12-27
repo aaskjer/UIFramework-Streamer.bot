@@ -75,6 +75,15 @@ public sealed class WindowSpec
     /// they are. The user's layout has the last word.</summary>
     public readonly List<PinnedSection> PinnedSections = [];
 
+    /// <summary>Sections whose heading the project writes in a style (<c>style</c>). The user's layout has the last
+    /// word.</summary>
+    public readonly List<StyledSection> StyledSections = [];
+
+    /// <summary>The style the project gives the heading of that section on that page and tab (<see cref="LabelStyle"/>);
+    /// null where it gives none. The last declaration that fits wins.</summary>
+    internal string DeclaredStyleOf(string name, string page, string tab) =>
+        name == null ? null : StyledSections.LastOrDefault(s => s.Is(name, page, tab))?.Style;
+
     /// <summary>Where the project pins the section of that name on that page and tab (<see cref="PinnedSection.Places"/>);
     /// null where it does not. The last declaration that fits wins.</summary>
     internal string DeclaredPinOf(string name, string page, string tab) =>
@@ -776,6 +785,18 @@ public sealed class DeclaredRow
     /// <summary>The section's declared name, the page it is declared for (null: every page), the tab of that page
     /// (null: every tab) and the row: sections naming the same one, one after the other, stand side by side.</summary>
     public string Name, Page, Tab, Row;
+
+    /// <summary>Whether this is the section of that name on that page and tab.</summary>
+    public bool Is(string name, string page, string tab) =>
+        name == Name && (Page == null || Page == page) && (Tab == null || Tab == tab);
+}
+
+/// <summary>A section whose heading the project writes in a style (<c>style</c> in <c>window.sections</c>).</summary>
+public sealed class StyledSection
+{
+    /// <summary>The section's declared name, the page it is declared for (null: every page), the tab of that page
+    /// (null: every tab) and the style (<see cref="LabelStyle"/>).</summary>
+    public string Name, Page, Tab, Style;
 
     /// <summary>Whether this is the section of that name on that page and tab.</summary>
     public bool Is(string name, string page, string tab) =>

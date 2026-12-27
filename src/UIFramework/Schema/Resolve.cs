@@ -137,6 +137,7 @@ public static class Resolve
                     setting.Hidden = mine.Hidden.Value;
                 setting.Half = mine.Half;
                 setting.FullWidth = mine.FullWidth;
+                setting.Style = mine.Style ?? setting.Style;
                 if (mine.Order.HasValue)
                 {
                     setting.Order = mine.Order.Value;
@@ -444,6 +445,7 @@ public static class Resolve
             setting.SectionUnder = its?.Under == true || (its?.Row == null && its?.OwnLine != true && spec.DeclaredUnder(setting.SectionId, setting.Page, setting.TabId));
             setting.SectionKeepsFields = setting.SectionId != null
                 && (its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(setting.SectionId, setting.Page, setting.TabId)));
+            setting.SectionStyle = its?.Style ?? spec.DeclaredStyleOf(setting.SectionId, setting.Page, setting.TabId);
             if (its?.Title != null)
                 setting.Section = its.Title;
         }
@@ -572,7 +574,7 @@ public static class Resolve
             else if (page.Id == "about")
             {
                 // Switches without a section go under the page's own, the other fields above it.
-                var switches = fields.Where(f => f.Kind == "bool" && f.Section == null).ToList();
+                var switches = fields.Where(Customize.AboutSwitch).ToList();
                 fields = fields.Except(switches).ToList();
                 build = ctx => StandardPages.BuildAbout(ctx, switches);
             }
@@ -667,6 +669,7 @@ public static class Resolve
             setting.SectionId = id;
             setting.SectionPin = PinOf(id);
             setting.SectionAt = its?.At;
+            setting.SectionStyle = its?.Style ?? spec.DeclaredStyleOf(id, pageId, tab);
         }
         Setting Stub(string id, string title, int order)
         {
@@ -1037,6 +1040,13 @@ public static class Resolve
             spec.Problems.Add($"The section '{kept.Name}' keeps its fields, but no setting is in a section of that name.");
         foreach (string name in spec.SectionRows.Select(r => r.Name).Where(n => !declaredSections.Contains(n)).Distinct(StringComparer.Ordinal))
             spec.Problems.Add($"The section '{name}' has a row, but no setting is in a section of that name.");
+        foreach (StyledSection styled in spec.StyledSections)
+        {
+            if (!declaredSections.Contains(styled.Name))
+                spec.Problems.Add($"The section '{styled.Name}' has a style, but no setting is in a section of that name.");
+            foreach (string word in LabelStyle.Unknown(styled.Style))
+                spec.Problems.Add($"The section '{styled.Name}' has the style '{word}'; it is made of {string.Join(", ", LabelStyle.Names)}.");
+        }
         foreach (PinnedSection pinned in spec.PinnedSections)
         {
             if (!declaredSections.Contains(pinned.Name))
@@ -1094,6 +1104,12 @@ public static class Resolve
                 if (s.SaveFirst && s.Auto)
                     spec.Problems.Add($"'{s.Key}' has saveFirst, which only a button has; an auto action has none to press, and nothing is saved before it asks.");
             }
+            if (s.Files != null && s.Kind != "path")
+                spec.Problems.Add($"'{s.Key}' has files, which only a path has; it is {Article(s.Kind)}.");
+            if (!string.IsNullOrEmpty(s.Style) && !SchemaPage.TakesStyle(s))
+                spec.Problems.Add($"'{s.Key}' has a style, which is for the label of a field; {Article(s.Kind)} shows none here.");
+            foreach (string word in LabelStyle.Unknown(s.Style))
+                spec.Problems.Add($"'{s.Key}' has the style '{word}'; it is made of {string.Join(", ", LabelStyle.Names)}.");
             if (s.TwitchOnly && s.Kind == "note")
                 spec.Problems.Add($"'{s.Key}' has twitchOnly, which a note cannot show: it has no label to carry the mark.");
             if (s.Placeholders != null && s.Placeholders.Count > 0 && s.Kind != "template" && !SchemaPage.TakesChips(s))

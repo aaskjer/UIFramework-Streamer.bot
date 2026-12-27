@@ -263,6 +263,15 @@ public sealed class Setting
     public List<string> Aliases = [];
     /// <summary>Old key to the factor its value is multiplied with on the move (a fraction to a percent: 100).</summary>
     public Dictionary<string, double> AliasFactors = new(StringComparer.Ordinal);
+    /// <summary>For a <c>path</c> that holds a file: the extensions its dialog offers first ("png,jpg"), "*" for any file.
+    /// Null lets the value or the default tell a file from a folder.</summary>
+    public string Files;
+    /// <summary>How the field's label is written: words of <see cref="LabelStyle.Names"/> in one text ("bold underline");
+    /// null or empty as usual. The user's layout has the last word once resolved.</summary>
+    public string Style;
+    /// <summary>How the heading of the field's section is written, by the user's layout or the window's declaration.
+    /// Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    public string SectionStyle;
     /// <summary>Where the field stands among the others: the order declared, the user's layout's once resolved.</summary>
     public int Order;
     /// <summary>The section the field sits in, by the name the game declared it (or the user's layout gave it),
@@ -373,6 +382,8 @@ public sealed class Setting
             Hidden = item["hidden"]?.Type == JTokenType.Boolean && (bool)item["hidden"],
             Transient = item["transient"]?.Type == JTokenType.Boolean && (bool)item["transient"],
             TwitchOnly = item["twitchOnly"]?.Type == JTokenType.Boolean && (bool)item["twitchOnly"],
+            Files = item["files"]?.Type == JTokenType.String ? (string)item["files"] : null,
+            Style = item["style"]?.Type == JTokenType.String ? (string)item["style"] : null,
             FollowsAction = item["followsAction"]?.Type == JTokenType.String ? (string)item["followsAction"] : null,
             SetsAction = item["setsAction"]?.Type == JTokenType.String ? (string)item["setsAction"] : null,
             Masked = item["masked"]?.Type == JTokenType.Boolean && (bool)item["masked"],
@@ -517,6 +528,10 @@ public sealed class Setting
             item["transient"] = true;
         if (TwitchOnly)
             item["twitchOnly"] = true;
+        if (Files != null)
+            item["files"] = Files;
+        if (!string.IsNullOrEmpty(Style))
+            item["style"] = Style;
         if (FollowsAction != null)
             item["followsAction"] = FollowsAction;
         if (SetsAction != null)

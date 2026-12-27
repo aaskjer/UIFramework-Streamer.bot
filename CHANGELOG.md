@@ -9,15 +9,26 @@ to `lib/v2/latest.json`, everything from 3.0.0 on to `lib/v3/latest.json`.
 ## [3.8.5] - 2026-12-27
 
 Sections can be pinned, fields can stand under no heading again, and pills, chips, notes and the About page take more
-from a project. The settings action stays 1.1.0. The host block's `Section` takes `under` and `pin`; a project refreshes
-it only to declare one of them.
+from a project. The settings action stays 1.1.0. The host block's `Section` takes `under` and `pin`, `Section` and
+`S` take `style`, `S` takes `files`; a project refreshes it only to declare one of them.
 
 ### Added
 
-- **Pinned sections.** *Pin* in a section's menu in the customise mode keeps it at the top of its page, at the bottom,
-  or on the line it is on, whatever is moved around it. At the bottom it stands at the window's lower edge while the page
-  is short, and at the end of a long one. It keeps its place and its width without any field too. A project declares it
-  with `.Section("Help And Links", pin: "bottom")` (`"top"`, `"bottom"`, `"here"`); the user can let go of it.
+- **Pinned sections.** In the customise mode the pin in the corner of a section's frame keeps it on the line it is on,
+  *Pin to the top* and *Pin to the bottom* in its menu at an end of its page, whatever is moved around it. At the
+  bottom it stands at the window's lower edge while the page is short, and at the end of a long one. It keeps its place
+  and its width without any field too. A project declares it with `.Section("Help And Links", pin: "bottom")` (`"top"`, `"bottom"`, `"here"`); the user can let go of it.
+- **Swap.** *Swap with* in the menu of a field and of a section, or a drop with Ctrl held, has the two change places,
+  each with the other's section, line and width.
+- **Fields on Messages, Help, Log and About.** *Move to page* and the rail offer these pages too, for fields and sections.
+  The project's switches on the About page can be sorted.
+- **A box for *Keep its fields in it*** in the corner of a section's frame, beside the pin: the menu's entry with one
+  click. It takes the place of the lock behind the heading.
+- **Bold, italic, underlined, struck through.** *Style* in the menu of a field and of a section's heading writes the
+  label of a field, a switch or a button, or the heading, in any of the four or several together. A project declares it
+  with `style` (`S(..., style: "bold")`, `.Section("Setup", style: "bold underline")`).
+- **A path that is a file.** `files: "png,jpg,webp"` on a `path` setting always opens the file dialog, also while the field
+  is empty or holds a web address, with those kinds first (`"*"`: any file).
 - **Red.** `error` is a `tone` for a line in an action's answer and for a header pill, and a colour for the results of the
   Log page (`log.styles`). An older UIFramework shows it grey or leaves the colour out.
 - **Placeholder chips under a text field.** `placeholders` works on a field of kind `string` or `text` too, on any page:
@@ -32,7 +43,6 @@ it only to declare one of them.
   restore brings one back.
 - **A note that stands out.** A note on a page whose text begins with 💡 or ⚠️ is a box with a coloured bar and a symbol,
   and the first of several lines is its heading. Every other note stays grey text.
-
 - **The search finds more.** A dropdown by its choices, and a folded note by its label and its text; going to the note
   opens it.
 - **A text field's default text is checked** for placeholders its `placeholders` do not list, as a message's is.
@@ -47,9 +57,10 @@ it only to declare one of them.
 
 ### Docs
 
-- `docs/Customize.md`: pinned sections, *Move to page* with tabs, `fields.<key>.tab`, and `pin`, `at` and `order` of a
-  section.
-- `docs/Schema.md`: the tone `error`, notes that stand out, `placeholders` on a text field, and `under` and `pin` for a section.
+- `docs/Customize.md`: pinned sections, swapping, fields on the framework's own pages, *Move to page* with tabs,
+  `fields.<key>.tab`, *Style*, and `pin`, `at` and `order` of a section.
+- `docs/Schema.md`: the tone `error`, notes that stand out, `placeholders` on a text field, `style`, `files`, and `under` and
+  `pin` for a section.
 
 ## [3.8.4] - 2026-12-27
 

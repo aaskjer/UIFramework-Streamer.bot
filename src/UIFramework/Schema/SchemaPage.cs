@@ -31,6 +31,8 @@ public sealed class SectionRun
     public string Pin;
     /// <summary>The line of its page a section pinned where it is stays on, counted from 0; null while nothing moved.</summary>
     public int? At;
+    /// <summary>How its heading is written (<see cref="LabelStyle"/>).</summary>
+    public string Style;
     /// <summary>Whether it stands on a line with a pinned section, itself included: that line stays as it is.</summary>
     public bool Held;
     /// <summary>Which line of sections it is on, counted from 0, and how many columns that line has: one for each
@@ -133,15 +135,35 @@ public static class SchemaPage
             return inner;
         if (inner == null)
             return Build(ctx, settings);
+        string pageId = settings[0].Page;
+        // Help and About scroll as a whole, the fields with them.
+        if ((pageId == "help" || pageId == "about") && inner is ScrollViewer all && StackOf(all) is StackPanel page)
+        {
+            var part = new StackPanel();
+            FillInto(ctx, part, settings);
+            page.Children.Insert(0, part);
+            if (ctx.Customizing)
+                Customize.AcceptDrops(ctx, all, part, pageId, part);
+            return inner;
+        }
         StackPanel top = Ui.PageStack();
         top.Margin = new Thickness(16, 2, 16, 0);
         FillInto(ctx, top, settings);
+        ScrollViewer above = Ui.Scroll(top);
+        if (ctx.Customizing)
+            Customize.AcceptDrops(ctx, above, top, pageId);
         var dock = new DockPanel();
-        DockPanel.SetDock(top, Dock.Top);
-        dock.Children.Add(top);
+        // The log or the messages keep half of the page, however many fields are above them.
+        dock.SizeChanged += (s, e) => above.MaxHeight = Math.Max(120, e.NewSize.Height / 2);
+        DockPanel.SetDock(above, Dock.Top);
+        dock.Children.Add(above);
         dock.Children.Add(inner);
         return dock;
     }
+
+    // The stack a page's content is in: About has it in a grid with the watermark.
+    private static StackPanel StackOf(ScrollViewer scroll) =>
+        scroll.Content as StackPanel ?? (scroll.Content as Grid)?.Children.OfType<StackPanel>().FirstOrDefault();
 
     private static void ShowAnswerBox(StackPanel panel)
     {
@@ -178,7 +200,8 @@ public static class SchemaPage
                         Tab = setting.TabId,
                         KeepsFields = headed && setting.SectionKeepsFields,
                         Pin = headed ? setting.SectionPin : null,
-                        At = headed ? setting.SectionAt : null
+                        At = headed ? setting.SectionAt : null,
+                        Style = headed ? setting.SectionStyle : null
                     };
                     runs.Add(run);
                 }
@@ -418,6 +441,7 @@ public static class SchemaPage
             {
                 Setting first = run.Fields[0];
                 TextBlock title = Ui.Section(run.Title, top && !run.Under);
+                LabelStyle.Apply(title, run.Style);
                 heading = framed ? Customize.WrapHeading(ctx, run, title, pageId) : title;
                 into.Children.Add(heading);
                 // A heading that reads otherwise while a condition holds (.Section(name, title:, titleWhen:)).
@@ -546,6 +570,11 @@ public static class SchemaPage
         }
         return chips;
     }
+
+    /// <summary>Whether a field shows a label a style can go on: a list and a note without a label of its own show none, and
+    /// a message's is the picker's.</summary>
+    internal static bool TakesStyle(Setting s) =>
+        s.Kind != "list" && (s.Kind != "note" || s.Folds) && !(s.Kind == "template" && s.Page == "messages");
 
     /// <summary>The control for one setting, by its kind (text only when it is read-only), with its tooltip or help
     /// line; once the page is built, <c>requires</c> greys it out and <c>showWhen</c> hides it.</summary>
@@ -720,6 +749,8 @@ public static class SchemaPage
                     element = s.Masked ? f.MaskedField(label, s.Key, tip, s.Hint) : f.TextField(label, s.Key, tip, s.Hint);
                     break;
             }
+        if (!string.IsNullOrEmpty(s.Style) && TakesStyle(s))
+            LabelStyle.Apply(element, label, s.Style);
         if (TakesChips(s) && !s.Locked && ctx.Parts.Boxes.TryGetValue(s.Key, out TextBox written))
             element = Stack(element, PlaceholderChips(ctx, s, written));
         if (s.Transient)
@@ -1288,7 +1319,8 @@ public static class SchemaPage
         browse.Click += (sender, e) =>
         {
             string baseFolder = AppDomain.CurrentDomain.BaseDirectory;
-            PathPicker.Plan plan = PathPicker.For(box.Text, s.Default?.Type == JTokenType.String ? (string)s.Default : null, baseFolder);
+            string declared = s.Default?.Type == JTokenType.String ? (string)s.Default : null;
+            PathPicker.Plan plan = s.Files == null ? PathPicker.For(box.Text, declared, baseFolder) : PathPicker.ForFile(box.Text, declared, baseFolder, s.Files);
             string chosen;
             try
             {

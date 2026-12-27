@@ -89,6 +89,9 @@ namespace UIFramework.Tests
 
         private static FrameworkElement Page(WindowSpec spec, PageContext ctx, string id = "p") => (FrameworkElement)spec.Pages.First(p => p.Id == id).Build(ctx);
 
+        private static List<Setting> On(string method, WindowSpec spec, string page) =>
+            (List<Setting>)typeof(Customize).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { spec, page });
+
         private const string Start = "-[h1 h2] ; A[a1 a2] ; B[b1 b2] ; C[c1] ; D[d1]";
 
         [Fact]
@@ -265,22 +268,110 @@ namespace UIFramework.Tests
         public void The_menu_pins_and_undo_takes_it_back() => Sta(() =>
         {
             var spec = Window(out var schema);
-            MenuItem Pin(string entry, string key = "C")
+            Border Heading()
             {
                 var all = new List<DependencyObject>();
-                void Down(DependencyObject n) { foreach (var c in LogicalTreeHelper.GetChildren(n).OfType<DependencyObject>()) { all.Add(c); Down(c); } }
-                Down(Page(spec, Context(spec)));
-                var heading = all.OfType<Border>().First(b => b.ContextMenu != null && System.Windows.Automation.AutomationProperties.GetName(b) == key);
-                return heading.ContextMenu.Items.OfType<MenuItem>().First(m => (string)m.Header == Text.T("cust.pin")).Items.OfType<MenuItem>().First(m => (string)m.Header == Text.T(entry));
+                Down(Page(spec, Context(spec)), all);
+                return all.OfType<Border>().First(b => b.ContextMenu != null && System.Windows.Automation.AutomationProperties.GetName(b) == "C");
             }
-            Assert.False(Pin("cust.pin.off").IsEnabled);
-            Pin("cust.pin.bottom").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            Entry.Prepare(spec, schema);
+            MenuItem Entry_(string key) => Heading().ContextMenu.Items.OfType<MenuItem>().First(m => (string)m.Header == Text.T(key));
+            Button Pin() { var all = new List<DependencyObject>(); Down(Heading(), all); return all.OfType<Button>().Single(); }
+            CheckBox Bond() { var all = new List<DependencyObject>(); Down(Heading(), all); return all.OfType<CheckBox>().Single(); }
+            void Click(FrameworkElement what, RoutedEvent click) { what.RaiseEvent(new RoutedEventArgs(click)); Entry.Prepare(spec, schema); }
+            string Pinned() => spec.ResolvedSettings.First(s => s.Key == "c1").SectionPin;
+
+            Click(Entry_("cust.pin.bottom"), MenuItem.ClickEvent);
             Assert.EndsWith("C[c1]", Shape(spec));
-            Assert.True(Pin("cust.pin.bottom").IsChecked);
+            Assert.True(Entry_("cust.pin.bottom").IsChecked);
+            Assert.False(Entry_("cust.pin.top").IsChecked);
+            Assert.Equal(Text.T("cust.pinned.bottom"), Pin().ToolTip);
             Assert.True(Customize.Undo(Context(spec)));
             Entry.Prepare(spec, schema);
             Assert.Equal(Start, Shape(spec));
+
+            // The pin in the corner: where the section is, and off again; it lets go of one at an end too.
+            Click(Pin(), Button.ClickEvent);
+            Assert.Equal("here", Pinned());
+            Click(Pin(), Button.ClickEvent);
+            Assert.Null(Pinned());
+            Click(Entry_("cust.pin.top"), MenuItem.ClickEvent);
+            Assert.Equal("top", Pinned());
+            Click(Pin(), Button.ClickEvent);
+            Assert.Null(Pinned());
+
+            // The box and the menu's entry are one switch.
+            Assert.False(Bond().IsChecked);
+            Click(Bond(), CheckBox.ClickEvent);
+            Assert.True(Bond().IsChecked);
+            Assert.True(Entry_("cust.keepFields").IsChecked);
+            Click(Entry_("cust.keepFields"), MenuItem.ClickEvent);
+            Assert.False(Bond().IsChecked);
+        });
+
+        private static void Down(DependencyObject node, List<DependencyObject> into)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>()) { into.Add(child); Down(child, into); }
+        }
+
+        [Fact]
+        public void A_label_takes_its_style_on_every_kind_that_has_one() => Sta(() =>
+        {
+            const string rest = @"""page"": ""p"", ""label"": ""My label"", ""style"": ""bold, italic underline strikethrough""";
+            var kinds = new Dictionary<string, string>
+            {
+                ["string"] = @"""default"": """"", ["text"] = @"""default"": """"", ["bool"] = @"""default"": true", ["int"] = @"""default"": 1, ""unit"": ""min""",
+                ["long"] = @"""default"": 1", ["double"] = @"""default"": 1.5", ["percent"] = @"""default"": 5", ["duration"] = @"""default"": 5", ["time"] = @"""default"": ""09:00""",
+                ["colour"] = @"""default"": ""#ff0000""", ["path"] = @"""default"": """"", ["emote"] = @"""default"": """"", ["slider"] = @"""default"": 5, ""min"": 1, ""max"": 9",
+                ["options"] = @"""default"": ""a"", ""options"": [ ""a"", ""b"" ]", ["multi"] = @"""default"": ""a"", ""options"": [ ""a"", ""b"" ]", ["country"] = @"""default"": """"",
+                ["namelist"] = @"""default"": """"", ["grouplist"] = @"""default"": """"",
+                ["action"] = @"""default"": null", ["note"] = @"""default"": ""text"""
+            };
+            foreach (var kind in kinds)
+            {
+                var schema = Schema.Parse(@"{ ""host"": ""demo"", ""settings"": [ { ""key"": ""k"", ""kind"": """ + kind.Key + @""", " + kind.Value + ", " + rest + " } ] }");
+                Assert.NotNull(schema.Settings[0].ToJson()["style"]);
+                var spec = Entry.SpecFor(schema, null);
+                Entry.Prepare(spec, schema);
+                Assert.DoesNotContain(spec.Problems, p => p.Contains("style"));
+                var element = SchemaPage.Render(Entry.ContextFor(spec, new JObject(), new WindowParts(), new QuietLog(), null), spec.ResolvedSettings.First(s => s.Key == "k"));
+                var all = new List<DependencyObject> { element };
+                Down(element, all);
+                bool written = all.OfType<TextBlock>().Any(t => t.Text.StartsWith("My label") && t.FontWeight == FontWeights.Bold && t.FontStyle == FontStyles.Italic && t.TextDecorations.Count == 2)
+                    || all.OfType<Button>().Any(b => b.Content as string == "My label" && b.FontWeight == FontWeights.Bold && b.FontStyle == FontStyles.Italic && b.ContentTemplate != null);
+                Assert.True(written, kind.Key);
+            }
+        });
+
+        [Fact]
+        public void The_user_changes_a_style_and_a_project_declares_one() => Sta(() =>
+        {
+            var spec = Window(out var schema, @"{ ""name"": ""C"", ""style"": ""bold"" }, { ""name"": ""D"", ""style"": ""loud"" }");
+            Assert.Contains(spec.Problems, p => p.Contains("the style 'loud'"));
+            List<DependencyObject> All() { var all = new List<DependencyObject>(); Down(Page(spec, Context(spec)), all); return all; }
+            void Pick(string named, string style)
+            {
+                var frame = All().OfType<Border>().First(b => b.ContextMenu != null && System.Windows.Automation.AutomationProperties.GetName(b) == named);
+                var menu = frame.ContextMenu.Items.OfType<MenuItem>().First(m => (string)m.Header == Text.T("cust.style"));
+                menu.Items.OfType<MenuItem>().First(m => (string)m.Header == Text.T("cust.style." + style)).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                Entry.Prepare(spec, schema);
+            }
+            TextBlock Written(string text) => All().OfType<TextBlock>().First(t => t.Text == text);
+            Assert.Equal(FontWeights.Bold, Written("C").FontWeight);
+            // Off, and on again: nothing of it is left in the file.
+            Pick("C", "bold");
+            Assert.NotEqual(FontWeights.Bold, Written("C").FontWeight);
+            Assert.Equal("", (string)spec.Layout.Root["sections"]["p"]["C"]["style"]);
+            Pick("C", "bold");
+            Assert.Null(spec.Layout.Root["sections"]);
+            string label = spec.ResolvedSettings.First(s => s.Key == "a1").Label;
+            Pick(label, "italic");
+            Pick(label, "strikethrough");
+            Assert.Equal("italic strikethrough", (string)spec.Layout.Root["fields"]["a1"]["style"]);
+            Assert.Equal(FontStyles.Italic, Written(label).FontStyle);
+            Assert.Equal("bold", (string)LayoutDefault.Of(spec, null)["sections"]["p"]["C"]["style"]);
+            Again(spec, schema, false);
+            Assert.Equal(FontStyles.Italic, Written(label).FontStyle);
+            Assert.Equal("bold", (string)new UiWindow("T").Section("Links", style: "bold").ToJson()["sections"][0]["style"]);
         });
 
         [Fact]
@@ -371,6 +462,152 @@ namespace UIFramework.Tests
                 }
             }
         });
+
+        [Fact]
+        public void Two_fields_or_two_sections_change_places() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            void Swap(string one, string other, bool may = true)
+            {
+                Assert.Equal(may, Customize.SwapFields(Context(spec), "p", one, other));
+                Again(spec, schema);
+            }
+            void Sections(string one, string other, bool may = true)
+            {
+                Assert.Equal(may, Customize.SwapSections(Context(spec), "p", one, other));
+                Again(spec, schema);
+            }
+            // The first of a section: b2, which names none, stays in B.
+            Swap("b1", "a2");
+            Assert.Equal("-[h1 h2] ; A[a1 b1] ; B[a2 b2] ; C[c1] ; D[d1]", Shape(spec));
+            Swap("a2", "b1");
+            Assert.Equal(Start, Shape(spec));
+            Swap("h2", "c1");
+            Assert.Equal("-[h1 c1] ; A[a1 a2] ; B[b1 b2] ; C[h2] ; D[d1]", Shape(spec));
+            Swap("c1", "h2");
+            Swap("h1", "x1", false);
+            Swap("h1", "h1", false);
+
+            // The line and the width are the place's.
+            Field(spec, schema, "p", "a2", "a1", false, true);
+            spec.Layout.SetField("b1", "half", true);
+            Again(spec, schema);
+            string row = spec.ResolvedSettings.First(s => s.Key == "a1").Row;
+            Swap("a1", "b1");
+            var now = spec.ResolvedSettings.ToDictionary(s => s.Key);
+            Assert.Equal(row, now["b1"].Row);
+            Assert.False(SchemaPage.SharesRow(now["a1"].Row));
+            Assert.True(now["a1"].Half);
+            Assert.False(now["b1"].Half);
+            Swap("a1", "b1");
+
+            // Beside each other, and with one under another.
+            Customize.PlaceSection(Context(spec), "p", "b1", "a1", false, true);
+            Again(spec, schema);
+            Customize.StackSection(Context(spec), "p", "c1", "b1", false);
+            Again(spec, schema);
+            Assert.Equal("-[h1 h2] ; A[a1 a2] | B[b1 b2] | C[c1] ; D[d1]", Shape(spec));
+            Sections("d1", "c1");
+            Assert.Equal("-[h1 h2] ; A[a1 a2] | B[b1 b2] | D[d1] ; C[c1]", Shape(spec));
+            Assert.True(SchemaPage.Runs(On("FieldsOn", spec, "p")).First(r => r.Id == "D").Under);
+            Sections("a1", "b1");
+            Assert.Equal("-[h1 h2] ; B[b1 b2] | A[a1 a2] | D[d1] ; C[c1]", Shape(spec));
+            Sections("h1", "b1", false);
+            Customize.PinSection(Context(spec), "p", "c1", "top");
+            Again(spec, schema);
+            Sections("c1", "b1", false);
+
+            // No field in or out of a section that keeps its fields.
+            spec.Layout.SetSection("p", null, "A", "keepFields", true);
+            Again(spec, schema);
+            Swap("a1", "h1", false);
+            Swap("a1", "a2");
+        });
+
+        [Fact]
+        public void Fields_go_to_the_pages_the_framework_draws() => Sta(() =>
+        {
+            string root = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "fixed-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            _folders.Add(root);
+            var schema = Schema.Parse(@"{ ""host"": ""demo"", ""settings"": [
+                { ""key"": ""s1"", ""default"": true, ""page"": ""about"", ""label"": ""S one"" }, { ""key"": ""s2"", ""default"": true, ""page"": ""about"", ""label"": ""S two"" },
+                { ""key"": ""n"", ""default"": """", ""page"": ""p"", ""section"": ""A"" }, { ""key"": ""sw"", ""default"": true, ""page"": ""p"", ""section"": ""A"" }, { ""key"": ""z"", ""default"": """", ""page"": ""p"", ""section"": ""A"" },
+                { ""key"": ""tp"", ""kind"": ""template"", ""default"": ""x"", ""page"": ""p"", ""section"": ""B"" },
+                { ""key"": ""m1"", ""kind"": ""template"", ""default"": ""a"", ""page"": ""messages"" }, { ""key"": ""m2"", ""kind"": ""template"", ""default"": ""b"", ""page"": ""messages"" } ],
+                ""window"": { ""title"": ""Demo"", ""help"": [ { ""heading"": ""H"", ""lines"": [ ""text"" ] } ], ""log"": { ""folder"": ""L"", ""files"": ""*.log"" }, ""pages"": [ ""p"", ""messages"", ""log"", ""help"", ""about"" ] } }");
+            var spec = Entry.SpecFor(schema, Path.Combine(root, "settings.json"));
+            spec.Customizing = true;
+            Entry.Prepare(spec, schema);
+            var method = typeof(Customize).GetMethod("MoveToPage", BindingFlags.NonPublic | BindingFlags.Static);
+            void Move(string key, string page) { method.Invoke(null, new object[] { Context(spec), spec.ResolvedSettings.First(s => s.Key == key), page, null }); Again(spec, schema); }
+            string Keys(string page) => string.Join(" ", On("FieldsOn", spec, page).Select(s => s.Key));
+            Border Frame(string page, string key)
+            {
+                var all = new List<DependencyObject>();
+                Down(Page(spec, Context(spec), page), all);
+                return all.OfType<Border>().Single(b => b.Tag as string == key);
+            }
+            MenuItem Menu(Border frame, string text) => frame.ContextMenu.Items.OfType<MenuItem>().Single(m => (string)m.Header == Text.T(text));
+
+            foreach (string page in new[] { "log", "help", "messages", "about" })
+            {
+                Move("n", page);
+                Assert.Equal(page, spec.ResolvedSettings.First(s => s.Key == "n").Page);
+                Assert.NotNull(Frame(page, "n"));
+                Again(spec, schema, false);
+                var ctx = Context(spec);
+                Page(spec, ctx, page);
+                Assert.True(ctx.Parts.Boxes.ContainsKey("n"), page);
+                Again(spec, schema, true);
+            }
+            // The messages keep their page, and a template of another one is not offered it.
+            Assert.Equal("m1 m2", string.Join(" ", On("OnPage", spec, "messages").Select(s => s.Key)));
+            Assert.Contains(Menu(Frame("p", "sw"), "cust.moveTo").Items.OfType<MenuItem>(), m => (string)m.Header == Text.T("page.messages") || (string)m.Header == "Messages");
+            Assert.DoesNotContain(Menu(Frame("p", "tp"), "cust.moveTo").Items.OfType<MenuItem>(), m => (string)m.Header == "Messages");
+            Assert.True(Customize.SwapFields(Context(spec), "messages", "m1", "m2"));
+            Again(spec, schema);
+            Assert.Equal("m2 m1", string.Join(" ", On("OnPage", spec, "messages").Select(s => s.Key)));
+
+            // A switch goes among About's own, which can be sorted, and back into its section.
+            Move("n", "help");
+            Move("sw", "about");
+            Assert.Equal("s1 s2 sw", Keys("about"));
+            Assert.Null(spec.ResolvedSettings.First(s => s.Key == "sw").Section);
+            Menu(Frame("about", "sw"), "cust.moveUp").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Again(spec, schema);
+            Assert.Equal("s1 sw s2", Keys("about"));
+            Assert.False(Menu(Frame("about", "s2"), "cust.moveDown").IsEnabled);
+            Assert.True(Customize.SwapFields(Context(spec), "about", "s2", "s1"));
+            Again(spec, schema);
+            Assert.Equal("s2 sw s1", Keys("about"));
+            Move("sw", "p");
+            Assert.Equal("z sw tp", Keys("p"));
+            Assert.Equal("A", spec.ResolvedSettings.First(s => s.Key == "sw").Section);
+
+            // A whole section too, not one with a template to the Messages page.
+            Assert.False(Customize.MoveSectionToPage(Context(spec), "p", "tp", "messages"));
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "p", "z", "messages"));
+            Again(spec, schema);
+            Assert.Equal("z sw", Keys("messages"));
+            Assert.Equal("A", spec.ResolvedSettings.First(s => s.Key == "sw").Section);
+        });
+
+        [Fact]
+        public void A_path_that_holds_a_file_always_gets_the_file_dialog()
+        {
+            foreach (string value in new[] { "", "https://example.com/a.png", "no such folder" })
+            {
+                var plan = PathPicker.ForFile(value, "", Path.GetTempPath(), "png, .JPG;*.gif png");
+                Assert.True(plan.File);
+                Assert.Equal(new[] { "png", "jpg", "gif" }, plan.Extensions);
+                Assert.True(Directory.Exists(plan.Folder));
+                Assert.Equal("PNG, JPG, GIF (*.png;*.jpg;*.gif)|*.png;*.jpg;*.gif|All (*.*)|*.*", PathPicker.FilterOf(plan, "All"));
+            }
+            Assert.Equal("All (*.*)|*.*", PathPicker.FilterOf(PathPicker.ForFile("", null, "C:\\", "*"), "All"));
+            Assert.Equal("JSON (*.json)|*.json|All (*.*)|*.*", PathPicker.FilterOf(new PathPicker.Plan { File = true, FileName = "a.json" }, "All"));
+            Assert.Equal("png", (string)Schema.Parse(@"{ ""host"": ""d"", ""settings"": [ { ""key"": ""k"", ""kind"": ""path"", ""default"": """", ""files"": ""png"" } ] }").Settings[0].ToJson()["files"]);
+        }
 
         [Fact]
         public void On_a_page_with_a_pin_the_first_field_of_a_section_leaves_the_others_in_it() => Sta(() =>

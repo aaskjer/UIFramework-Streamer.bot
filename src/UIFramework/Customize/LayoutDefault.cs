@@ -62,7 +62,7 @@ public static class LayoutDefault
                 entry["hidden"] = false;
             pages[page.Id] = entry;
 
-            List<Setting> onPage = Customize.FieldsOn(spec, page.Id);
+            List<Setting> onPage = Customize.OnPage(spec, page.Id);
             for (int i = 0; i < onPage.Count; i++)
             {
                 Setting setting = onPage[i];
@@ -78,6 +78,8 @@ public static class LayoutDefault
                 if (!string.IsNullOrEmpty(setting.Row))
                     field["row"] = setting.Row;
                 field["hidden"] = setting.Hidden;
+                if (!string.IsNullOrEmpty(setting.Style))
+                    field["style"] = setting.Style;
                 fields[setting.Key] = field;
             }
             // A page with tabs has the sections of each tab under "<page>/<tab>".
@@ -93,6 +95,8 @@ public static class LayoutDefault
                 section["keepFields"] = run.KeepsFields;
                 if (run.Pin != null)
                     section["pin"] = run.Pin;
+                if (!string.IsNullOrEmpty(run.Style))
+                    section["style"] = run.Style;
                 here[run.Id] = section;
             }
         }
