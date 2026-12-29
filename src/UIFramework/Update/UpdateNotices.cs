@@ -244,6 +244,61 @@ public static class UpdateNotices
         }
     }
 
+    /// <summary>
+    /// One project's own newer release, for its Update Available trigger (<c>UiWindow.StandardTriggers</c>), whichever
+    /// project delivered the notice. Null: none this Streamer.bot run (told already, nothing newer, GitHub could not
+    /// say, or the project does not want notices); stop asking. Empty: not yet; ask again in a few seconds. Otherwise
+    /// <c>{ "project", "version", "installed", "prerelease", "url" }</c>, once per run.
+    /// </summary>
+    /// <param name="host">The project's host id ("hangman"), as it gave it to <see cref="DueJson"/> before.</param>
+    public static string OwnUpdateJson(string host)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                JObject state = Read();
+                JObject run = ThisRun(state, Now()), told = Obj(run, "told");
+                var game = Obj(run, "games")[host ?? ""] as JObject;
+                string repo = (string)game?["releases"], running = (string)game?["version"];
+                if (string.IsNullOrWhiteSpace(repo) || (bool?)game["wants"] == false || told[host] != null)
+                    return null;
+                string key = $"game:{repo}";
+                if (Stale(Obj(state, "checks")[key] as JObject))
+                {
+                    StartChecks(state, run);
+                    if (Stale(Obj(state, "checks")[key] as JObject))
+                        return "";
+                }
+                var check = (JObject)Obj(state, "checks")[key];
+                bool stableOnly = LoaderSettings.StableOnly;
+                string tag = (string)check[stableOnly ? "stableTag" : "tag"];
+                if (tag == null || !Web.IsNewerVersion(tag, running))
+                    return null;
+                told[host] = tag;
+                Write(state);
+                return new JObject
+                {
+                    ["project"] = game["title"],
+                    ["version"] = tag,
+                    ["installed"] = running,
+                    ["prerelease"] = !stableOnly && (bool?)(check["prerelease"] as JValue) == true,
+                    ["url"] = ReleaseUrl(repo, tag)
+                }.ToString(Formatting.None);
+            }
+        }
+        catch (IOException)
+        {
+            // The shared file is held: asked again in a few seconds.
+            return "";
+        }
+        // Called from a project's own action through the host block: whatever else fails, there is no trigger this run.
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>As <see cref="DueJson"/> with the framework's texts, for the host block of UIFramework 1.3.0: null,
     /// empty, or the chat line followed by the log lines.</summary>
     public static string[] Due(string host, string title, string version, string releases, string settingsFile)

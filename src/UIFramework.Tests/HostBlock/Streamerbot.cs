@@ -26,6 +26,7 @@ namespace Streamer.bot.Plugin.Interface
         void DisableTimerById(string timerId);
         bool RegisterCustomTrigger(string triggerName, string eventName, string[] categories);
         void TriggerCodeEvent(string eventName, bool useArgs);
+        void TriggerCodeEvent(string eventName, Dictionary<string, object> args);
         string TwitchClientId { get; }
         string TwitchOAuthToken { get; }
         System.Collections.Generic.List<object> YouTubeGetMonitoredBroadcasts();
@@ -70,6 +71,15 @@ namespace UIFramework.Tests
         public readonly List<string> Registered = new List<string>(), Fired = new List<string>();
         public bool RegisterCustomTrigger(string triggerName, string eventName, string[] categories) { Registered.Add(triggerName + "|" + eventName + "|" + string.Join("/", categories)); return true; }
         public void TriggerCodeEvent(string eventName, bool useArgs) => Fired.Add(eventName);
+        // The events fired with arguments of their own, in order.
+        public readonly List<KeyValuePair<string, Dictionary<string, object>>> FiredWith = new List<KeyValuePair<string, Dictionary<string, object>>>();
+        public int FiredCount { get { lock (FiredWith) return FiredWith.Count; } }
+        public System.Action<string> OnFiredWith;
+        public void TriggerCodeEvent(string eventName, Dictionary<string, object> args)
+        {
+            OnFiredWith?.Invoke(eventName);
+            lock (FiredWith) FiredWith.Add(new KeyValuePair<string, Dictionary<string, object>>(eventName, args));
+        }
         public string TwitchClientId => null;
         public string TwitchOAuthToken => null;
         public List<object> Broadcasts;

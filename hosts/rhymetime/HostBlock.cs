@@ -529,6 +529,29 @@ public sealed class UiWindow
         return this;
     }
 
+    public UiWindow StandardTriggers(string name, string code, bool saved = true, bool update = true, bool adBreaks = false)
+    {
+        if (saved)
+            Standard("saved", name + ": Settings Saved", code + "_onSettingsSaved", "The settings were saved in the settings window.",
+                "settingsProject=" + Title, "settingsFile=" + Title + "/settings.json");
+        if (update && !string.IsNullOrWhiteSpace(Releases))
+            Standard("update", name + ": Update Available", code + "_onUpdateAvailable", "A newer version is out. Fires once per Streamer.bot start.",
+                "updateProject=" + Title, "updateVersion=v1.1.0", "updateInstalled=v1.0.0", "updatePrerelease=false", "updateUrl=https://github.com/" + Releases.Trim() + "/releases");
+        if (adBreaks)
+        {
+            Standard("adBreak", name + ": Ad Break Started", code + "_onAdBreak", "A Twitch ad break started.", "adLength=90");
+            Standard("adBreakEnd", name + ": Ad Break Ended", code + "_onAdBreakEnd", "The ad break's length has passed.", "adLength=90");
+        }
+        return this;
+    }
+
+    private void Standard(string on, string name, string code, string what, params string[] args)
+    {
+        var entry = Declared(name, code, what, args);
+        entry["on"] = on;
+        TriggerList.Add(entry);
+    }
+
     private static string ArgName(string arg) { int eq = (arg ?? "").IndexOf('='); return (eq < 0 ? arg ?? "" : arg.Substring(0, eq)).Trim(); }
 
     public UiWindow Method(string name, string what = null, params string[] args)
@@ -985,7 +1008,10 @@ public static class UiHost
                     else answer = test?.Invoke(name, values);
                     break;
                 case "validate": answer = validate?.Invoke(values); break;
-                case "saved": saved?.Invoke(values); break;
+                case "saved":
+                    try { saved?.Invoke(values); }
+                    finally { UiTriggers.FireStandard(CPH, "saved", "settingsProject", UiSchema.Window?.Title ?? actionName, "settingsFile", settingsFile); }
+                    break;
                 case "table": answer = table?.Invoke(name); break;
                 case "emotes": answer = emotes?.Invoke(); break;
                 case "options":
@@ -1033,7 +1059,52 @@ public static class UiUpdateNotice
             if (_started) return;
             _started = true;
         }
-        System.Threading.Tasks.Task.Run(() => Deliver(CPH, actionName, host, version, settingsFile));
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            Deliver(CPH, actionName, host, version, settingsFile);
+            FireUpdate(CPH, actionName, host);
+        });
+    }
+
+    private static void FireUpdate(IInlineInvokeProxy CPH, string actionName, string host)
+    {
+        try
+        {
+            if (!UiTriggers.HasStandard("update")) return;
+            var notices = FrameworkType();
+            var own = notices == null ? null : notices.GetMethod("OwnUpdateJson", new[] { typeof(string) });
+            if (own == null) return;
+            string answer = "";
+            for (int i = 0; i < 120 && answer == ""; i++)
+            {
+                if (i > 0) System.Threading.Thread.Sleep(5000);
+                answer = own.Invoke(null, new object[] { host }) as string;
+            }
+            if (string.IsNullOrEmpty(answer)) return;
+            var update = Newtonsoft.Json.Linq.JObject.Parse(answer);
+            bool twitch, youtube, kick;
+            Accounts(CPH, out twitch, out youtube, out kick);
+            UiTriggers.FireStandard(CPH, "update", "updateProject", (string)update["project"], "updateVersion", (string)update["version"],
+                "updateInstalled", (string)update["installed"], "updatePrerelease", (bool?)update["prerelease"] == true, "updateUrl", (string)update["url"]);
+        }
+        catch (System.Exception ex)
+        {
+            CPH.LogWarn("[" + actionName + "] The update trigger failed: " + (ex.InnerException ?? ex).Message);
+        }
+    }
+
+    private static bool Accounts(IInlineInvokeProxy CPH, out bool twitch, out bool youtube, out bool kick)
+    {
+        twitch = youtube = kick = false;
+        for (int i = 0; i < _connectTries; i++)
+        {
+            try { twitch = CPH.TwitchGetBroadcaster() != null; } catch (System.Exception) { twitch = false; }
+            try { youtube = CPH.YouTubeGetBroadcaster() != null; } catch (System.Exception) { youtube = false; }
+            try { kick = CPH.KickGetBroadcaster() != null; } catch (System.Exception) { kick = false; }
+            if (twitch || youtube || kick || i + 1 >= _connectTries) break;
+            System.Threading.Thread.Sleep(5000);
+        }
+        return twitch || youtube || kick;
     }
 
     private static void Deliver(IInlineInvokeProxy CPH, string actionName, string host, string version, string settingsFile)
@@ -1060,16 +1131,8 @@ public static class UiUpdateNotice
             for (int i = 0; i < log.Count; i++)
                 CPH.LogInfo("[" + (names != null && i < names.Count ? (string)names[i] : actionName) + "] Update: " + (string)log[i]);
 
-            bool twitch = false, youtube = false, kick = false;
-            for (int i = 0; i < _connectTries; i++)
-            {
-                try { twitch = CPH.TwitchGetBroadcaster() != null; } catch (System.Exception) { twitch = false; }
-                try { youtube = CPH.YouTubeGetBroadcaster() != null; } catch (System.Exception) { youtube = false; }
-                try { kick = CPH.KickGetBroadcaster() != null; } catch (System.Exception) { kick = false; }
-                if (twitch || youtube || kick || i + 1 >= _connectTries) break;
-                System.Threading.Thread.Sleep(5000);
-            }
-            bool connected = twitch || youtube || kick;
+            bool twitch, youtube, kick;
+            bool connected = Accounts(CPH, out twitch, out youtube, out kick);
             var settings = UiSettings.Load(settingsFile);
             bool bot = settings.Token("useBot") == null || settings.Bool("useBot");
             foreach (var line in notice["chat"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
@@ -1213,6 +1276,26 @@ public static class UiTriggers
         return "unknown";
     }
 
+    internal static bool HasStandard(string on) => StandardCode(on) != null;
+
+    private static string StandardCode(string on)
+    {
+        if (UiSchema.Window != null)
+            foreach (var item in UiSchema.Window.TriggerList)
+                if ((string)item["on"] == on) return (string)item["code"];
+        return null;
+    }
+
+    internal static void FireStandard(IInlineInvokeProxy CPH, string on, params object[] args)
+    {
+        string code = StandardCode(on);
+        if (code == null) return;
+        var values = new System.Collections.Generic.Dictionary<string, object>();
+        for (int i = 0; i + 1 < args.Length; i += 2) values[(string)args[i]] = args[i + 1] ?? "";
+        try { CPH.TriggerCodeEvent(code, values); }
+        catch (System.Exception ex) { CPH.LogError("The custom trigger " + code + " could not be fired: " + ex.Message); }
+    }
+
     public static object Sample(string text)
     {
         if (text == null) return "";
@@ -1249,6 +1332,18 @@ public static class UiAdBreak
                 lock (Gate) { if (mine != _generation) return; }
                 try { ended(); } catch (System.Exception) { }
             });
+        return seconds;
+    }
+
+    public static int Begin(IInlineInvokeProxy CPH, System.Collections.Generic.IDictionary<string, object> args, System.Action ended = null)
+    {
+        int length = Number(args, "adLength");
+        int seconds = Begin(args, () =>
+        {
+            try { if (ended != null) ended(); }
+            finally { UiTriggers.FireStandard(CPH, "adBreakEnd", "adLength", length); }
+        });
+        if (seconds > 0) UiTriggers.FireStandard(CPH, "adBreak", "adLength", seconds);
         return seconds;
     }
 

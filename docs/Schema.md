@@ -932,7 +932,7 @@ among its pages (`P("automation", "Automation", "⏱️")`).
 EventType evt = CPH.GetEventType();
 if (evt == EventType.TwitchAdRun)
 {
-    int seconds = UiAdBreak.Begin(args, () => CPH.TriggerCodeEvent("demo_onAdBreakEnd", false));
+    int seconds = UiAdBreak.Begin(CPH, args);   // fires Ad Break Started, and Ad Break Ended when they are over
     if (seconds > 0 && _cfg.AdBreakStart)
         StartRounds("twitch", UiAdBreak.RoundsThatFit(seconds, roundSeconds, pauseSeconds, most));
     return true;
@@ -947,6 +947,8 @@ if (evt == EventType.TwitchUpcomingAd)
 
 - **`Begin(args, ended)`** opens the window for the event's `adLength` and answers that length; 0, and no window,
   when the event carries none. `ended` runs once when the time has passed, unless another break or `End()` came first.
+- **`Begin(CPH, args, ended)`** does the same and fires the window's ad break triggers, where it declares them (see
+  [*UIFramework's own triggers*](#uiframeworks-own-triggers)).
 - **`Active`**, **`SecondsLeft`**, **`Length`**: whether ads run now, for how long still, and how long the last
   break was. A game reads `Active` where a round starts, for the bonus and for `adBreakOnly`.
 - **`Announce(args, minutesBefore, out minutes, out seconds)`** is true once per ad break, when it is that near
@@ -992,8 +994,37 @@ From that one list:
   whole number or as `true`/`false` is passed as one. The host block answers this itself (`UiHost.Handle`); the
   project's `test` is not asked. A project with an older host block does not answer, and the window says so.
 
-The project still fires its triggers itself, where the events happen. In the schema: `window.triggers` and
+The project fires its own triggers itself, where the events happen. In the schema: `window.triggers` and
 `window.methods`.
+
+### UIFramework's own triggers
+
+Four triggers every project can have are declared in one line, and UIFramework fires them:
+
+```csharp
+.StandardTriggers("Demo", "demo", adBreaks: true)
+```
+
+The first text stands before the names, the second before the codes. `UiTriggers.Register` registers them, and the Help
+page lists them with a Fire button, as it does the project's own.
+
+| Trigger | Code | Fires | Arguments |
+|---------|------|-------|-----------|
+| Demo: Settings Saved | `demo_onSettingsSaved` | after every save in the settings window, once the project's `saved:` is done | `settingsProject`, `settingsFile` |
+| Demo: Update Available | `demo_onUpdateAvailable` | once per Streamer.bot start while a newer release of the project is out | `updateProject`, `updateVersion`, `updateInstalled`, `updatePrerelease`, `updateUrl` |
+| Demo: Ad Break Started | `demo_onAdBreak` | in `UiAdBreak.Begin(CPH, args)` | `adLength` |
+| Demo: Ad Break Ended | `demo_onAdBreakEnd` | once that length has passed | `adLength` |
+
+- **`saved: false`** and **`update: false`** leave one out. The ad break triggers come only with **`adBreaks: true`**: the
+  project has to call `Begin` when ads start (see [*Twitch's ad breaks*](#twitchs-ad-breaks)).
+- **Settings Saved** carries no setting. An action that needs one reads the settings file, whose path from the
+  Streamer.bot folder is in `settingsFile`.
+- **Update Available** needs `releases` in the window (without it the trigger is not declared), `UiUpdateNotice.Startup`
+  in `Init()` and UIFramework.dll 3.9.0. It follows the notice's rules: the switch on the About page turns it off, and
+  *Stable releases only* counts stable releases alone. It tells of the project's own releases, not of UIFramework's.
+- A project that already fires one of these under a code of its own keeps it, or replaces it with this line and
+  removes its `Trigger` and its `TriggerCodeEvent`. With the same code before `_on…` the ad break triggers keep the
+  streamer's actions working.
 
 ## Export and import
 

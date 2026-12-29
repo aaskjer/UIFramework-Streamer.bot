@@ -10,11 +10,20 @@ settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and 
 ## [3.9.0] - 2026-12-29
 
 A project can limit or fix the window's width, the window opens where it was closed, switches with a long label stay two to
-a line, and fields, buttons and tables are easier to read. The settings action stays 1.1.0. The host block's `UiWindow`
-takes `minWidth`, `maxWidth` and `fixedWidth`; a project refreshes it only to declare one of them.
+a line, and fields, buttons and tables are easier to read. A project gets triggers for a save, an update and Twitch's ad
+breaks with one line. The settings action stays 1.1.0. The host block's `UiWindow` takes `minWidth`, `maxWidth` and
+`fixedWidth` and has `StandardTriggers`; a project refreshes it only to use one of them.
 
 ### Added
 
+- **Four triggers UIFramework fires itself.** `.StandardTriggers("Demo", "demo", adBreaks: true)` in the window declares
+  *Settings Saved*, *Update Available*, *Ad Break Started* and *Ad Break Ended* for the streamer's own actions; the names
+  and codes start with the two texts. A project without `releases` gets no *Update Available*, and the ad break
+  triggers are left out unless asked for. See *UIFramework's own triggers* in
+  [docs/Schema.md](docs/Schema.md#uiframeworks-own-triggers).
+- **`UiAdBreak.Begin(CPH, args)`** opens the ad break's window as `Begin(args)` does and fires the two ad break triggers.
+- **`UpdateNotices.OwnUpdateJson`** tells a project's host block of that project's newer release, once per Streamer.bot
+  start, whichever project delivers the notice.
 - **The window's widths.** `new UiWindow("My Project", minWidth: 600, maxWidth: 900)` limits how narrow and how wide the
   user can make the window, `fixedWidth: 700` leaves only its height to them. In the schema `"minWidth"`, `"maxWidth"`
   and `"fixedWidth"`. A window with a largest or a fixed width has no maximize button. It never gets narrower than its

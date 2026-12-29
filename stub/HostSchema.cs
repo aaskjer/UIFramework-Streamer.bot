@@ -472,6 +472,37 @@ public sealed class UiWindow
         return this;
     }
 
+    /// <summary>The triggers UIFramework fires itself, so the project only declares them: <paramref name="name"/> stands
+    /// before each name ("Demo" gives "Demo: Settings Saved"), <paramref name="code"/> before each code ("demo" gives
+    /// "demo_onSettingsSaved"). UiTriggers.Register registers them with the project's own.
+    /// <para>saved: after every save in the settings window. update: once per Streamer.bot start while a newer release
+    /// of this project is out; needs <c>releases</c> in the window, UiUpdateNotice.Startup in Init and
+    /// UIFramework.dll 3.9.0. adBreaks: as a Twitch ad break starts and once its length has passed; the project calls
+    /// UiAdBreak.Begin(CPH, args) on EventType.TwitchAdRun.</para></summary>
+    public UiWindow StandardTriggers(string name, string code, bool saved = true, bool update = true, bool adBreaks = false)
+    {
+        if (saved)
+            Standard("saved", name + ": Settings Saved", code + "_onSettingsSaved", "The settings were saved in the settings window.",
+                "settingsProject=" + Title, "settingsFile=" + Title + "/settings.json");
+        if (update && !string.IsNullOrWhiteSpace(Releases))
+            Standard("update", name + ": Update Available", code + "_onUpdateAvailable", "A newer version is out. Fires once per Streamer.bot start.",
+                "updateProject=" + Title, "updateVersion=v1.1.0", "updateInstalled=v1.0.0", "updatePrerelease=false", "updateUrl=https://github.com/" + Releases.Trim() + "/releases");
+        if (adBreaks)
+        {
+            Standard("adBreak", name + ": Ad Break Started", code + "_onAdBreak", "A Twitch ad break started.", "adLength=90");
+            Standard("adBreakEnd", name + ": Ad Break Ended", code + "_onAdBreakEnd", "The ad break's length has passed.", "adLength=90");
+        }
+        return this;
+    }
+
+    // "on" is the moment the block fires it at (UiTriggers.FireStandard); the window has no use for it.
+    private void Standard(string on, string name, string code, string what, params string[] args)
+    {
+        var entry = Declared(name, code, what, args);
+        entry["on"] = on;
+        TriggerList.Add(entry);
+    }
+
     private static string ArgName(string arg) { int eq = (arg ?? "").IndexOf('='); return (eq < 0 ? arg ?? "" : arg.Substring(0, eq)).Trim(); }
 
     /// <summary>A method of the game action for an Execute C# Method sub-action in the streamer's own actions
@@ -1078,7 +1109,12 @@ public static class UiHost
                     else answer = test?.Invoke(name, values);
                     break;
                 case "validate": answer = validate?.Invoke(values); break;
-                case "saved": saved?.Invoke(values); break;
+                case "saved":
+                    // After the project's own work, so an action that listens finds the new settings in use; the file is
+                    // written either way.
+                    try { saved?.Invoke(values); }
+                    finally { UiTriggers.FireStandard(CPH, "saved", "settingsProject", UiSchema.Window?.Title ?? actionName, "settingsFile", settingsFile); }
+                    break;
                 case "table": answer = table?.Invoke(name); break;
                 case "emotes": answer = emotes?.Invoke(); break;
                 // The options of a dropdown that asks for them (optionsFrom), as a JSON array of "value" or "value|Label".
@@ -1145,7 +1181,55 @@ public static class UiUpdateNotice
             if (_started) return;
             _started = true;
         }
-        System.Threading.Tasks.Task.Run(() => Deliver(CPH, actionName, host, version, settingsFile));
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            Deliver(CPH, actionName, host, version, settingsFile);
+            FireUpdate(CPH, actionName, host);
+        });
+    }
+
+    // The project's own Update Available trigger (UiWindow.StandardTriggers), whichever project the notice came from.
+    // After the notice: Deliver has told UIFramework which project this is, and waited for GitHub's answers.
+    private static void FireUpdate(IInlineInvokeProxy CPH, string actionName, string host)
+    {
+        try
+        {
+            if (!UiTriggers.HasStandard("update")) return;
+            var notices = FrameworkType();
+            var own = notices == null ? null : notices.GetMethod("OwnUpdateJson", new[] { typeof(string) });
+            if (own == null) return;   // no UIFramework.dll yet, or one before 3.9.0
+            string answer = "";
+            for (int i = 0; i < 120 && answer == ""; i++)
+            {
+                if (i > 0) System.Threading.Thread.Sleep(5000);
+                answer = own.Invoke(null, new object[] { host }) as string;
+            }
+            if (string.IsNullOrEmpty(answer)) return;
+            var update = Newtonsoft.Json.Linq.JObject.Parse(answer);
+            bool twitch, youtube, kick;
+            Accounts(CPH, out twitch, out youtube, out kick);   // an action that writes to chat needs one connected
+            UiTriggers.FireStandard(CPH, "update", "updateProject", (string)update["project"], "updateVersion", (string)update["version"],
+                "updateInstalled", (string)update["installed"], "updatePrerelease", (bool?)update["prerelease"] == true, "updateUrl", (string)update["url"]);
+        }
+        catch (System.Exception ex)
+        {
+            CPH.LogWarn("[" + actionName + "] The update trigger failed: " + (ex.InnerException ?? ex).Message);
+        }
+    }
+
+    // Streamer.bot connects its accounts while it starts: up to a minute for the first one.
+    private static bool Accounts(IInlineInvokeProxy CPH, out bool twitch, out bool youtube, out bool kick)
+    {
+        twitch = youtube = kick = false;
+        for (int i = 0; i < _connectTries; i++)
+        {
+            try { twitch = CPH.TwitchGetBroadcaster() != null; } catch (System.Exception) { twitch = false; }
+            try { youtube = CPH.YouTubeGetBroadcaster() != null; } catch (System.Exception) { youtube = false; }
+            try { kick = CPH.KickGetBroadcaster() != null; } catch (System.Exception) { kick = false; }
+            if (twitch || youtube || kick || i + 1 >= _connectTries) break;
+            System.Threading.Thread.Sleep(5000);
+        }
+        return twitch || youtube || kick;
     }
 
     private static void Deliver(IInlineInvokeProxy CPH, string actionName, string host, string version, string settingsFile)
@@ -1174,17 +1258,8 @@ public static class UiUpdateNotice
             for (int i = 0; i < log.Count; i++)
                 CPH.LogInfo("[" + (names != null && i < names.Count ? (string)names[i] : actionName) + "] Update: " + (string)log[i]);
 
-            // Streamer.bot connects its accounts while it starts: up to a minute for the first one.
-            bool twitch = false, youtube = false, kick = false;
-            for (int i = 0; i < _connectTries; i++)
-            {
-                try { twitch = CPH.TwitchGetBroadcaster() != null; } catch (System.Exception) { twitch = false; }
-                try { youtube = CPH.YouTubeGetBroadcaster() != null; } catch (System.Exception) { youtube = false; }
-                try { kick = CPH.KickGetBroadcaster() != null; } catch (System.Exception) { kick = false; }
-                if (twitch || youtube || kick || i + 1 >= _connectTries) break;
-                System.Threading.Thread.Sleep(5000);
-            }
-            bool connected = twitch || youtube || kick;
+            bool twitch, youtube, kick;
+            bool connected = Accounts(CPH, out twitch, out youtube, out kick);
             var settings = UiSettings.Load(settingsFile);
             bool bot = settings.Token("useBot") == null || settings.Bool("useBot");
             foreach (var line in notice["chat"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
@@ -1314,8 +1389,8 @@ public static class UiUpdateNotice
 
 /// <summary>The custom triggers the window declares (UiWindow.Trigger). <see cref="Register"/> in the game action's
 /// Init registers every one with Streamer.bot, so the declaration is the only list there is: what is registered, what
-/// the Help page shows and what its Fire button fires cannot drift apart. The game still fires them itself with
-/// CPH.TriggerCodeEvent where its rounds end.</summary>
+/// the Help page shows and what its Fire button fires cannot drift apart. The game still fires its own itself with
+/// CPH.TriggerCodeEvent where its rounds end; those of UiWindow.StandardTriggers the block fires.</summary>
 public static class UiTriggers
 {
     /// <summary>The name a Fire button asks under, followed by the trigger's code.</summary>
@@ -1357,6 +1432,30 @@ public static class UiTriggers
                 return "fired";
             }
         return "unknown";
+    }
+
+    /// <summary>Whether the window declares a standard trigger for that moment.</summary>
+    internal static bool HasStandard(string on) => StandardCode(on) != null;
+
+    private static string StandardCode(string on)
+    {
+        if (UiSchema.Window != null)
+            foreach (var item in UiSchema.Window.TriggerList)
+                if ((string)item["on"] == on) return (string)item["code"];
+        return null;
+    }
+
+    /// <summary>Fires the window's standard trigger for a moment ("saved", "update", "adBreak", "adBreakEnd"), where it
+    /// declares one, with the arguments as name, value, name, value. The listening action gets these alone, not what
+    /// the running action holds (a save's request carries the settings). One that fails goes to the log.</summary>
+    internal static void FireStandard(IInlineInvokeProxy CPH, string on, params object[] args)
+    {
+        string code = StandardCode(on);
+        if (code == null) return;
+        var values = new System.Collections.Generic.Dictionary<string, object>();
+        for (int i = 0; i + 1 < args.Length; i += 2) values[(string)args[i]] = args[i + 1] ?? "";
+        try { CPH.TriggerCodeEvent(code, values); }
+        catch (System.Exception ex) { CPH.LogError("The custom trigger " + code + " could not be fired: " + ex.Message); }
     }
 
     /// <summary>A sample as the argument it stands for: a whole number, true or false, otherwise its text ("" for none).</summary>
@@ -1409,6 +1508,21 @@ public static class UiAdBreak
                 lock (Gate) { if (mine != _generation) return; }
                 try { ended(); } catch (System.Exception) { }
             });
+        return seconds;
+    }
+
+    /// <summary>Begin, which also fires the window's Ad Break Started and, with the end, Ad Break Ended
+    /// (UiWindow.StandardTriggers with adBreaks: true), both with adLength. <paramref name="ended"/> runs before the
+    /// second one.</summary>
+    public static int Begin(IInlineInvokeProxy CPH, System.Collections.Generic.IDictionary<string, object> args, System.Action ended = null)
+    {
+        int length = Number(args, "adLength");
+        int seconds = Begin(args, () =>
+        {
+            try { if (ended != null) ended(); }
+            finally { UiTriggers.FireStandard(CPH, "adBreakEnd", "adLength", length); }
+        });
+        if (seconds > 0) UiTriggers.FireStandard(CPH, "adBreak", "adLength", seconds);
         return seconds;
     }
 

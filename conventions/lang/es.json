@@ -245,7 +245,11 @@
     "Source": "Fuente",
     "Reason": "Motivo",
     "Word or line": "Palabra o verso",
-    "Rhymes / answers": "Rimas / respuestas"
+    "Rhymes / answers": "Rimas / respuestas",
+    "The settings were saved in the settings window.": "Los ajustes se guardaron en la ventana de ajustes.",
+    "A newer version is out. Fires once per Streamer.bot start.": "Hay una versión más nueva. Se dispara una vez por cada inicio de Streamer.bot.",
+    "A Twitch ad break started.": "Empezó una pausa publicitaria en Twitch.",
+    "The ad break's length has passed.": "Ha pasado la duración de la pausa publicitaria."
   },
   "ui": {
     "title.settings": " – Ajustes",
