@@ -6,6 +6,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace UIFramework;
@@ -37,7 +38,8 @@ internal static class ScreenReader
 
 /// <summary>A border that works as a button: a click, Enter or Space runs <see cref="Pressed"/>, Tab reaches it,
 /// and a screen reader meets a button named by the border's name or else by the text it holds. For a pill that
-/// opens something, a colour to pick. A plain Border with a click has no place in UI Automation and no key.</summary>
+/// opens something, a colour to pick. A plain Border with a click has no place in UI Automation and no key. It
+/// answers the mouse as a button does: shaded under it, a little faded while pressed.</summary>
 internal sealed class Pressable : Border
 {
     internal Action Pressed;
@@ -48,9 +50,45 @@ internal sealed class Pressable : Border
         Cursor = Cursors.Hand;
     }
 
+    /// <summary>What lies over a background under the mouse: a tenth of black, or of white where the background is too
+    /// dark for that to show. The text on it stays readable either way.</summary>
+    internal static Color Shade(Color background)
+    {
+        Color over = Colours.Luminance(background) < 0.1 ? Colors.White : Colors.Black;
+        return Color.FromArgb(26, over.R, over.G, over.B);
+    }
+
+    // Drawn over the background, not set as one: a pill's colours change while the mouse is on it.
+    protected override void OnRender(DrawingContext dc)
+    {
+        base.OnRender(dc);
+        if (IsMouseOver && Background is SolidColorBrush { Color: Color background })
+            dc.DrawRoundedRectangle(new SolidColorBrush(Shade(background)), null, new Rect(RenderSize), CornerRadius.TopLeft, CornerRadius.TopLeft);
+    }
+
+    protected override void OnMouseEnter(MouseEventArgs e)
+    {
+        base.OnMouseEnter(e);
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        Opacity = 1.0;
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        Opacity = 0.8;
+    }
+
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
+        Opacity = 1.0;
         Pressed?.Invoke();
     }
 

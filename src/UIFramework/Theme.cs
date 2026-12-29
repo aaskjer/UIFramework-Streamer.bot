@@ -95,8 +95,22 @@ public static class Theme
         : (IsDark ? Color.FromRgb(30, 58, 95) : Color.FromRgb(219, 234, 254));
     /// <summary>The fill of a primary button: the user's accent, or the same blue in both themes.</summary>
     public static Color Primary => AccentOverride ?? Color.FromRgb(37, 99, 235);
-    /// <summary><see cref="Primary"/> under the mouse, a little darker.</summary>
-    public static Color PrimaryHover => AccentOverride.HasValue ? Colours.Darken(AccentOverride.Value, 0.12) : Color.FromRgb(29, 78, 216);
+    /// <summary><see cref="Primary"/> under the mouse, a little darker; a little lighter where black text on it would
+    /// get hard to read.</summary>
+    public static Color PrimaryHover
+    {
+        get
+        {
+            if (!AccentOverride.HasValue)
+                return Color.FromRgb(29, 78, 216);
+            Color darker = Colours.Darken(AccentOverride.Value, 0.12);
+            return Colours.TextOn(darker) == OnPrimary ? darker : Colours.Lighten(AccentOverride.Value, 0.12);
+        }
+    }
+    /// <summary>Text on <see cref="Primary"/>: white, or black on a light accent.</summary>
+    public static Color OnPrimary => Colours.TextOn(Primary);
+    /// <summary>A symbol on <see cref="Accent"/> (the tick of a check box): white, or black on a light accent.</summary>
+    public static Color OnAccent => Colours.TextOn(Accent);
     /// <summary>The track of a switch that is off.</summary>
     public static Color ToggleOff => IsDark ? Color.FromRgb(98, 98, 98) : Color.FromRgb(189, 189, 189);
     /// <summary>The pale green behind a success pill.</summary>
@@ -294,6 +308,26 @@ public static class Colours
             (byte)Math.Round(a.R + (b.R - a.R) * towardsB),
             (byte)Math.Round(a.G + (b.G - a.G) * towardsB),
             (byte)Math.Round(a.B + (b.B - a.B) * towardsB));
+    }
+
+    /// <summary>How bright a colour looks, from 0 (black) to 1 (white): the relative luminance WCAG measures contrast
+    /// with. Alpha is ignored.</summary>
+    public static double Luminance(Color c)
+    {
+        static double Linear(byte channel)
+        {
+            double v = channel / 255.0;
+            return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
+    }
+
+    /// <summary>Black or white, whichever reads better on <paramref name="background"/>. The contrast is at least 4.5
+    /// to 1 on any colour.</summary>
+    public static Color TextOn(Color background)
+    {
+        double bright = Luminance(background);
+        return 1.05 / (bright + 0.05) >= (bright + 0.05) / 0.05 ? Colors.White : Colors.Black;
     }
 
     /// <summary>The colour mixed towards white by <paramref name="amount"/>, from 0 to 1.</summary>

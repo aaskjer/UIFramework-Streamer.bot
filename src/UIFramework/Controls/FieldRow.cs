@@ -18,7 +18,7 @@ namespace UIFramework;
 /// </summary>
 public sealed class FieldRow : Grid
 {
-    private const double Gap = 8, LineGap = 6;
+    private const double Gap = 8;
     private readonly double[] _weights;
     private readonly FrameworkElement[] _cells;
     private readonly Func<FrameworkElement, FrameworkElement> _sizedBy;
@@ -29,8 +29,8 @@ public sealed class FieldRow : Grid
         public readonly List<int[]> Lines = [];
         // Per cell.
         public double[] Widths;
-        // Per line.
-        public double[] Heights;
+        // Per line; the gap is the room over it.
+        public double[] Heights, Gaps;
     }
 
     /// <param name="weights">Per cell, its share of the width; 0: as wide as its field.</param>
@@ -57,6 +57,19 @@ public sealed class FieldRow : Grid
             return 0;
         return _placed.Lines.FindIndex(l => l.Contains(index));
     }
+
+    /// <summary>The empty room the measured row has at its upper edge, or at its lower one: the least of the cells on
+    /// that line.</summary>
+    internal double Room(bool below)
+    {
+        if (_placed == null)
+            return 0;
+        int line = below ? Array.FindLastIndex(_placed.Heights, h => h > 0) : Array.FindIndex(_placed.Heights, h => h > 0);
+        return line < 0 ? 0 : Room(_placed.Lines[line], below);
+    }
+
+    private double Room(int[] line, bool below) =>
+        line.Select(i => _cells[i]).Where(FieldStack.Shows).Select(cell => FieldStack.Room(cell, below)).DefaultIfEmpty(0).Min();
 
     /// <summary>Puts the cells on as few lines as their fields' natural widths allow in the width on offer, and
     /// measures each for the width it gets there.</summary>
@@ -103,7 +116,9 @@ public sealed class FieldRow : Grid
         // Alike cells on more than one line all get the width of a cell on a full line.
         int slots = placed.Lines.Count > 1 && placed.Lines.All(l => l.All(i => _weights[i] > 0)) ? placed.Lines.Max(l => l.Length) : 0;
         placed.Heights = new double[placed.Lines.Count];
+        placed.Gaps = new double[placed.Lines.Count];
         double used = 0, height = 0;
+        int[] above = null;
         for (int l = 0; l < placed.Lines.Count; l++)
         {
             int[] cells = placed.Lines[l];
@@ -118,9 +133,14 @@ public sealed class FieldRow : Grid
             lineWidth += Gap * (cells.Length - 1);
             used = Math.Max(used, lineWidth);
             placed.Heights[l] = lineHeight;
-            if (lineHeight > 0 && height > 0)
-                height += LineGap;
-            height += lineHeight;
+            if (lineHeight > 0)
+            {
+                // Apart as rows of their own would be.
+                if (above != null)
+                    placed.Gaps[l] = FieldStack.Missing(Room(above, true), Room(cells, false));
+                above = cells;
+            }
+            height += placed.Gaps[l] + lineHeight;
         }
         _placed = placed;
         return new Size(double.IsInfinity(width) ? used : Math.Min(used, width), height);
@@ -142,8 +162,7 @@ public sealed class FieldRow : Grid
             double[] widths = (double[])placed.Widths.Clone();
             if (!double.IsInfinity(final.Width))
                 Share(cells, AutoWidths(placed, cells), final.Width, slots, widths);
-            if (placed.Heights[l] > 0 && y > 0)
-                y += LineGap;
+            y += placed.Gaps[l];
             double x = 0;
             foreach (int i in cells)
             {

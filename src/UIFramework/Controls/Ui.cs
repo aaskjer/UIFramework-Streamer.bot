@@ -104,6 +104,9 @@ public static class Ui
     internal static FrameworkElement ControlOf(FrameworkElement field) =>
         field != null && LabeledControls.TryGetValue(field, out FrameworkElement control) ? control : field;
 
+    /// <summary>Whether an element is a field made with <see cref="Labeled"/>.</summary>
+    internal static bool IsLabeled(FrameworkElement field) => LabeledControls.TryGetValue(field, out _);
+
     /// <summary>Drops a switch down by the height of the labels beside it, so a Row of fields and switches
     /// lines up along one baseline instead of stepping.</summary>
     public static FrameworkElement Held(FrameworkElement control)
@@ -133,6 +136,7 @@ public static class Ui
     public static Grid Columns(FrameworkElement[] cells, double least = 180, double gap = 16)
     {
         var grid = new Grid();
+        FieldStack.MarkColumns(grid);
         foreach (FrameworkElement cell in cells)
             grid.Children.Add(cell);
         bool? stacked = null;
@@ -398,11 +402,11 @@ public static class Ui
             MinWidth = 64,
             Margin = new Thickness(6, 0, 0, 0),
             Cursor = Cursors.Hand,
-            Foreground = primary ? Brushes.White : Theme.LabelFg,
+            Foreground = primary ? new SolidColorBrush(Theme.OnPrimary) : Theme.LabelFg,
             FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal,
             Template = primary
-                ? ButtonTemplate(Theme.Primary, Theme.PrimaryHover, Theme.Primary, 6, new Thickness(14, 0, 14, 0))
-                : ButtonTemplate(Colors.Transparent, Theme.Hover, Theme.LineStrong, 6, new Thickness(12, 0, 12, 0))
+                ? ButtonTemplate(Theme.Primary, Theme.PrimaryHover, Theme.Primary, ControlRadius, new Thickness(14, 0, 14, 0))
+                : ButtonTemplate(Colors.Transparent, Theme.Hover, Theme.LineStrong, ControlRadius, new Thickness(12, 0, 12, 0))
         };
     }
 
@@ -419,7 +423,7 @@ public static class Ui
             Cursor = Cursors.Hand,
             ToolTip = tooltip,
             Foreground = Theme.SubFg,
-            Template = ButtonTemplate(Colors.Transparent, Theme.Hover, Theme.LineStrong, 6, new Thickness(0))
+            Template = ButtonTemplate(Colors.Transparent, Theme.Hover, Theme.LineStrong, ControlRadius, new Thickness(0))
         };
         if (font != null)
             button.FontFamily = font;
@@ -442,15 +446,17 @@ public static class Ui
             Cursor = Cursors.Hand,
             Foreground = Theme.LabelFg,
             ToolTip = tooltip,
-            Template = ButtonTemplate(Colors.Transparent, Theme.Hover, Theme.LineStrong, 5, new Thickness(8, 0, 8, 0))
+            Template = ButtonTemplate(Colors.Transparent, Theme.Hover, Theme.LineStrong, ControlRadius, new Thickness(8, 0, 8, 0))
         };
         AutomationProperties.SetName(chip, Text.T("field.insert", text));
         return chip;
     }
 
-    /// <summary>The theme's input colours on a text box: background, text, border and cursor.</summary>
+    /// <summary>The theme's look on a text box: its colours (background, text, border and cursor) and the rounded frame
+    /// of <see cref="InputTemplate"/>.</summary>
     public static void StyleColors(TextBox box)
     {
+        box.Template = InputTemplate(typeof(TextBox));
         box.Background = new SolidColorBrush(Theme.InputBg);
         box.Foreground = new SolidColorBrush(Theme.InputFg);
         box.BorderBrush = new SolidColorBrush(Theme.InputBorder);
@@ -469,6 +475,7 @@ public static class Ui
     /// <summary>The same look for a PasswordBox, the masked field's front.</summary>
     public static void StyleInput(PasswordBox box)
     {
+        box.Template = InputTemplate(typeof(PasswordBox));
         box.Background = new SolidColorBrush(Theme.InputBg);
         box.Foreground = new SolidColorBrush(Theme.InputFg);
         box.BorderBrush = new SolidColorBrush(Theme.InputBorder);
@@ -647,8 +654,58 @@ public static class Ui
 
     // ---- Templates ----------------------------------------------------------------------------------
 
-    /// <summary>A button's look: a rounded face with a border, <paramref name="hover"/> under the mouse and a little
-    /// faded while pressed.</summary>
+    /// <summary>The corners of everything the user clicks or types into: buttons, boxes, dropdowns and their
+    /// lists.</summary>
+    internal const double ControlRadius = 4;
+
+    /// <summary>How much of a control is left while it is disabled.</summary>
+    internal const double DisabledOpacity = 0.5;
+
+    /// <summary>Set on an element that is faded as a whole (a field its <c>requires</c> greys out): the disabled
+    /// controls in it do not fade once more, or they could hardly be seen.</summary>
+    internal static readonly DependencyProperty FadedProperty = DependencyProperty.RegisterAttached("Faded", typeof(bool), typeof(Ui),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    /// <summary>Fades <paramref name="part"/> of a template while its control is disabled.</summary>
+    private static void FadeWhileDisabled(ControlTemplate template, string part)
+    {
+        var disabled = new MultiTrigger();
+        disabled.Conditions.Add(new System.Windows.Condition(UIElement.IsEnabledProperty, false));
+        disabled.Conditions.Add(new System.Windows.Condition(FadedProperty, false));
+        disabled.Setters.Add(new Setter(UIElement.OpacityProperty, DisabledOpacity, part));
+        template.Triggers.Add(disabled);
+    }
+
+    /// <summary>A text box's look, or a PasswordBox's: a rounded frame in the box's own colours, its border in the accent
+    /// under the mouse and while the box is typed in, faded while it is disabled.</summary>
+    internal static ControlTemplate InputTemplate(Type box)
+    {
+        var face = new FrameworkElementFactory(typeof(Border), "Face");
+        face.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        face.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        face.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+        face.SetValue(Border.CornerRadiusProperty, new CornerRadius(ControlRadius));
+        face.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
+        // The name WPF puts the text into. A pixel off the edges a scrollbar reaches, or its corners cover the frame's.
+        var text = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
+        text.SetValue(UIElement.FocusableProperty, false);
+        text.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        text.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        text.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 1, 1, 1));
+        face.AppendChild(text);
+        var template = new ControlTemplate(box) { VisualTree = face };
+        foreach (DependencyProperty state in new[] { UIElement.IsMouseOverProperty, UIElement.IsKeyboardFocusedProperty })
+        {
+            var lit = new Trigger { Property = state, Value = true };
+            lit.Setters.Add(new Setter(Border.BorderBrushProperty, new SolidColorBrush(Theme.Accent), "Face"));
+            template.Triggers.Add(lit);
+        }
+        FadeWhileDisabled(template, "Face");
+        return template;
+    }
+
+    /// <summary>A button's look: a rounded face with a border, <paramref name="hover"/> under the mouse, a little
+    /// faded while pressed and half faded while disabled.</summary>
     public static ControlTemplate ButtonTemplate(Color background, Color hover, Color border, double radius, Thickness padding)
     {
         var face = new FrameworkElementFactory(typeof(Border), "Face");
@@ -668,6 +725,7 @@ public static class Ui
         pressed.Setters.Add(new Setter(UIElement.OpacityProperty, 0.8, "Face"));
         template.Triggers.Add(over);
         template.Triggers.Add(pressed);
+        FadeWhileDisabled(template, "Face");
         return template;
     }
 
@@ -711,7 +769,8 @@ public static class Ui
     }
 
     /// <summary>A check box in the theme's colours, for one of several choices (a multi field): a small square that
-    /// fills with the accent and shows a tick, the label beside it, wrapping in the width that is left.</summary>
+    /// fills with the accent and shows a tick, the label beside it, wrapping in the width that is left. Without a label
+    /// it is the square alone.</summary>
     public static ControlTemplate CheckTemplate()
     {
         var box = new FrameworkElementFactory(typeof(Border), "Box");
@@ -724,17 +783,17 @@ public static class Ui
         box.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         var tick = new FrameworkElementFactory(typeof(System.Windows.Shapes.Path), "Tick");
         tick.SetValue(System.Windows.Shapes.Path.DataProperty, Geometry.Parse("M 3,7.5 L 6,10.5 L 11,4"));
-        tick.SetValue(System.Windows.Shapes.Shape.StrokeProperty, Brushes.White);
+        tick.SetValue(System.Windows.Shapes.Shape.StrokeProperty, new SolidColorBrush(Theme.OnAccent));
         tick.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 1.8);
         tick.SetValue(System.Windows.Shapes.Shape.StrokeStartLineCapProperty, PenLineCap.Round);
         tick.SetValue(System.Windows.Shapes.Shape.StrokeEndLineCapProperty, PenLineCap.Round);
         tick.SetValue(System.Windows.Shapes.Shape.StrokeLineJoinProperty, PenLineJoin.Round);
         tick.SetValue(UIElement.VisibilityProperty, Visibility.Collapsed);
         box.AppendChild(tick);
-        var content = new FrameworkElementFactory(typeof(ContentPresenter));
+        var content = new FrameworkElementFactory(typeof(ContentPresenter), "Label");
         content.SetValue(FrameworkElement.MarginProperty, new Thickness(7, 0, 0, 0));
         content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        var root = new FrameworkElementFactory(typeof(DockPanel));
+        var root = new FrameworkElementFactory(typeof(DockPanel), "Root");
         root.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
         box.SetValue(DockPanel.DockProperty, Dock.Left);
         root.AppendChild(box);
@@ -746,8 +805,12 @@ public static class Ui
         on.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Theme.Accent), "Box"));
         on.Setters.Add(new Setter(Border.BorderBrushProperty, new SolidColorBrush(Theme.Accent), "Box"));
         on.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible, "Tick"));
+        var alone = new Trigger { Property = ContentControl.HasContentProperty, Value = false };
+        alone.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed, "Label"));
         template.Triggers.Add(over);
         template.Triggers.Add(on);
+        template.Triggers.Add(alone);
+        FadeWhileDisabled(template, "Root");
         return template;
     }
 
@@ -907,7 +970,7 @@ public static class Ui
         face.SetValue(Border.BackgroundProperty, new SolidColorBrush(Theme.InputBg));
         face.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Theme.InputBorder));
         face.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        face.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+        face.SetValue(Border.CornerRadiusProperty, new CornerRadius(ControlRadius));
         var chevron = new FrameworkElementFactory(typeof(TextBlock));
         chevron.SetValue(TextBlock.TextProperty, Icons.ChevronDown);
         chevron.SetValue(TextBlock.FontFamilyProperty, Icons.Font);
@@ -944,6 +1007,7 @@ public static class Ui
         drop.SetValue(Border.BackgroundProperty, new SolidColorBrush(Theme.PopupBg));
         drop.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Theme.LineStrong));
         drop.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        drop.SetValue(Border.CornerRadiusProperty, new CornerRadius(ControlRadius));
         drop.SetValue(Border.PaddingProperty, new Thickness(0, 3, 0, 3));
         drop.SetBinding(FrameworkElement.MinWidthProperty, new Binding("ActualWidth") { RelativeSource = RelativeSource.TemplatedParent });
         drop.SetBinding(FrameworkElement.MaxHeightProperty, new Binding("MaxDropDownHeight") { RelativeSource = RelativeSource.TemplatedParent });
@@ -986,7 +1050,8 @@ public static class Ui
         grid.CellStyle = cell;
     }
 
-    /// <summary>A grid's column headers in the theme's colours: small grey text over a line.</summary>
+    /// <summary>A grid's column headers in the theme's colours: small grey text over a line. A title too long for its
+    /// column ends in an ellipsis and has the whole of it in its tooltip.</summary>
     public static Style HeaderStyle()
     {
         var headerStyle = new Style(typeof(DataGridColumnHeader));
@@ -996,6 +1061,34 @@ public static class Ui
         headerStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 5, 6, 5)));
         headerStyle.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(Theme.Line)));
         headerStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0, 0, 0, 1)));
+        headerStyle.Setters.Add(new Setter(ContentControl.ContentTemplateSelectorProperty, new HeaderTitle()));
         return headerStyle;
+    }
+
+    /// <summary>Draws a column's title that is text. A header a host made of something else stays what it is.</summary>
+    private sealed class HeaderTitle : DataTemplateSelector
+    {
+        private readonly DataTemplate _title;
+
+        public HeaderTitle()
+        {
+            var title = new FrameworkElementFactory(typeof(TextBlock));
+            title.SetBinding(TextBlock.TextProperty, new Binding());
+            title.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            title.AddHandler(FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler(TellCut));
+            _title = new DataTemplate { VisualTree = title };
+        }
+
+        public override DataTemplate SelectTemplate(object item, DependencyObject container) =>
+            item is string ? _title : base.SelectTemplate(item, container);
+
+        // Only a title that is cut gets the tooltip: over any other, the table's own help still shows.
+        private static void TellCut(object sender, SizeChangedEventArgs e)
+        {
+            var title = (TextBlock)sender;
+            var whole = new TextBlock { Text = title.Text, FontFamily = title.FontFamily, FontSize = title.FontSize, FontWeight = title.FontWeight, FontStyle = title.FontStyle, FontStretch = title.FontStretch };
+            whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            title.ToolTip = whole.DesiredSize.Width > title.ActualWidth + 0.5 ? title.Text : null;
+        }
     }
 }

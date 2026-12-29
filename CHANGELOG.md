@@ -9,9 +9,9 @@ settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and 
 
 ## [3.9.0] - 2026-12-29
 
-A project can limit or fix the window's width, the window opens where it was closed, and switches with a long label stay
-two to a line. The settings action stays 1.1.0. The host block's `UiWindow` takes `minWidth`, `maxWidth` and `fixedWidth`;
-a project refreshes it only to declare one of them.
+A project can limit or fix the window's width, the window opens where it was closed, switches with a long label stay two to
+a line, and fields, buttons and tables are easier to read. The settings action stays 1.1.0. The host block's `UiWindow`
+takes `minWidth`, `maxWidth` and `fixedWidth`; a project refreshes it only to declare one of them.
 
 ### Added
 
@@ -23,8 +23,23 @@ a project refreshes it only to declare one of them.
   would reach past the monitors it is moved back onto them, and where no monitor shows it any more it opens in the
   middle of the screen. The layout file keeps it in `window.left` and `window.top`.
 
+### Changed
+
+- **Room between the fields.** Fields stand 8 pixels apart, and a page that starts without a heading has 12 above its first
+  field. Until now a label touched the box above it. Pages a host builds in code on `Ui.PageStack` get it for their labelled
+  fields too.
+- **One corner for all.** Buttons, text boxes, dropdowns and their lists have corners of 4 pixels; it was 6, 2 or none. A text
+  box shows the accent colour under the mouse and while it is typed in, not Windows' blue.
+- **Pills that can be clicked** (an update, the framework's version) and the colour picker's presets answer the mouse as
+  buttons do.
+
 ### Fixed
 
+- **Disabled buttons looked like enabled ones.** They are faded now, *Remove row* without a selected row for one.
+- **White text on a light accent.** *Save* on a yellow accent could hardly be read. Its text, and the tick in a check box, is
+  black or white now, whichever reads better.
+- **Table titles were cut off.** One too long for its column ends in an ellipsis and has the whole title in its tooltip.
+- **The check boxes in tables** were Windows' own; they look like the window's others now.
 - **A long label took the whole line.** A switch whose label did not fit into half the width went on a line of its own
   and left the other half empty. The label now wraps, and the next switch stands beside it. Below 120 pixels for the
   label, or where its longest word needs more, each switch still gets its own line.
