@@ -269,6 +269,78 @@ namespace UIFramework.Tests
             Assert.Contains(lines, l => l.Contains("releases/tag/v13.2.0"));
         }
 
+        // ---- The project's own Update Available trigger ----
+
+        [Fact]
+        public void A_project_hears_of_its_own_release_once_per_run_whoever_delivers_the_notice()
+        {
+            Assert.Null(UpdateNotices.OwnUpdateJson("hangman"));       // a project this run does not know
+            Hangman();
+            Trivia();
+            _now = _now.AddSeconds(30);
+            Assert.NotNull(Trivia());                                  // Trivia delivers the notice
+
+            var update = JObject.Parse(UpdateNotices.OwnUpdateJson("hangman"));
+            Assert.Equal("Hangman Game", (string)update["project"]);
+            Assert.Equal("v13.2.0", (string)update["version"]);
+            Assert.Equal("v13.1.1", (string)update["installed"]);
+            Assert.True((bool)update["prerelease"]);
+            Assert.Equal("https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0", (string)update["url"]);
+            Assert.Null(UpdateNotices.OwnUpdateJson("trivia"));        // runs its newest release
+
+            Assert.Null(UpdateNotices.OwnUpdateJson("hangman"));       // told already, also after the window opened
+            UpdateNotices.Register("hangman", "Hangman Game", "v13.1.1", "aaskjer/Hangman-Game", Settings("hangman"), "1.1.0");
+            Assert.Null(UpdateNotices.OwnUpdateJson("hangman"));
+
+            _session = "run-2";
+            Hangman();
+            Assert.NotNull(UpdateNotices.OwnUpdateJson("hangman"));
+        }
+
+        [Fact]
+        public void No_own_update_with_the_notices_off_offline_or_when_only_a_pre_release_is_out()
+        {
+            string off = Settings("hangman", "{ \"updateNotices\": false }");
+            UpdateNotices.DueJson("hangman", "Hangman Game", "v13.1.1", "aaskjer/Hangman-Game", off, null);
+            Assert.Null(UpdateNotices.OwnUpdateJson("hangman"));
+
+            _session = "run-2";
+            File.Delete(Path.Combine(_folder, "hangman", LayoutFile.FileName));
+            Assert.True(LoaderSettings.SetStableOnly(true));           // the newest stable one is older than the one running
+            Hangman();
+            Assert.Null(UpdateNotices.OwnUpdateJson("hangman"));
+
+            _session = "run-3";
+            UpdateNotices.Fetch = url => throw new InvalidOperationException("offline");
+            Trivia();
+            Assert.Null(UpdateNotices.OwnUpdateJson("trivia"));
+        }
+
+        [Fact]
+        public void From_Init_the_host_block_fires_the_project_s_update_trigger()
+        {
+            UpdateNotices.Delay = TimeSpan.Zero;
+            var window = new UiWindow("Hangman Game", releases: "aaskjer/Hangman-Game").StandardTriggers("Hangman", "hm");
+            StandardTriggerTests.WithWindow(window, () =>
+            {
+                var cph = new FakeCph { Twitch = new object() };
+                typeof(UiUpdateNotice).GetField("_started", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, false);
+                typeof(UiUpdateNotice).GetField("_connectTries", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, 1);
+                UiUpdateNotice.Startup(cph, "Hangman", "hangman", "v13.1.1", Settings("hangman"));
+                for (int i = 0; i < 200 && cph.FiredCount == 0; i++)
+                    Thread.Sleep(50);
+
+                var fired = Assert.Single(cph.FiredWith);
+                Assert.Equal("hm_onUpdateAvailable", fired.Key);
+                Assert.Equal("Hangman Game", fired.Value["updateProject"]);
+                Assert.Equal("v13.2.0", fired.Value["updateVersion"]);
+                Assert.Equal("v13.1.1", fired.Value["updateInstalled"]);
+                Assert.Equal(true, fired.Value["updatePrerelease"]);
+                Assert.Equal("https://github.com/aaskjer/Hangman-Game/releases/tag/v13.2.0", fired.Value["updateUrl"]);
+                Assert.Single(cph.Sent);                               // the notice itself went out as before
+            });
+        }
+
         private static FakeCph Started(FakeCph cph, string settings)
         {
             typeof(UiUpdateNotice).GetField("_started", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, false);

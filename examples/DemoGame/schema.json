@@ -167,6 +167,24 @@
         "title": "Have fun",
         "text": "Save, then type !roll in your chat. The highest side of the die wins the points."
       }
+    ],
+    "triggers": [
+      {
+        "name": "Demo: Settings Saved",
+        "code": "demo_onSettingsSaved",
+        "what": "The settings were saved in the settings window.",
+        "args": [
+          {
+            "name": "settingsProject",
+            "text": "Demo Game"
+          },
+          {
+            "name": "settingsFile",
+            "text": "Demo Game/settings.json"
+          }
+        ],
+        "on": "saved"
+      }
     ]
   }
 }

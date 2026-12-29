@@ -79,7 +79,8 @@ first use, checked against its published SHA-256, and offers new releases when t
   (`UiTimer`, `UiLive`, `UiAdBreak`); the settings and their Automation page come from the conventions.
 - 🧩 **Triggers and methods for a streamer's own actions.** A project declares its custom triggers and its
   methods for *Execute C# Method* once; the Help page lists them with their arguments, and a button fires a
-  trigger with sample values.
+  trigger with sample values. UIFramework brings four of its own: settings saved, update available, ad break
+  started and ended.
 - 📜 **Log, help and about pages.** A filterable log reader for the project's log files, a help page from your
   notes and commands, an about page with what the project does, its credits as a table, sections of your own (a
   points system, how to support you) and your links. Mistakes in the schema sit behind a red **i** in the header.
