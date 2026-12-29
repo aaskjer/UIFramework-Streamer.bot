@@ -243,7 +243,7 @@ public sealed class PageTabs : DockPanel
             Cursor = Cursors.Hand,
             Foreground = Theme.LabelFg,
             VerticalAlignment = VerticalAlignment.Center,
-            Template = Ui.ButtonTemplate(Colors.Transparent, Theme.Hover, Theme.LineStrong, 6, new Thickness(10, 0, 10, 0)),
+            Template = Ui.ButtonTemplate(Colors.Transparent, Theme.Hover, Theme.LineStrong, Ui.ControlRadius, new Thickness(10, 0, 10, 0)),
             ToolTip = string.IsNullOrWhiteSpace(preview.Help) ? Text.T("preview.tip") : preview.Help
         };
         AutomationProperties.SetName(button, preview.Title);

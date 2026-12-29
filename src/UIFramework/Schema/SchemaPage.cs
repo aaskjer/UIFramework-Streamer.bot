@@ -151,7 +151,7 @@ public static class SchemaPage
         // Help and About scroll as a whole, the fields with them.
         if ((pageId == "help" || pageId == "about") && inner is ScrollViewer all && StackOf(all) is StackPanel page)
         {
-            var part = new StackPanel();
+            var part = new FieldStack();
             FillInto(ctx, part, settings);
             page.Children.Insert(0, part);
             if (ctx.Customizing && pageId != Resolve.AboutId)
@@ -414,6 +414,18 @@ public static class SchemaPage
         FrameworkElement heading = null;
         var sectionFields = new List<FrameworkElement>();
 
+        void Add(FrameworkElement line)
+        {
+            FieldStack.MarkField(line);
+            into.Children.Add(line);
+        }
+        // What goes with the row above it.
+        void AddUnder(FrameworkElement line)
+        {
+            FieldStack.MarkUnder(line);
+            into.Children.Add(line);
+        }
+
         void Flush()
         {
             if (row.Count == 0)
@@ -421,7 +433,7 @@ public static class SchemaPage
             // The last number of a longer run keeps its share of the width, as the numbers above it have, and a
             // field of half the width its half.
             if (row.Count == 1 && rowKind != "bool" && rowKind != "number" && !IsHalf(rowKind))
-                into.Children.Add(row[0]);
+                Add(row[0]);
             else
             {
                 var cells = row.ToList();
@@ -460,11 +472,11 @@ public static class SchemaPage
                             }
                         }
                     }
-                into.Children.Add(Ui.Row(weights, cells.ToArray(), c => Ui.ControlOf(Core(c))));
+                Add(Ui.Row(weights, cells.ToArray(), c => Ui.ControlOf(Core(c))));
                 foreach (FrameworkElement line in lines)
-                    into.Children.Add(line);
+                    AddUnder(line);
                 foreach (FrameworkElement box in answers)
-                    into.Children.Add(box);
+                    AddUnder(box);
             }
             row.Clear();
             rowKind = null;
@@ -517,7 +529,7 @@ public static class SchemaPage
             }
             bool framed = wrap != null && run.Title != null;
             bool own = run.Columns > 1 || framed;
-            into = own ? new StackPanel() : (Panel)page;
+            into = own ? new FieldStack() : (Panel)page;
             heading = null;
             sectionFields.Clear();
             if (run.Title != null)
@@ -1069,7 +1081,8 @@ public static class SchemaPage
     public static void Grey(UIElement field, bool grey)
     {
         field.IsEnabled = !grey;
-        field.Opacity = grey ? 0.5 : 1.0;
+        field.SetValue(Ui.FadedProperty, grey);
+        field.Opacity = grey ? Ui.DisabledOpacity : 1.0;
     }
 
     /// <summary>The columns with their labels in the window's language: a declared label the conventions or the

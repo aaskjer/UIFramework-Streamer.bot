@@ -241,7 +241,7 @@ public sealed class Shell
         Size? kept = Capture == null ? layout?.WindowSize : null;
         if (kept is not Size size)
             return new Size(spec.Width, spec.Height);
-        return new Size(Math.Max(spec.MinWidth, Math.Min(size.Width, screen.Width)), Math.Max(spec.MinHeight, Math.Min(size.Height, screen.Height)));
+        return new Size(Math.Max(spec.MinWidth, Math.Min(size.Width, Math.Min(screen.Width, spec.MaxWidth))), Math.Max(spec.MinHeight, Math.Min(size.Height, screen.Height)));
     }
 
     /// <summary>The room a window has: the work area where there is one screen, all screens together where there
@@ -264,6 +264,22 @@ public sealed class Shell
             return false;
         layout.WindowSize = wanted;
         layout.WindowMaximized = maximized;
+        return true;
+    }
+
+    /// <summary>Puts the place a window closed at into its layout, where it was moved or resized since it opened. One left
+    /// alone keeps what the layout says: a window moved back onto a monitor, or to the middle of the screen, returns to
+    /// its place once the monitor it was on is there again. False where nothing changes.</summary>
+    public static bool KeepPlace(LayoutFile layout, Rect opened, Rect closed)
+    {
+        static bool Same(double a, double b) => Math.Abs(a - b) < 1;
+        if (opened.IsEmpty || closed.IsEmpty
+            || (Same(opened.X, closed.X) && Same(opened.Y, closed.Y) && Same(opened.Width, closed.Width) && Same(opened.Height, closed.Height)))
+            return false;
+        var place = new Point(Math.Round(closed.X), Math.Round(closed.Y));
+        if (layout.WindowPlace == place)
+            return false;
+        layout.WindowPlace = place;
         return true;
     }
 
@@ -404,17 +420,29 @@ public sealed class Shell
             Width = opening.Width,
             Height = opening.Height,
             MinWidth = _spec.MinWidth,
+            MaxWidth = _spec.MaxWidth,
             MinHeight = _spec.MinHeight,
             FontSize = 13,
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
             Background = new SolidColorBrush(Theme.ContentBg),
             Tag = this
         };
-        if (Capture == null && layout.WindowMaximized)
+        // Where it was closed, while a monitor shows it there; else in the middle of the screen.
+        if (Capture == null && WindowPlace.Opening(layout.WindowPlace, opening, WindowPlace.Monitors()) is Point place)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = place.X;
+            window.Top = place.Y;
+        }
+        bool widthLimited = !double.IsPositiveInfinity(_spec.MaxWidth);
+        if (widthLimited)
+            WindowPlace.NoMaximize(window);
+        else if (Capture == null && layout.WindowMaximized)
             window.WindowState = WindowState.Maximized;
         // The size to keep, read while the window still has one: its size before it was made larger or smaller,
         // where it is maximized or minimized.
-        Size closingSize = Size.Empty;
+        Rect openedAt = Rect.Empty, closingAt = Rect.Empty;
+        window.ContentRendered += (s, e) => openedAt = window.RestoreBounds;
         bool closingMaximized = false;
         Ui.WrapToolTips(window);
         lock (Gate)
@@ -1522,6 +1550,9 @@ public sealed class Shell
                 double least = Math.Ceiling(Math.Max(_spec.MinWidth, Math.Max(head, foot) + frame));
                 if (Math.Abs(window.MinWidth - least) > 0.5)
                     window.MinWidth = least;
+                // The buttons and the pills go before the project's largest width.
+                if (widthLimited && Math.Abs(window.MaxWidth - Math.Max(least, _spec.MaxWidth)) > 0.5)
+                    window.MaxWidth = Math.Max(least, _spec.MaxWidth);
             }
             pills.SizeChanged += (s, e) => KeepMinWidth();
             leftButtons.SizeChanged += (s, e) => KeepMinWidth();
@@ -1910,7 +1941,7 @@ public sealed class Shell
 
         window.Closing += (s, e) =>
         {
-            closingSize = window.RestoreBounds.Size;
+            closingAt = window.RestoreBounds;
             closingMaximized = window.WindowState == WindowState.Maximized;
             if (_shuttingDown)
                 return;
@@ -1975,8 +2006,9 @@ public sealed class Shell
             if (rainbow)
                 layout.Rainbow = false;
             // The size it closes with is the size it opens with next time. The preview's screenshots keep none.
-            bool resized = Capture == null && !closingSize.IsEmpty && Keep(_spec, layout, closingSize, closingMaximized);
-            if (rainbow || resized)
+            bool resized = Capture == null && !closingAt.IsEmpty && Keep(_spec, layout, closingAt.Size, closingMaximized);
+            bool moved = Capture == null && KeepPlace(layout, openedAt, closingAt);
+            if (rainbow || resized || moved)
             {
                 try
                 {
@@ -1984,7 +2016,7 @@ public sealed class Shell
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
-                    string lost = string.Join(", ", new[] { rainbow ? "rainbow mode stays on" : null, resized ? "the window's size is not kept" : null }.Where(t => t != null));
+                    string lost = string.Join(", ", new[] { rainbow ? "rainbow mode stays on" : null, resized ? "the window's size is not kept" : null, moved ? "the window's place is not kept" : null }.Where(t => t != null));
                     _log.Warn($"{_spec.LogPrefix} {LayoutFile.FileName} not written ({lost}): {ex.Message}");
                 }
             }

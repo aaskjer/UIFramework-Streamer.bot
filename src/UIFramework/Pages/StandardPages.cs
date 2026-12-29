@@ -125,7 +125,7 @@ public static class StandardPages
         }
         if (switches != null && switches.Count > 0)
         {
-            var mine = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var mine = new FieldStack { Margin = new Thickness(0, 4, 0, 0) };
             SchemaPage.FillInto(ctx, mine, switches);
             foreach (Setting s in switches)
                 if (ctx.Parts.Switches.TryGetValue(s.Key, out CheckBox toggle))

@@ -279,6 +279,30 @@ public sealed class LayoutFile
         }
     }
 
+    /// <summary><c>window.left</c> and <c>window.top</c>: where the window was closed, in whole pixels; left of or
+    /// above the main monitor below 0. Null where the file names none (or only one): the window opens in the middle of
+    /// the screen. Null removes both.</summary>
+    public Point? WindowPlace
+    {
+        get
+        {
+            int? left = Int(Root["window"], "left"), top = Int(Root["window"], "top");
+            return left != null && top != null ? new Point(left.Value, top.Value) : null;
+        }
+        set
+        {
+            if (value is Point place)
+            {
+                WindowObject["left"] = (int)Math.Round(place.X);
+                WindowObject["top"] = (int)Math.Round(place.Y);
+                return;
+            }
+            (Root["window"] as JObject)?.Remove("left");
+            (Root["window"] as JObject)?.Remove("top");
+            PruneWindow();
+        }
+    }
+
     private JObject WindowObject => Root["window"] as JObject ?? (JObject)(Root["window"] = new JObject());
 
     private void PruneWindow()

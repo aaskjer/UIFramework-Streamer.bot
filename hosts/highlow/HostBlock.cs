@@ -409,7 +409,7 @@ public sealed class UiWindow
     public string Title, Releases, Logo, LogPrefix, Language, PlaceholderStyle, Requires;
     public bool Locked;
     public readonly Newtonsoft.Json.Linq.JArray GroupList = new Newtonsoft.Json.Linq.JArray();
-    public double? Width, Height;
+    public double? Width, Height, MinWidth, MaxWidth, FixedWidth;
     public readonly System.Collections.Generic.List<object> PageList = new System.Collections.Generic.List<object>();
     public readonly Newtonsoft.Json.Linq.JObject SampleMap = new Newtonsoft.Json.Linq.JObject(), AnswerMap = new Newtonsoft.Json.Linq.JObject();
     public Newtonsoft.Json.Linq.JObject SenderMap, LogMap, AboutMap, StreamerBotLogMap;
@@ -513,10 +513,10 @@ public sealed class UiWindow
     }
 
     public UiWindow(string title, string releases = null, string logo = null, string logPrefix = null, double? width = null, double? height = null,
-        string placeholderStyle = null, string requires = null)
+        string placeholderStyle = null, string requires = null, double? minWidth = null, double? maxWidth = null, double? fixedWidth = null)
     {
         Title = title; Releases = releases; Logo = logo; LogPrefix = logPrefix; Width = width; Height = height; PlaceholderStyle = placeholderStyle;
-        Requires = requires;
+        Requires = requires; MinWidth = minWidth; MaxWidth = maxWidth; FixedWidth = fixedWidth;
     }
 
     public UiWindow Group(string id, string title, params string[] pages)
@@ -746,6 +746,9 @@ public sealed class UiWindow
         if (GroupList.Count > 0) root["groups"] = GroupList;
         if (Width.HasValue) root["width"] = Width.Value;
         if (Height.HasValue) root["height"] = Height.Value;
+        if (MinWidth.HasValue) root["minWidth"] = MinWidth.Value;
+        if (MaxWidth.HasValue) root["maxWidth"] = MaxWidth.Value;
+        if (FixedWidth.HasValue) root["fixedWidth"] = FixedWidth.Value;
         if (PageList.Count > 0)
         {
             var pages = new Newtonsoft.Json.Linq.JArray();

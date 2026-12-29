@@ -374,7 +374,7 @@ public sealed class UiWindow
     public string Title, Releases, Logo, LogPrefix, Language, PlaceholderStyle, Requires;
     public bool Locked;
     public readonly Newtonsoft.Json.Linq.JArray GroupList = new Newtonsoft.Json.Linq.JArray();
-    public double? Width, Height;
+    public double? Width, Height, MinWidth, MaxWidth, FixedWidth;
     public readonly System.Collections.Generic.List<object> PageList = new System.Collections.Generic.List<object>();
     public readonly Newtonsoft.Json.Linq.JObject SampleMap = new Newtonsoft.Json.Linq.JObject(), AnswerMap = new Newtonsoft.Json.Linq.JObject();
     public Newtonsoft.Json.Linq.JObject SenderMap, LogMap, AboutMap, StreamerBotLogMap;
@@ -511,11 +511,15 @@ public sealed class UiWindow
     /// the chips insert them so, and the chat preview fills them. A single message can say its own (UiSchema.Msg).</param>
     /// <param name="requires">The oldest UIFramework the window works with, "2.1.0": a settings action from stub 0.3.3
     /// on offers the update instead of opening the window with an older one (a secret kept in a global needs it).</param>
+    /// <param name="minWidth">The least width the user can make the window, 560 without it. Never less than its header
+    /// and its footer need.</param>
+    /// <param name="maxWidth">The largest width; the window has no maximize button then.</param>
+    /// <param name="fixedWidth">The one width the window has, instead of the three others: only its height changes.</param>
     public UiWindow(string title, string releases = null, string logo = null, string logPrefix = null, double? width = null, double? height = null,
-        string placeholderStyle = null, string requires = null)
+        string placeholderStyle = null, string requires = null, double? minWidth = null, double? maxWidth = null, double? fixedWidth = null)
     {
         Title = title; Releases = releases; Logo = logo; LogPrefix = logPrefix; Width = width; Height = height; PlaceholderStyle = placeholderStyle;
-        Requires = requires;
+        Requires = requires; MinWidth = minWidth; MaxWidth = maxWidth; FixedWidth = fixedWidth;
     }
 
     /// <summary>A group of pages in the rail, under a heading the user can fold: its id, its title and the ids of
@@ -810,6 +814,9 @@ public sealed class UiWindow
         if (GroupList.Count > 0) root["groups"] = GroupList;
         if (Width.HasValue) root["width"] = Width.Value;
         if (Height.HasValue) root["height"] = Height.Value;
+        if (MinWidth.HasValue) root["minWidth"] = MinWidth.Value;
+        if (MaxWidth.HasValue) root["maxWidth"] = MaxWidth.Value;
+        if (FixedWidth.HasValue) root["fixedWidth"] = FixedWidth.Value;
         if (PageList.Count > 0)
         {
             var pages = new Newtonsoft.Json.Linq.JArray();

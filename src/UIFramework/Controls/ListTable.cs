@@ -381,6 +381,7 @@ public sealed class ListTable
     private static DataGridTemplateColumn SwitchColumn(SettingColumn column)
     {
         var box = new FrameworkElementFactory(typeof(CheckBox));
+        box.SetValue(Control.TemplateProperty, Ui.CheckTemplate());
         box.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
         box.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         box.SetValue(UIElement.IsEnabledProperty, !column.ReadOnly);

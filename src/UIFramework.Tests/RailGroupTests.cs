@@ -327,6 +327,30 @@ namespace UIFramework.Tests
             }
         }
 
+        [Fact]
+        public void ALockedWindowHasNoMenusAndKeepsItsFieldsWhenItIsResized()
+        {
+            string folder = Folder();
+            using (var w = new Opened(SchemaJson(more: @"""locked"": true"), folder))
+            {
+                Assert.True(w.On(() => w.Context.Spec.Locked));
+                Assert.Equal(0, w.On(() => w.Menus()));
+                // Within 1024: Windows makes no window much wider than the screen, and a build agent's has no more.
+                foreach (double width in new[] { 1000.0, 100.0 })
+                {
+                    w.On(() => { w.Window.Width = width; w.Window.Height = 100; });
+                    w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    Assert.Equal(Math.Max(width, w.On(() => w.Window.MinWidth)), w.On(() => w.Window.ActualWidth), 0);
+                    Assert.Equal(w.On(() => w.Window.MinHeight), w.On(() => w.Window.ActualHeight), 0);
+                    Assert.Equal(0, w.On(() => w.Menus()));
+                }
+            }
+            // The size is the user's in a locked window too; nothing else is written.
+            Assert.Equal(new[] { "window" }, LayoutOn(folder).Properties().Select(p => p.Name).Where(n => !n.StartsWith("$") && !n.StartsWith("_")).ToArray());
+            using (var w = new Opened(SchemaJson(), Folder(), customizing: true))
+                Assert.NotEqual(0, w.On(() => w.Menus()));
+        }
+
         // ---- The search --------------------------------------------------------------------------------------
 
         [Fact]
@@ -713,6 +737,9 @@ namespace UIFramework.Tests
 
             public void Key(UIElement element, Key key, RoutedEvent how = null) =>
                 element.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(Window), 0, key) { RoutedEvent = how ?? Keyboard.KeyDownEvent });
+
+            /// <summary>How many elements have a right-click menu of the framework's.</summary>
+            public int Menus() => All(Window).OfType<FrameworkElement>().Count(e => e.ContextMenu != null);
 
             /// <summary>A button by its tooltip, clicked as the mouse would.</summary>
             public void Click(string tip)

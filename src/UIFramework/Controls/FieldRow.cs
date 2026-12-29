@@ -10,15 +10,15 @@ namespace UIFramework;
 /// <summary>
 /// Fields side by side on one line. A cell with a weight of 0 is as wide as its field (a button); the others share
 /// what is left by their weights. When the line is too narrow for a field's control at its natural width (a colour
-/// box with its swatch and picker button, a dropdown's longest choice, a switch's text), the fields go on as many
+/// box with its swatch and picker button, a dropdown's longest choice), the fields go on as many
 /// lines as they need instead of running into each other or out of the window, in the order they had. Cells of the
 /// same weight keep one width then, the same number on every line, so they stay lined up. A label longer than its
-/// cell still ends in an ellipsis: it does not count. Nor does the text a field holds: a long value in a text box
+/// cell still ends in an ellipsis: it does not count. A switch's long label wraps beside the switch first. Nor does the text a field holds: a long value in a text box
 /// scrolls and a paragraph wraps, so typing never moves the fields to other lines.
 /// </summary>
 public sealed class FieldRow : Grid
 {
-    private const double Gap = 8, LineGap = 6;
+    private const double Gap = 8;
     private readonly double[] _weights;
     private readonly FrameworkElement[] _cells;
     private readonly Func<FrameworkElement, FrameworkElement> _sizedBy;
@@ -29,8 +29,8 @@ public sealed class FieldRow : Grid
         public readonly List<int[]> Lines = [];
         // Per cell.
         public double[] Widths;
-        // Per line.
-        public double[] Heights;
+        // Per line; the gap is the room over it.
+        public double[] Heights, Gaps;
     }
 
     /// <param name="weights">Per cell, its share of the width; 0: as wide as its field.</param>
@@ -57,6 +57,19 @@ public sealed class FieldRow : Grid
             return 0;
         return _placed.Lines.FindIndex(l => l.Contains(index));
     }
+
+    /// <summary>The empty room the measured row has at its upper edge, or at its lower one: the least of the cells on
+    /// that line.</summary>
+    internal double Room(bool below)
+    {
+        if (_placed == null)
+            return 0;
+        int line = below ? Array.FindLastIndex(_placed.Heights, h => h > 0) : Array.FindIndex(_placed.Heights, h => h > 0);
+        return line < 0 ? 0 : Room(_placed.Lines[line], below);
+    }
+
+    private double Room(int[] line, bool below) =>
+        line.Select(i => _cells[i]).Where(FieldStack.Shows).Select(cell => FieldStack.Room(cell, below)).DefaultIfEmpty(0).Min();
 
     /// <summary>Puts the cells on as few lines as their fields' natural widths allow in the width on offer, and
     /// measures each for the width it gets there.</summary>
@@ -103,7 +116,9 @@ public sealed class FieldRow : Grid
         // Alike cells on more than one line all get the width of a cell on a full line.
         int slots = placed.Lines.Count > 1 && placed.Lines.All(l => l.All(i => _weights[i] > 0)) ? placed.Lines.Max(l => l.Length) : 0;
         placed.Heights = new double[placed.Lines.Count];
+        placed.Gaps = new double[placed.Lines.Count];
         double used = 0, height = 0;
+        int[] above = null;
         for (int l = 0; l < placed.Lines.Count; l++)
         {
             int[] cells = placed.Lines[l];
@@ -118,9 +133,14 @@ public sealed class FieldRow : Grid
             lineWidth += Gap * (cells.Length - 1);
             used = Math.Max(used, lineWidth);
             placed.Heights[l] = lineHeight;
-            if (lineHeight > 0 && height > 0)
-                height += LineGap;
-            height += lineHeight;
+            if (lineHeight > 0)
+            {
+                // Apart as rows of their own would be.
+                if (above != null)
+                    placed.Gaps[l] = FieldStack.Missing(Room(above, true), Room(cells, false));
+                above = cells;
+            }
+            height += placed.Gaps[l] + lineHeight;
         }
         _placed = placed;
         return new Size(double.IsInfinity(width) ? used : Math.Min(used, width), height);
@@ -142,8 +162,7 @@ public sealed class FieldRow : Grid
             double[] widths = (double[])placed.Widths.Clone();
             if (!double.IsInfinity(final.Width))
                 Share(cells, AutoWidths(placed, cells), final.Width, slots, widths);
-            if (placed.Heights[l] > 0 && y > 0)
-                y += LineGap;
+            y += placed.Gaps[l];
             double x = 0;
             foreach (int i in cells)
             {
@@ -229,23 +248,58 @@ public sealed class FieldRow : Grid
     /// <summary>The least width a text box or a text that wraps or ends in an ellipsis keeps.</summary>
     private const double LeastText = 40;
 
+    /// <summary>The least width a switch's label keeps before the switch goes on a line of its own; more where its
+    /// longest word is wider. A shorter label keeps its own width.</summary>
+    private const double LeastLabel = 120;
+
     /// <summary>How much of an element's natural width is only the text it holds: what its text boxes, masked
-    /// ones too, and its texts that wrap or end in an ellipsis, are wider than they need be. A box of a fixed width
-    /// (a colour's) gives nothing, and neither does a button or a dropdown, which show their text whole.</summary>
-    private static double Give(DependencyObject node)
+    /// ones too, and its texts that wrap or end in an ellipsis, are wider than they need be, and what a switch's
+    /// label is wider than <see cref="LeastLabel"/>. A box of a fixed width (a colour's) gives nothing, and neither
+    /// does a button or a dropdown, which show their text whole.</summary>
+    private static double Give(DependencyObject node, bool label = false)
     {
         if (node is UIElement shown && shown.Visibility == Visibility.Collapsed)
             return 0;
         if (node is TextBox or PasswordBox)
             return Excess((FrameworkElement)node);
         if (node is TextBlock text)
-            return text.TextWrapping != TextWrapping.NoWrap || text.TextTrimming != TextTrimming.None ? Excess(text) : 0;
-        if (node is Control && !(node is UserControl))
+            return text.TextWrapping == TextWrapping.NoWrap && text.TextTrimming == TextTrimming.None ? 0
+                : label ? LabelExcess(text) : Excess(text);
+        if (node is CheckBox)
+            label = true;
+        else if (node is Control && !(node is UserControl))
             return 0;
+        int n = VisualTreeHelper.GetChildrenCount(node);
+        // One under the other they do not add up: the widest need of them is the stack's.
+        if (node is StackPanel { Orientation: Orientation.Vertical } stack)
+        {
+            double need = 0;
+            for (int i = 0; i < n; i++)
+                if (VisualTreeHelper.GetChild(node, i) is UIElement child)
+                    need = Math.Max(need, child.DesiredSize.Width - Give(child, label));
+            return Math.Max(0, stack.DesiredSize.Width - stack.Margin.Left - stack.Margin.Right - need);
+        }
         double give = 0;
-        for (int i = 0, n = VisualTreeHelper.GetChildrenCount(node); i < n; i++)
-            give += Give(VisualTreeHelper.GetChild(node, i));
+        for (int i = 0; i < n; i++)
+            give += Give(VisualTreeHelper.GetChild(node, i), label);
         return give;
+    }
+
+    /// <summary>What a switch's label is wider than it need be. It wraps between words, so the longest one stays
+    /// whole.</summary>
+    private static double LabelExcess(TextBlock text)
+    {
+        double natural = text.DesiredSize.Width - text.Margin.Left - text.Margin.Right;
+        if (natural <= LeastLabel)
+            return 0;
+        double least = LeastLabel;
+        foreach (string word in (text.Text ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var alone = new TextBlock { Text = word, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight, FontStyle = text.FontStyle, FontStretch = text.FontStretch };
+            alone.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            least = Math.Max(least, alone.DesiredSize.Width);
+        }
+        return Math.Max(0, natural - least);
     }
 
     private static double Excess(FrameworkElement text) =>

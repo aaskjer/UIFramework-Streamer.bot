@@ -7,6 +7,44 @@ pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [3.9.0] - 2026-12-29
+
+A project can limit or fix the window's width, the window opens where it was closed, switches with a long label stay two to
+a line, and fields, buttons and tables are easier to read. The settings action stays 1.1.0. The host block's `UiWindow`
+takes `minWidth`, `maxWidth` and `fixedWidth`; a project refreshes it only to declare one of them.
+
+### Added
+
+- **The window's widths.** `new UiWindow("My Project", minWidth: 600, maxWidth: 900)` limits how narrow and how wide the
+  user can make the window, `fixedWidth: 700` leaves only its height to them. In the schema `"minWidth"`, `"maxWidth"`
+  and `"fixedWidth"`. A window with a largest or a fixed width has no maximize button. It never gets narrower than its
+  header and footer need.
+- **The window's place.** It opens where it was closed, a locked window too; until now only its size was kept. Where it
+  would reach past the monitors it is moved back onto them, and where no monitor shows it any more it opens in the
+  middle of the screen. The layout file keeps it in `window.left` and `window.top`.
+
+### Changed
+
+- **Room between the fields.** Fields stand 8 pixels apart, and a page that starts without a heading has 12 above its first
+  field. Until now a label touched the box above it. Pages a host builds in code on `Ui.PageStack` get it for their labelled
+  fields too.
+- **One corner for all.** Buttons, text boxes, dropdowns and their lists have corners of 4 pixels; it was 6, 2 or none. A text
+  box shows the accent colour under the mouse and while it is typed in, not Windows' blue.
+- **Pills that can be clicked** (an update, the framework's version) and the colour picker's presets answer the mouse as
+  buttons do.
+
+### Fixed
+
+- **Disabled buttons looked like enabled ones.** They are faded now, *Remove row* without a selected row for one.
+- **White text on a light accent.** *Save* on a yellow accent could hardly be read. Its text, and the tick in a check box, is
+  black or white now, whichever reads better.
+- **Table titles were cut off.** One too long for its column ends in an ellipsis and has the whole title in its tooltip.
+- **The check boxes in tables** were Windows' own; they look like the window's others now.
+- **A long label took the whole line.** A switch whose label did not fit into half the width went on a line of its own
+  and left the other half empty. The label now wraps, and the next switch stands beside it. Below 120 pixels for the
+  label, or where its longest word needs more, each switch still gets its own line.
+- **A label with the Twitch-only pill** wraps too; it was cut at the window's edge.
+
 ## [3.8.9] - 2026-12-27
 
 The About page is fixed. The settings action stays 1.1.0 and the host block is unchanged.

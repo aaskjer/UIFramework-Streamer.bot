@@ -100,6 +100,8 @@ public static class Customize
             Cursor = Cursors.Hand,
             ToolTip = setting.Key
         };
+        // A hidden field is faded as a whole, with the disabled controls in it.
+        box.SetValue(Ui.FadedProperty, setting.Hidden);
         System.Windows.Automation.AutomationProperties.SetName(box, string.IsNullOrWhiteSpace(setting.Label) ? setting.Key : setting.Label);
 
         // Also by a double click and by F2.
@@ -1884,7 +1886,7 @@ public static class Customize
             pin.Width = pin.Height = 20;
             pin.FontSize = 11;
             pin.Foreground = pinned == null ? Theme.SubFg : new SolidColorBrush(Theme.AccentText);
-            pin.Template = Ui.ButtonTemplate(pinned == null ? Colors.Transparent : Theme.AccentSoft, Theme.Hover, Colors.Transparent, 4, new Thickness(0));
+            pin.Template = Ui.ButtonTemplate(pinned == null ? Colors.Transparent : Theme.AccentSoft, Theme.Hover, Colors.Transparent, Ui.ControlRadius, new Thickness(0));
             pin.Click += (s, e) => Pin(pinned == null ? PinnedSection.Here : null);
             corner.Children.Add(pin);
         }
@@ -1903,6 +1905,7 @@ public static class Customize
             ToolTip = Text.T("cust.kept.tip"),
             Template = Ui.CheckTemplate(),
             Cursor = Cursors.Hand,
+            Margin = new Thickness(0, 0, 7, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
         System.Windows.Automation.AutomationProperties.SetName(bond, Text.T("cust.keepFields"));
@@ -1921,12 +1924,11 @@ public static class Customize
         width.Content = HalfIcon(narrow ? new SolidColorBrush(Theme.AccentText) : Theme.SubFg);
         width.Width = width.Height = 20;
         width.Margin = new Thickness(0, 0, 6, 0);
-        width.Template = Ui.ButtonTemplate(narrow ? Theme.AccentSoft : Colors.Transparent, Theme.Hover, Colors.Transparent, 4, new Thickness(0));
+        width.Template = Ui.ButtonTemplate(narrow ? Theme.AccentSoft : Colors.Transparent, Theme.Hover, Colors.Transparent, Ui.ControlRadius, new Thickness(0));
         width.Click += (s, e) => Halve();
         if (run.Held)
         {
             width.IsEnabled = false;
-            width.Opacity = 0.4;
             width.ToolTip = Text.T("cust.half.held");
             ToolTipService.SetShowOnDisabled(width, true);
         }
@@ -2384,7 +2386,9 @@ public static class Customize
             DockPanel.SetDock(label, Dock.Left);
             line.Children.Add(label);
             line.Children.Add(value);
-            page.Children.Add(Wrap(ctx, setting, line, "messages"));
+            FrameworkElement card = Wrap(ctx, setting, line, "messages");
+            FieldStack.MarkField(card);
+            page.Children.Add(card);
         }
         if (templates.Count == 0)
             page.Children.Add(Ui.Note(Text.T("cust.noTemplates")));
@@ -2727,6 +2731,8 @@ public static class Customize
             return box;
         }
         TextBox width = Box(Text.T("cust.size.width")), height = Box(Text.T("cust.size.height"));
+        // A fixed width is the project's; the box only shows it.
+        width.IsEnabled = !ctx.Spec.FixedWidth;
         var times = new TextBlock { Text = "×", Foreground = Theme.SubFg, Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
         int declaredWidth = (int)Math.Round(ctx.Spec.Width), declaredHeight = (int)Math.Round(ctx.Spec.Height);
         Button reset = Ui.IconButton(Icons.Reset, Icons.Font, Text.T("cust.size.reset", declaredWidth, declaredHeight));
@@ -2757,7 +2763,7 @@ public static class Customize
             if (window.WindowState != WindowState.Normal)
                 window.WindowState = WindowState.Normal;
             Size room = Shell.ScreenRoom();
-            window.Width = Math.Max(window.MinWidth, Math.Min(w, room.Width));
+            window.Width = Math.Max(window.MinWidth, Math.Min(w, Math.Min(room.Width, window.MaxWidth)));
             window.Height = Math.Max(window.MinHeight, Math.Min(h, room.Height));
         }
         void Take()
@@ -2941,7 +2947,6 @@ public static class Customize
         if (History(ctx).Count == 0)
         {
             undo.IsEnabled = false;
-            undo.Opacity = 0.45;
             ToolTipService.SetShowOnDisabled(undo, true);
             undo.ToolTip = $"{Text.T("cust.undo")}\n{Text.T("cust.undo.none")}";
         }
@@ -2952,7 +2957,6 @@ public static class Customize
         if (ctx.Layout.ChangeCount == 0)
         {
             reset.IsEnabled = false;
-            reset.Opacity = 0.45;
             ToolTipService.SetShowOnDisabled(reset, true);
             reset.ToolTip = $"{Text.T("cust.resetLayout")}\n{Text.T("cust.changes.none")}";
         }
