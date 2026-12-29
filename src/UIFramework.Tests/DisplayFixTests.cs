@@ -425,6 +425,7 @@ namespace UIFramework.Tests
             hooks.Lines.Add(Line(2, "LOSS"));
             hooks.Lines.Add(Line(3, "WIN"));
             ClickReload(page);
+            Pump(5000, () => grid.Items.Count == 3);
             Assert.Equal(new[] { all, "Loss", "Win" }, results.Items.Cast<string>().ToArray());
             Assert.Equal(all, results.SelectedItem);
             Assert.Equal(3, grid.Items.Count);
@@ -435,6 +436,7 @@ namespace UIFramework.Tests
             hooks.Lines.Add(Line(4, "PUSH"));
             hooks.Lines.Add(Line(5, "WIN"));
             ClickReload(page);
+            Pump(5000, () => grid.Items.Count == 3);
             Assert.Equal(new[] { all, "Loss", "Push", "Win" }, results.Items.Cast<string>().ToArray());
             Assert.Equal("Win", results.SelectedItem);
             Assert.Equal(3, grid.Items.Count);
@@ -442,6 +444,7 @@ namespace UIFramework.Tests
             // A result the log no longer holds falls back to all results, as a day does.
             hooks.Lines.RemoveAll(l => l.Contains("] WIN"));
             ClickReload(page);
+            Pump(5000, () => results.Items.Count == 3);
             Assert.Equal(new[] { all, "Loss", "Push" }, results.Items.Cast<string>().ToArray());
             Assert.Equal(all, results.SelectedItem);
             Assert.Equal(2, grid.Items.Count);

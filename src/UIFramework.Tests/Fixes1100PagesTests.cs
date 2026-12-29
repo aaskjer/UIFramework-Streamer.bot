@@ -113,6 +113,9 @@ namespace UIFramework.Tests
             // The reload sorts them the same way.
             hooks.Lines.Add("[2026-11-14 20:05:10] STATS | User: alice | Platform: twitch");
             Click(Find<Button>(page).Single(b => AutomationProperties.GetName(b) == Text.T("log.reload")));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (grid.Items.Count < 5 && watch.ElapsedMilliseconds < 5000)
+                Pump(20);
             Assert.Equal(new[] { "STATS", "AWARD", "WIN", "ROUND-END", "START" }, Results());
         });
 
