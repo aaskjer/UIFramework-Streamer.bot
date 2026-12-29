@@ -7,6 +7,23 @@ pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [3.9.1] - 2026-12-29
+
+The window no longer freezes when a project writes to a long log, and typing no longer stutters beside an `auto` action's
+box. The settings action stays 1.1.0 and the host block is unchanged.
+
+### Fixed
+
+- **A long log froze the window.** After each write to it, the Log page put all entries into its table one by one, also
+  while another page was in front: about two seconds with 10,000 entries, seven with 20,000. They go in as a
+  whole now, in under 0.2 seconds. A log written to behind another page is read once, when the Log page is shown.
+- **Typing stuttered on a page with an `auto` action.** After each pause, and every few seconds with `every`, the window
+  stood still until the project had answered, for up to 0.2 seconds. It goes on now, and the box keeps its last answer
+  until the new one is there. The same goes for a dropdown with `optionsFrom` after the field it names has changed, and
+  for the log.
+- **A late answer could overwrite what was typed.** Where a value changed while an `auto` action's answer was on its way,
+  the answer, and any `set` in it, is dropped: the project is asked again with the new values anyway.
+
 ## [3.9.0] - 2026-12-29
 
 A project can limit or fix the window's width, the window opens where it was closed, switches with a long label stay two to

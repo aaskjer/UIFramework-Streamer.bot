@@ -29,11 +29,17 @@ public static class Patient
     /// <summary>Asks and goes on: <paramref name="then"/> gets the answer or what failed, on the calling thread. At
     /// once when the answer is quick; otherwise <paramref name="waiting"/> is called and this returns, and
     /// <paramref name="then"/> follows when the answer is there.</summary>
-    public static void Ask<T>(Func<T> call, Action<T, Exception> then, Action waiting = null)
+    public static void Ask<T>(Func<T> call, Action<T, Exception> then, Action waiting = null) => Ask(call, then, waiting, hold: true);
+
+    /// <summary>As <see cref="Ask{T}(Func{T}, Action{T, Exception}, Action)"/>. Without <paramref name="hold"/> the
+    /// window's thread does not wait even for a quick answer: for what is asked again and again while the window is in
+    /// use (after a change, every few seconds, after a round) and shows its last answer meanwhile. An answer comes
+    /// through Streamer.bot's thread, which looks for questions every 100 ms, so most of them took that long.</summary>
+    internal static void Ask<T>(Func<T> call, Action<T, Exception> then, Action waiting, bool hold)
     {
         Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
         Task<T> task = Task.Run(call);
-        if (Quick(task))
+        if (hold && Quick(task))
         {
             Deliver(task, then);
             return;

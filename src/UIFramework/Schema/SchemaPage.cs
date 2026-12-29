@@ -1232,6 +1232,8 @@ public static class SchemaPage
                 return;
             askedWith = state;
             int mine = ++asked;
+            // Waited for as the pages are built; after a change the options there are stay until the new ones come.
+            bool first = mine == 1;
             Patient.Ask(() => ctx.Hooks.Options(s.Key, values), (json, error) =>
             {
                 if (mine != asked)
@@ -1247,7 +1249,7 @@ public static class SchemaPage
                     askedWith = null;
                 }
                 offer(options?.Select(o => (o.Value, o.Label)).ToList());
-            });
+            }, waiting: null, hold: first);
         }
 
         ctx.AfterBuild.Add(() =>
@@ -1477,18 +1479,20 @@ public static class SchemaPage
         int asked = 0, underWay = 0;
         bool changed = false;
         Button button = null;
-        void Run()
+        void Run(bool hold)
         {
             int mine = ++asked;
             changed = false;
             underWay++;
-            Ask(ctx, s, label, panel, () => mine == asked, button, () => underWay--);
+            // A panel is asked again shortly after a change, so an answer that comes after one is dropped: it is for the
+            // values before, and its `set` would go over what was typed meanwhile.
+            Ask(ctx, s, label, panel, () => mine == asked && !(s.Auto && changed), button, () => underWay--, hold);
         }
 
         if (s.Auto)
         {
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
-            timer.Tick += (sender, e) => { timer.Stop(); Run(); };
+            timer.Tick += (sender, e) => { timer.Stop(); Run(hold: false); };
             ctx.OnAnyChange(() => { changed = true; timer.Stop(); timer.Start(); });
             var box = new Border
             {
@@ -1508,7 +1512,7 @@ public static class SchemaPage
             if (s.Every.HasValue && !ctx.Customizing)
             {
                 again = new System.Windows.Threading.DispatcherTimer { Interval = EveryInterval(s.Every.Value) };
-                again.Tick += (sender, e) => { if (underWay == 0 && !changed) Run(); };
+                again.Tick += (sender, e) => { if (underWay == 0 && !changed) Run(hold: false); };
                 box.IsVisibleChanged += (sender, e) => { again.Stop(); if (box.IsVisible) again.Start(); };
             }
             ctx.Parts.OnShow(s.Page ?? "", () =>
@@ -1517,7 +1521,8 @@ public static class SchemaPage
                 if (underWay == 0 || changed)
                 {
                     timer.Stop();
-                    Run();
+                    // Waited for the first time, so the page comes with its box filled; later the last answer stands in it.
+                    Run(hold: asked == 0);
                 }
                 // The interval counts from here.
                 if (again != null)
@@ -1543,7 +1548,7 @@ public static class SchemaPage
             // included. Without that save the project is not asked: it would answer for what the file still holds.
             if (s.SaveFirst && !ctx.SaveChanges())
                 return;
-            Run();
+            Run(hold: true);
         };
         if (panel == null)
             return button;
@@ -1574,7 +1579,9 @@ public static class SchemaPage
     /// <param name="current">Whether this is still the latest question; false drops its answer.</param>
     /// <param name="button">Greyed while the question is out, or null.</param>
     /// <param name="done">Called once the question is no longer out: answered, failed, or never asked.</param>
-    private static void Ask(PageContext ctx, Setting s, string label, StackPanel panel, Func<bool> current = null, Button button = null, Action done = null)
+    /// <param name="hold">Whether the window's thread waits a moment for a quick answer, so that what the answer sets is
+    /// in the fields before the user types on.</param>
+    private static void Ask(PageContext ctx, Setting s, string label, StackPanel panel, Func<bool> current = null, Button button = null, Action done = null, bool hold = true)
     {
         void Failed(string why)
         {
@@ -1638,7 +1645,8 @@ public static class SchemaPage
                 Failed(ex.Message);
             }
         },
-        waiting: () => { if (panel == null && s.Kind == "action") ctx.SetStatus(Text.T("action.waiting", label), Theme.MutedColor, null); });
+        waiting: () => { if (panel == null && s.Kind == "action") ctx.SetStatus(Text.T("action.waiting", label), Theme.MutedColor, null); },
+        hold);
     }
 
     private static void Place(PageContext ctx, Setting s, string label, StackPanel panel, string result)

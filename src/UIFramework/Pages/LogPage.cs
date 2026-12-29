@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
@@ -137,10 +136,12 @@ public static class LogPage
         Func<string, string> outcome = r => OutcomeOf(spec, r);
 
         var root = new DockPanel { Margin = new Thickness(16, 12, 16, 12) };
-        var entries = new ObservableCollection<LogEntry>(first ?? []);
+        var entries = new ReplaceableRows<LogEntry>(first ?? []);
         ICollectionView view = CollectionViewSource.GetDefaultView(entries);
         // Until the first read is in, the table says so instead of "nothing yet".
         bool reading = !firstIn;
+        // While the dropdowns are filled again; the list is filtered once, afterwards.
+        bool filling = false;
 
         var search = new TextBox { ToolTip = Text.T("log.search.tip") };
         Ui.StyleInput(search);
@@ -276,6 +277,7 @@ public static class LogPage
             string where = platforms.SelectedItem as string ?? AllPlatforms;
             string day = dates.SelectedItem as string ?? AllDates;
 
+            // Set anew, it filters the list anew.
             view.Filter = o =>
             {
                 if (!(o is LogEntry x))
@@ -290,7 +292,6 @@ public static class LogPage
                     return false;
                 return true;
             };
-            view.Refresh();
             empty.Text = reading ? Text.T("log.reading")
                 : entries.Count == 0 ? (spec.EmptyText != null ? ctx.Worded(spec.EmptyText) : Text.T("log.nothingYet")) : Text.T("log.noMatch");
             empty.Visibility = view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
@@ -320,15 +321,18 @@ public static class LogPage
 
         grid.SelectionChanged += (sender, e) => details.Text = grid.SelectedItem is LogEntry picked ? picked.Raw ?? "" : "";
         search.TextChanged += (sender, e) => ApplyFilter();
-        results.SelectionChanged += (sender, e) => ApplyFilter();
+        results.SelectionChanged += (sender, e) => { if (!filling) ApplyFilter(); };
         platforms.SelectionChanged += (sender, e) => ApplyFilter();
-        dates.SelectionChanged += (sender, e) => ApplyFilter();
+        dates.SelectionChanged += (sender, e) => { if (!filling) ApplyFilter(); };
         // The newest read wins: one that comes in after a later one was asked for is dropped.
         int asked = 0;
+        // The log was written to while another page was in front: it is read when this one is shown.
+        bool outdated = false;
         void Reload()
         {
+            outdated = false;
             int mine = ++asked;
-            Read(ctx, reloaded => { if (mine == asked) Show(reloaded ?? []); });
+            Read(ctx, reloaded => { if (mine == asked) Show(reloaded ?? []); }, hold: false);
         }
         void Show(List<LogEntry> reloaded)
         {
@@ -344,13 +348,17 @@ public static class LogPage
             var viewer = grid.Template?.FindName("DG_ScrollViewer", grid) as ScrollViewer;
             int top = viewer != null && viewer.CanContentScroll ? (int)viewer.VerticalOffset : 0;
             string topRaw = top > 0 && top < grid.Items.Count ? (grid.Items[top] as LogEntry)?.Raw : null;
-            // Not inside view.DeferRefresh(): the grid reads the view with every line that comes in, and a view
-            // whose refresh is deferred throws on that.
-            entries.Clear();
-            foreach (LogEntry item in reloaded)
-                entries.Add(item);
-            FillDates(keepDay);
-            FillResults(keepResult);
+            filling = true;
+            try
+            {
+                entries.ReplaceAll(reloaded);
+                FillDates(keepDay);
+                FillResults(keepResult);
+            }
+            finally
+            {
+                filling = false;
+            }
             ApplyFilter();
             LogEntry again = string.IsNullOrEmpty(keepRaw) ? null : view.OfType<LogEntry>().FirstOrDefault(x => x.Raw == keepRaw);
             grid.SelectedItem = again;
@@ -361,7 +369,14 @@ public static class LogPage
                 viewer.ScrollToVerticalOffset(now);
         }
         reload.Click += (sender, e) => Reload();
-        Follow(root, spec, ctx, Reload);
+        Follow(root, spec, ctx, () =>
+        {
+            if (root.IsVisible)
+                Reload();
+            else
+                outdated = true;
+        });
+        root.IsVisibleChanged += (sender, e) => { if (outdated && root.IsVisible) Reload(); };
 
         FillDates(null);
         FillResults(null);
@@ -373,8 +388,9 @@ public static class LogPage
 
     /// <summary>Reads the log on another thread and hands <paramref name="then"/> the entries, newest first, on the
     /// window's thread: at once when the read is quick, else when it is done. Null: the host has no log. A read
-    /// that fails is logged and handed over as no entries.</summary>
-    private static void Read(PageContext ctx, Action<List<LogEntry>> then) =>
+    /// that fails is logged and handed over as no entries. Without <paramref name="hold"/> the window's thread does not
+    /// wait for a quick one either.</summary>
+    private static void Read(PageContext ctx, Action<List<LogEntry>> then, bool hold = true) =>
         Patient.Ask(() => { IEnumerable<LogEntry> read = ctx.Hooks.ReadLog(); return read == null ? null : NewestFirst(read).ToList(); }, (read, failed) =>
         {
             if (failed != null)
@@ -383,10 +399,10 @@ public static class LogPage
                 read = [];
             }
             then(read);
-        });
+        }, waiting: null, hold);
 
-    /// <summary>Reads the log again whenever a file in its folder changes, so a round played in chat shows
-    /// up without the reload button.</summary>
+    /// <summary>Calls <paramref name="reload"/> whenever a file in the log's folder changes, so a round played in chat
+    /// shows up without the reload button.</summary>
     private static void Follow(FrameworkElement page, LogSpec spec, PageContext ctx, Action reload)
     {
         if (spec.FullFolder != null)
