@@ -1,6 +1,6 @@
 {
   "host": "gamecheck",
-  "version": "v2.3.0",
+  "version": "v2.4.0",
   "settingsFile": "GameCheck\\GameCheck-Settings.json",
   "settings": [
     {
@@ -221,6 +221,7 @@
       "default": null,
       "kind": "note",
       "page": "free",
+      "tab": "content",
       "section": "What is posted",
       "help": "One Discord message per topic, edited in place whenever something changes. Switching a topic off deletes its message."
     },
@@ -228,6 +229,7 @@
       "key": "freeIncludeGame",
       "default": true,
       "page": "free",
+      "tab": "content",
       "section": "What is posted",
       "label": "Free games",
       "help": "Games that are free to keep for a while.",
@@ -239,6 +241,7 @@
       "key": "freeIncludeDlc",
       "default": true,
       "page": "free",
+      "tab": "content",
       "section": "What is posted",
       "label": "Free DLC and add-ons",
       "help": "Free DLC and add-ons.",
@@ -250,6 +253,7 @@
       "key": "freeIncludeLoot",
       "default": false,
       "page": "free",
+      "tab": "content",
       "section": "What is posted",
       "label": "Free loot, betas and in-game items",
       "help": "Free in-game items, betas and loot (Prime Gaming and others).",
@@ -261,6 +265,7 @@
       "key": "freeIncludeDemos",
       "default": false,
       "page": "free",
+      "tab": "content",
       "section": "What is posted",
       "label": "Popular new demos",
       "help": "Popular new demos from Steam and Nintendo's European eShop.",
@@ -272,6 +277,7 @@
       "key": "freeDemoLimit",
       "default": 10,
       "page": "free",
+      "tab": "content",
       "section": "Demos",
       "label": "Demos per platform",
       "help": "How many demos per platform (1 - 25). A Nintendo game out for Switch and Switch 2 counts once.",
@@ -286,6 +292,7 @@
       "key": "freeDemoMaxAgeDays",
       "default": 30,
       "page": "free",
+      "tab": "content",
       "section": "Demos",
       "label": "Demos up to",
       "help": "Demos out for at most this many days (1 - 365). Nintendo gives no date for a demo, so GameCheck notes when one first shows up. For the demos that were there before, the game counts: out for at most this many days, or still to come.",
@@ -301,6 +308,7 @@
       "key": "freeShowReleaseDate",
       "default": false,
       "page": "free",
+      "tab": "content",
       "section": "Demos",
       "label": "Show the full game's release date too",
       "help": "Next to the demo's own date (🧪), the date the full game came or comes out (🎮).",
@@ -314,6 +322,7 @@
       "default": null,
       "kind": "note",
       "page": "free",
+      "tab": "content",
       "section": "Sources",
       "help": "Epic Games and Steam are read straight from the stores, Prime Gaming from LootScraper's feeds."
     },
@@ -321,6 +330,7 @@
       "key": "freeUseGamerPower",
       "default": true,
       "page": "free",
+      "tab": "content",
       "section": "Sources",
       "label": "Fill the gaps with GamerPower",
       "help": "GamerPower lists giveaways the other sources do not know: itch.io, Stove, VR, mobile and more. Steam and Epic Games always come from the stores themselves.",
@@ -332,6 +342,7 @@
       "key": "freeItadKey",
       "default": "",
       "page": "free",
+      "tab": "content",
       "section": "Sources",
       "label": "IsThereAnyDeal API key",
       "help": "Optional. With a key, IsThereAnyDeal's giveaway list is read too. Kept in the persisted global variable FreeGameCheck_itadKey, never in the settings file.",
@@ -347,14 +358,85 @@
       "default": null,
       "kind": "note",
       "page": "free",
+      "tab": "content",
       "section": "Sources",
       "help": "[Get a free IsThereAnyDeal API key](https://isthereanydeal.com/apps/my/)"
+    },
+    {
+      "key": "freeHideTitles",
+      "default": "",
+      "kind": "namelist",
+      "page": "free",
+      "tab": "filter",
+      "section": "Filter unwanted games",
+      "label": "Words in the title",
+      "help": "What has one of these words in its title is not posted. Whole words, upper or lower case: 'simulator' hides 'Truck Simulator', not 'Simulators'. Several words count together ('truck driver'), and * stands for any letters: 'simul*'.",
+      "aliases": [
+        "free.hideTitles"
+      ]
+    },
+    {
+      "key": "freeMinWorth",
+      "default": 0.0,
+      "kind": "double",
+      "page": "free",
+      "tab": "filter",
+      "section": "Filter unwanted games",
+      "label": "Free games worth at least",
+      "help": "Only free games whose normal price is at least this. 0: all of them. A game whose price nobody names is always posted. The number counts in the currency the price is shown in - GamerPower's are US dollars.",
+      "min": 0.0,
+      "requires": "freeIncludeGame",
+      "aliases": [
+        "free.minWorth"
+      ]
+    },
+    {
+      "key": "freePlatformsNote",
+      "default": null,
+      "kind": "note",
+      "page": "free",
+      "tab": "filter",
+      "section": "Filter unwanted platforms",
+      "help": "Giveaways on the platforms ticked here are not posted."
+    },
+    {
+      "key": "freeExcludePlatforms",
+      "default": "",
+      "kind": "multi",
+      "page": "free",
+      "tab": "filter",
+      "section": "Filter unwanted platforms",
+      "label": "Platforms left out",
+      "help": "Platforms whose giveaways are not posted.",
+      "options": [
+        "Steam",
+        "Epic Games",
+        "GOG",
+        "Prime Gaming",
+        "Ubisoft",
+        "EA",
+        "Blizzard/Activision",
+        "Xbox",
+        "PlayStation",
+        "Nintendo",
+        "itch.io",
+        "Humble Store",
+        "IndieGala",
+        "Meta Quest",
+        "Stove",
+        "Mobile",
+        "Other"
+      ],
+      "aliases": [
+        "free.excludePlatforms"
+      ]
     },
     {
       "key": "freeCountry",
       "default": "",
       "kind": "country",
       "page": "free",
+      "tab": "filter",
       "section": "Your country",
       "label": "Country",
       "help": "Steam and Epic Games giveaways are checked for this country. No country: no check.",
@@ -368,6 +450,7 @@
       "default": "hide",
       "kind": "options",
       "page": "free",
+      "tab": "filter",
       "section": "Your country",
       "label": "Games not free there",
       "help": "What happens to a giveaway that is not free in your country.",
@@ -396,52 +479,15 @@
       "default": null,
       "kind": "note",
       "page": "free",
+      "tab": "filter",
       "section": "Your country",
       "help": "Pick no country to list everything that is free anywhere."
-    },
-    {
-      "key": "freePlatformsNote",
-      "default": null,
-      "kind": "note",
-      "page": "free",
-      "section": "Platforms left out",
-      "help": "Giveaways on the platforms ticked here are not posted."
-    },
-    {
-      "key": "freeExcludePlatforms",
-      "default": "",
-      "kind": "multi",
-      "page": "free",
-      "section": "Platforms left out",
-      "label": "Platforms left out",
-      "help": "Platforms whose giveaways are not posted.",
-      "options": [
-        "Steam",
-        "Epic Games",
-        "GOG",
-        "Prime Gaming",
-        "Ubisoft",
-        "EA",
-        "Blizzard/Activision",
-        "Xbox",
-        "PlayStation",
-        "Nintendo",
-        "itch.io",
-        "Humble Store",
-        "IndieGala",
-        "Meta Quest",
-        "Stove",
-        "Mobile",
-        "Other"
-      ],
-      "aliases": [
-        "free.excludePlatforms"
-      ]
     },
     {
       "key": "freeNewBadgeHours",
       "default": 1,
       "page": "free",
+      "tab": "look",
       "section": "Marks",
       "label": "New mark for",
       "help": "A new giveaway is marked 🆕 for this many hours after it first shows up.",
@@ -456,6 +502,7 @@
       "key": "freeSoonHours",
       "default": 24,
       "page": "free",
+      "tab": "look",
       "section": "Marks",
       "label": "Ending-soon mark",
       "help": "A giveaway is marked 🔥 when it ends within this many hours.",
@@ -471,6 +518,7 @@
       "default": null,
       "kind": "note",
       "page": "free",
+      "tab": "look",
       "section": "Marks",
       "help": "Both marks appear and go on the minute - the action plans a run for it."
     },
@@ -478,6 +526,7 @@
       "key": "freeCleanLinks",
       "default": true,
       "page": "free",
+      "tab": "look",
       "section": "Links",
       "label": "Take the tracking out of the links",
       "help": "Click trackers (google.com/url, l.facebook.com, Steam's link filter) and parameters that only count clicks (utm_..., fbclid, gclid) are taken out of the links. Affiliate links stay as they are: they pay for IsThereAnyDeal's and GamerPower's free APIs.",
@@ -489,6 +538,7 @@
       "key": "freeLauncherLinks",
       "default": false,
       "page": "free",
+      "tab": "look",
       "section": "Links",
       "label": "Open Steam and Epic games in their launcher",
       "help": "Steam and Epic games open in Steam or the Epic Games Launcher instead of the browser.",
@@ -501,14 +551,72 @@
       "default": null,
       "kind": "note",
       "page": "free",
+      "tab": "look",
       "section": "Links",
       "help": "Discord only opens web links, so the link goes through a small page on aaskjer.github.io that hands it to the launcher, with the store page as a fallback."
+    },
+    {
+      "key": "freeTitleGames",
+      "default": "",
+      "page": "free",
+      "tab": "look",
+      "section": "Headings",
+      "label": "Free games",
+      "help": "The heading of this message. Empty: 🎁 Free Games.",
+      "hint": "🎁 Free Games",
+      "row": "freeTitles1",
+      "aliases": [
+        "free.titleGames"
+      ]
+    },
+    {
+      "key": "freeTitleDlc",
+      "default": "",
+      "page": "free",
+      "tab": "look",
+      "section": "Headings",
+      "label": "Free DLC",
+      "help": "The heading of this message. Empty: 🧩 Free DLC & Add-ons.",
+      "hint": "🧩 Free DLC & Add-ons",
+      "row": "freeTitles1",
+      "aliases": [
+        "free.titleDlc"
+      ]
+    },
+    {
+      "key": "freeTitleLoot",
+      "default": "",
+      "page": "free",
+      "tab": "look",
+      "section": "Headings",
+      "label": "Free loot",
+      "help": "The heading of this message. Empty: 🎒 Free Loot, Betas & In-Game Items.",
+      "hint": "🎒 Free Loot, Betas & In-Game Items",
+      "row": "freeTitles2",
+      "aliases": [
+        "free.titleLoot"
+      ]
+    },
+    {
+      "key": "freeTitleDemos",
+      "default": "",
+      "page": "free",
+      "tab": "look",
+      "section": "Headings",
+      "label": "New demos",
+      "help": "The heading of this message. Empty: 🧪 New Demos.",
+      "hint": "🧪 New Demos",
+      "row": "freeTitles2",
+      "aliases": [
+        "free.titleDemos"
+      ]
     },
     {
       "key": "freeEmbedColorGames",
       "default": "F5A623",
       "kind": "colour",
       "page": "free",
+      "tab": "look",
       "section": "Colours",
       "label": "Games colour",
       "help": "The colour of the free games message.",
@@ -522,6 +630,7 @@
       "default": "9B59B6",
       "kind": "colour",
       "page": "free",
+      "tab": "look",
       "section": "Colours",
       "label": "DLC colour",
       "help": "The colour of the free DLC message.",
@@ -535,6 +644,7 @@
       "default": "3498DB",
       "kind": "colour",
       "page": "free",
+      "tab": "look",
       "section": "Colours",
       "label": "Loot colour",
       "help": "The colour of the free loot message.",
@@ -548,6 +658,7 @@
       "default": "1ABC9C",
       "kind": "colour",
       "page": "free",
+      "tab": "look",
       "section": "Colours",
       "label": "Demos colour",
       "help": "The colour of the demos message.",
@@ -561,13 +672,15 @@
       "default": null,
       "kind": "note",
       "page": "sales",
+      "tab": "content",
       "section": "What is posted",
-      "help": "Two Discord messages, edited in place whenever something changes. Switching one off deletes it."
+      "help": "Two Discord messages, edited in place whenever something changes. Switching one off deletes it. A third one comes with the wishlist (Alerts page)."
     },
     {
       "key": "salesIncludeEvents",
       "default": true,
       "page": "sales",
+      "tab": "content",
       "section": "What is posted",
       "label": "Sale events",
       "help": "The store-wide sales running now and coming up: Steam's seasonal sales, Epic's and GOG's sales.",
@@ -579,6 +692,7 @@
       "key": "salesIncludeDeals",
       "default": true,
       "page": "sales",
+      "tab": "content",
       "section": "What is posted",
       "label": "Top deals",
       "help": "The popular games on sale right now, per store: price, regular price, discount and end.",
@@ -590,6 +704,7 @@
       "key": "salesIncludeFests",
       "default": true,
       "page": "sales",
+      "tab": "content",
       "section": "Sale events",
       "label": "Also themed sales (Steam Fests and the like)",
       "help": "Also Steam's themed sales (Fests) and the like, not only the big seasonal ones.",
@@ -602,6 +717,7 @@
       "key": "salesEventLookaheadDays",
       "default": 30,
       "page": "sales",
+      "tab": "content",
       "section": "Sale events",
       "label": "Upcoming sales",
       "help": "Upcoming sales are listed this many days ahead (0 - 366). 0: only the running ones.",
@@ -618,6 +734,7 @@
       "default": null,
       "kind": "note",
       "page": "sales",
+      "tab": "content",
       "section": "Sale events",
       "help": "The next big sale is always named in the message, however far ahead it is."
     },
@@ -626,19 +743,55 @@
       "default": "",
       "kind": "country",
       "page": "sales",
-      "section": "Top deals",
+      "tab": "content",
+      "section": "Prices",
       "label": "Country",
-      "help": "Prices and currency of this country. No country: US.",
-      "requires": "salesIncludeDeals",
+      "help": "Prices and currency of this country, for the deals and the wishlist. No country: US.",
       "aliases": [
         "sales.country"
       ]
     },
     {
+      "key": "salesDealsNote",
+      "default": null,
+      "kind": "note",
+      "page": "sales",
+      "tab": "content",
+      "section": "Prices",
+      "help": "No country: US prices. Nintendo's deals come from its European eShop, so they show only for European countries."
+    },
+    {
+      "key": "salesItadKey",
+      "default": "",
+      "page": "sales",
+      "tab": "content",
+      "section": "More shops",
+      "label": "IsThereAnyDeal API key",
+      "help": "Optional. With a key, the deals of other shops (Humble, Fanatical, Green Man Gaming, ...) are added, and 📉 marks a deal at its lowest price ever. Kept in the persisted global variable GameSaleCheck_itadKey, never in the settings file.",
+      "masked": true,
+      "hint": "optional",
+      "global": "GameSaleCheck_itadKey",
+      "aliases": [
+        "sales.itadKey"
+      ]
+    },
+    {
+      "key": "salesUseFreeKey",
+      "default": null,
+      "kind": "action",
+      "page": "sales",
+      "tab": "content",
+      "section": "More shops",
+      "label": "Use the key of Free Game Check",
+      "help": "Copies the IsThereAnyDeal key from the Free games page.",
+      "live": true
+    },
+    {
       "key": "salesDealLimit",
       "default": 8,
       "page": "sales",
-      "section": "Top deals",
+      "tab": "filter",
+      "section": "Filter unwanted deals",
       "label": "Deals per store",
       "help": "How many deals per store (1 - 25).",
       "min": 1.0,
@@ -652,7 +805,8 @@
       "key": "salesMinDiscount",
       "default": 50,
       "page": "sales",
-      "section": "Top deals",
+      "tab": "filter",
+      "section": "Filter unwanted deals",
       "label": "Min. discount",
       "help": "Only deals with at least this discount, in percent (1 - 99).",
       "min": 1.0,
@@ -668,7 +822,8 @@
       "default": 0.0,
       "kind": "double",
       "page": "sales",
-      "section": "Top deals",
+      "tab": "filter",
+      "section": "Filter unwanted deals",
       "label": "Max. price",
       "help": "Only deals up to this price, in the currency of the country. 0: any price.",
       "min": 0.0,
@@ -678,43 +833,39 @@
       ]
     },
     {
-      "key": "salesDealsNote",
-      "default": null,
-      "kind": "note",
+      "key": "salesOnlyLows",
+      "default": false,
       "page": "sales",
-      "section": "Top deals",
-      "help": "No country: US prices. Nintendo's deals come from its European eShop, so they show only for European countries. Max. price 0 means any price."
-    },
-    {
-      "key": "salesItadKey",
-      "default": "",
-      "page": "sales",
-      "section": "Top deals",
-      "label": "IsThereAnyDeal API key",
-      "help": "Optional. With a key, the deals of other shops (Humble, Fanatical, Green Man Gaming, ...) are added, and 📉 marks a deal at its lowest price ever. Kept in the persisted global variable GameSaleCheck_itadKey, never in the settings file.",
-      "masked": true,
-      "hint": "optional",
-      "global": "GameSaleCheck_itadKey",
+      "tab": "filter",
+      "section": "Filter unwanted deals",
+      "label": "Only at their lowest price ever (📉)",
+      "help": "Lists only deals that never were cheaper in any shop. Needs the IsThereAnyDeal key (What to post). Nintendo's deals go, IsThereAnyDeal does not know the eShop.",
+      "requires": "salesIncludeDeals",
       "aliases": [
-        "sales.itadKey"
+        "sales.onlyLows"
       ]
     },
     {
-      "key": "salesUseFreeKey",
-      "default": null,
-      "kind": "action",
+      "key": "salesHideTitles",
+      "default": "",
+      "kind": "namelist",
       "page": "sales",
-      "section": "Top deals",
-      "label": "Use the key of Free Game Check",
-      "help": "Copies the IsThereAnyDeal key from the Free games page.",
-      "live": true
+      "tab": "filter",
+      "section": "Filter unwanted deals",
+      "label": "Words in the title",
+      "help": "A deal with one of these words in its title is not posted. Whole words, upper or lower case: 'simulator' hides 'Truck Simulator', not 'Simulators'. Several words count together ('truck driver'), and * stands for any letters: 'simul*'.",
+      "requires": "salesIncludeDeals",
+      "aliases": [
+        "sales.hideTitles"
+      ]
     },
     {
       "key": "salesPlatformsNote",
       "default": null,
       "kind": "note",
       "page": "sales",
-      "section": "Stores left out",
+      "tab": "filter",
+      "section": "Filter unwanted stores",
       "help": "Sales and deals of the stores ticked here are not posted."
     },
     {
@@ -722,7 +873,8 @@
       "default": "",
       "kind": "multi",
       "page": "sales",
-      "section": "Stores left out",
+      "tab": "filter",
+      "section": "Filter unwanted stores",
       "label": "Stores left out",
       "help": "Stores whose sales and deals are not posted.",
       "options": [
@@ -751,6 +903,7 @@
       "key": "salesNewBadgeHours",
       "default": 6,
       "page": "sales",
+      "tab": "look",
       "section": "Marks",
       "label": "New mark for",
       "help": "A deal new in the list, or a sale that just started, is marked 🆕 for this many hours.",
@@ -765,6 +918,7 @@
       "key": "salesSoonHours",
       "default": 24,
       "page": "sales",
+      "tab": "look",
       "section": "Marks",
       "label": "Ending-soon mark",
       "help": "A sale or deal is marked 🔥 when it ends within this many hours.",
@@ -779,6 +933,7 @@
       "key": "salesCleanLinks",
       "default": true,
       "page": "sales",
+      "tab": "look",
       "section": "Links",
       "label": "Take the tracking out of the links",
       "help": "Click trackers (google.com/url, l.facebook.com, Steam's link filter) and parameters that only count clicks (utm_..., fbclid, gclid) are taken out of the links. Affiliate links stay as they are: they pay for IsThereAnyDeal's and GamerPower's free APIs.",
@@ -790,6 +945,7 @@
       "key": "salesLauncherLinks",
       "default": false,
       "page": "sales",
+      "tab": "look",
       "section": "Links",
       "label": "Open Steam and Epic deals in their launcher",
       "help": "Steam and Epic deals open in Steam or the Epic Games Launcher instead of the browser.",
@@ -802,14 +958,58 @@
       "default": null,
       "kind": "note",
       "page": "sales",
+      "tab": "look",
       "section": "Links",
       "help": "Discord only opens web links, so the link goes through a small page on aaskjer.github.io that hands it to the launcher, with the store page as a fallback."
+    },
+    {
+      "key": "salesTitleEvents",
+      "default": "",
+      "page": "sales",
+      "tab": "look",
+      "section": "Headings",
+      "label": "Sale events",
+      "help": "The heading of this message. Empty: 🎉 Sale Events.",
+      "hint": "🎉 Sale Events",
+      "row": "salesTitles",
+      "aliases": [
+        "sales.titleEvents"
+      ]
+    },
+    {
+      "key": "salesTitleDeals",
+      "default": "",
+      "page": "sales",
+      "tab": "look",
+      "section": "Headings",
+      "label": "Top deals",
+      "help": "The heading of this message. Empty: 💸 Top Deals.",
+      "hint": "💸 Top Deals",
+      "row": "salesTitles",
+      "aliases": [
+        "sales.titleDeals"
+      ]
+    },
+    {
+      "key": "salesTitleWishlist",
+      "default": "",
+      "page": "sales",
+      "tab": "look",
+      "section": "Headings",
+      "label": "Wishlist",
+      "help": "The heading of this message. Empty: ⭐ Wishlist.",
+      "hint": "⭐ Wishlist",
+      "row": "salesTitles",
+      "aliases": [
+        "sales.titleWishlist"
+      ]
     },
     {
       "key": "salesEmbedColorEvents",
       "default": "E67E22",
       "kind": "colour",
       "page": "sales",
+      "tab": "look",
       "section": "Colours",
       "label": "Sale events colour",
       "help": "The colour of the sale events message.",
@@ -823,6 +1023,7 @@
       "default": "2ECC71",
       "kind": "colour",
       "page": "sales",
+      "tab": "look",
       "section": "Colours",
       "label": "Top deals colour",
       "help": "The colour of the top deals message.",
@@ -830,6 +1031,390 @@
       "aliases": [
         "sales.embedColorDeals"
       ]
+    },
+    {
+      "key": "salesEmbedColorWishlist",
+      "default": "F1C40F",
+      "kind": "colour",
+      "page": "sales",
+      "tab": "look",
+      "section": "Colours",
+      "label": "Wishlist colour",
+      "help": "The colour of the wishlist message.",
+      "row": "salesColours",
+      "aliases": [
+        "sales.embedColorWishlist"
+      ]
+    },
+    {
+      "key": "freeWishlistNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Wishlist",
+      "help": "What you wait to get for free: a game, or a publisher or studio like 'Riot Games' for everything it gives away. What Free Game Check finds of it gets a ⭐ in its message; a role or an action below tells you about it. A game on this list is posted even if the filter would leave it out."
+    },
+    {
+      "key": "freeWishlist",
+      "default": [],
+      "kind": "list",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Wishlist",
+      "label": "Games, publishers and studios",
+      "help": "The names Free Game Check looks out for (at most 50). Write them as the store does, upper or lower case. Only what it posts counts: with free loot switched off, no loot is found.",
+      "columns": [
+        {
+          "key": "title",
+          "kind": "string",
+          "label": "Game, publisher or studio"
+        }
+      ],
+      "aliases": [
+        "free.wishlist"
+      ]
+    },
+    {
+      "key": "freeAlertsNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Ping a role",
+      "help": "GameCheck edits its messages, and Discord notifies nobody of an edit. With a role here, an extra message names what is new and pings that role."
+    },
+    {
+      "key": "freePingRoleWishlist",
+      "default": "",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Ping a role",
+      "label": "Role for the wishlist",
+      "help": "The role to ping when something of the wishlist of Free Game Check is free: its ID, everyone or here, several separated by commas. Empty: nobody.",
+      "hint": "role ID, everyone or here",
+      "aliases": [
+        "free.pingRoleWishlist"
+      ]
+    },
+    {
+      "key": "freePingRoleGames",
+      "default": "",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Ping a role",
+      "label": "Role for free games",
+      "help": "The role to ping when a new free game is listed: its ID, everyone or here, several separated by commas. Empty: nobody.",
+      "hint": "role ID, everyone or here",
+      "row": "freePing1",
+      "aliases": [
+        "free.pingRoleGames"
+      ]
+    },
+    {
+      "key": "freePingRoleDlc",
+      "default": "",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Ping a role",
+      "label": "Role for free DLC",
+      "help": "The role to ping when a new free DLC or add-on is listed: its ID, everyone or here, several separated by commas. Empty: nobody.",
+      "hint": "role ID, everyone or here",
+      "row": "freePing1",
+      "aliases": [
+        "free.pingRoleDlc"
+      ]
+    },
+    {
+      "key": "freePingRoleLoot",
+      "default": "",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Ping a role",
+      "label": "Role for free loot",
+      "help": "The role to ping when new free loot is listed: its ID, everyone or here, several separated by commas. Empty: nobody.",
+      "hint": "role ID, everyone or here",
+      "row": "freePing2",
+      "aliases": [
+        "free.pingRoleLoot"
+      ]
+    },
+    {
+      "key": "freePingRoleDemos",
+      "default": "",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Ping a role",
+      "label": "Role for demos",
+      "help": "The role to ping when a new demo is listed: its ID, everyone or here, several separated by commas. Empty: nobody.",
+      "hint": "role ID, everyone or here",
+      "row": "freePing2",
+      "aliases": [
+        "free.pingRoleDemos"
+      ]
+    },
+    {
+      "key": "freePingDeleteHours",
+      "default": 0,
+      "page": "alerts",
+      "tab": "free",
+      "section": "Ping a role",
+      "label": "Delete these messages after",
+      "help": "Takes the messages that pinged out of the channel after this many hours. 0: they stay.",
+      "min": 0.0,
+      "max": 999999.0,
+      "unit": "hours",
+      "aliases": [
+        "free.pingDeleteHours"
+      ]
+    },
+    {
+      "key": "freeRoleNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Ping a role",
+      "help": "Role ID: Developer Mode on in Discord, right-click the role in the server's settings, Copy Role ID. A bot needs the permission 'Mention @everyone, @here and All Roles', or the role has to be one that anyone may mention."
+    },
+    {
+      "key": "freeRunAction",
+      "default": "",
+      "kind": "options",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Start an action",
+      "label": "Start an action",
+      "help": "An action of yours that is started for every new entry, one after the other, at most 10 per run - for a message in your chat, a sound or a scene.",
+      "options": [
+        {
+          "value": "",
+          "label": "No action"
+        }
+      ],
+      "optionsFrom": "",
+      "aliases": [
+        "free.runAction"
+      ]
+    },
+    {
+      "key": "freeRunActionFor",
+      "default": "games",
+      "kind": "multi",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Start an action",
+      "label": "Start it for",
+      "help": "The messages whose new entries start the action.",
+      "requires": "freeRunAction",
+      "options": [
+        {
+          "value": "games",
+          "label": "Free games"
+        },
+        {
+          "value": "dlc",
+          "label": "Free DLC"
+        },
+        {
+          "value": "loot",
+          "label": "Free loot"
+        },
+        {
+          "value": "demos",
+          "label": "New demos"
+        },
+        {
+          "value": "wishlist",
+          "label": "Wishlist"
+        }
+      ],
+      "aliases": [
+        "free.runActionFor"
+      ]
+    },
+    {
+      "key": "freeActionNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Start an action",
+      "help": "What the action gets for each new free game, DLC, loot or demo:\n%gameCheckTitle%: the title\n%gameCheckStore%: the store or platform\n%gameCheckUrl%: the link\n%gameCheckRegularPrice%: what it costs otherwise, if known\n%gameCheckEnds%: when it ends, like 2027-01-07 17:00, if known\n%gameCheckTopic%: games, dlc, loot, demos or wishlist\n%gameCheckNumber%, %gameCheckCount%: which start of this run it is, and of how many"
+    },
+    {
+      "key": "salesWishlistNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Wishlist",
+      "help": "A message of its own for what you wait for: a game that is at its price or below, in the store that sells it cheapest - or a publisher or studio, like 'Riot Games', for every game of theirs on sale. 'Up to' is what it may cost, in the currency of your country (Sales page, Prices). 0: any discount counts."
+    },
+    {
+      "key": "salesWishlist",
+      "default": [],
+      "kind": "list",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Wishlist",
+      "label": "Games, publishers and studios",
+      "help": "The names Game Sale Check looks out for, and what each may cost (at most 50, 10 of them publishers or studios). Write them as the store does, upper or lower case. A game that has its own row follows its own price. The Status page names what no store knows.",
+      "columns": [
+        {
+          "key": "title",
+          "kind": "string",
+          "label": "Game, publisher or studio"
+        },
+        {
+          "key": "price",
+          "kind": "double",
+          "label": "Up to"
+        }
+      ],
+      "aliases": [
+        "sales.wishlist"
+      ]
+    },
+    {
+      "key": "salesWishlistShopsNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Wishlist",
+      "help": "With an IsThereAnyDeal key (Sales page, More shops) the prices of all shops count. Without one it is Steam's prices, and what the other stores have on sale."
+    },
+    {
+      "key": "salesAlertsNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Ping a role",
+      "help": "GameCheck edits its messages, and Discord notifies nobody of an edit. With a role here, an extra message names what is new and pings that role."
+    },
+    {
+      "key": "salesPingRoleWishlist",
+      "default": "",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Ping a role",
+      "label": "Role for the wishlist",
+      "help": "The role to ping when something of the wishlist of Game Sale Check is at its price: its ID, everyone or here, several separated by commas. Empty: nobody.",
+      "hint": "role ID, everyone or here",
+      "aliases": [
+        "sales.pingRoleWishlist"
+      ]
+    },
+    {
+      "key": "salesPingRoleEvents",
+      "default": "",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Ping a role",
+      "label": "Role for sale events",
+      "help": "The role to ping when a sale starts: its ID, everyone or here, several separated by commas. Empty: nobody.",
+      "hint": "role ID, everyone or here",
+      "row": "salesPing",
+      "aliases": [
+        "sales.pingRoleEvents"
+      ]
+    },
+    {
+      "key": "salesPingRoleDeals",
+      "default": "",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Ping a role",
+      "label": "Role for top deals",
+      "help": "The role to ping when a new deal is listed: its ID, everyone or here, several separated by commas. Empty: nobody.",
+      "hint": "role ID, everyone or here",
+      "row": "salesPing",
+      "aliases": [
+        "sales.pingRoleDeals"
+      ]
+    },
+    {
+      "key": "salesPingDeleteHours",
+      "default": 0,
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Ping a role",
+      "label": "Delete these messages after",
+      "help": "Takes the messages that pinged out of the channel after this many hours. 0: they stay.",
+      "min": 0.0,
+      "max": 999999.0,
+      "unit": "hours",
+      "aliases": [
+        "sales.pingDeleteHours"
+      ]
+    },
+    {
+      "key": "salesRoleNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Ping a role",
+      "help": "Role ID: Developer Mode on in Discord, right-click the role in the server's settings, Copy Role ID. A bot needs the permission 'Mention @everyone, @here and All Roles', or the role has to be one that anyone may mention."
+    },
+    {
+      "key": "salesRunAction",
+      "default": "",
+      "kind": "options",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Start an action",
+      "label": "Start an action",
+      "help": "An action of yours that is started for every new entry, one after the other, at most 10 per run - for a message in your chat, a sound or a scene.",
+      "options": [
+        {
+          "value": "",
+          "label": "No action"
+        }
+      ],
+      "optionsFrom": "",
+      "aliases": [
+        "sales.runAction"
+      ]
+    },
+    {
+      "key": "salesRunActionFor",
+      "default": "wishlist",
+      "kind": "multi",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Start an action",
+      "label": "Start it for",
+      "help": "The messages whose new entries start the action.",
+      "requires": "salesRunAction",
+      "options": [
+        {
+          "value": "events",
+          "label": "Sale events"
+        },
+        {
+          "value": "deals",
+          "label": "Top deals"
+        },
+        {
+          "value": "wishlist",
+          "label": "Wishlist"
+        }
+      ],
+      "aliases": [
+        "sales.runActionFor"
+      ]
+    },
+    {
+      "key": "salesActionNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Start an action",
+      "help": "What the action gets for each new sale, deal or game of the wishlist:\n%gameCheckTitle%: the game, or the name of the sale\n%gameCheckStore%: the store\n%gameCheckUrl%: the link, if known\n%gameCheckPrice%: what it costs now (empty for a sale event)\n%gameCheckRegularPrice%: what it costs without the discount (empty for a sale event)\n%gameCheckDiscount%: the discount in percent, a number like 60 (empty for a sale event)\n%gameCheckEnds%: when it ends, like 2027-01-07 17:00, if known\n%gameCheckTopic%: events, deals or wishlist\n%gameCheckNumber%, %gameCheckCount%: which start of this run it is, and of how many"
     },
     {
       "key": "scheduleNote",
@@ -865,6 +1450,19 @@
       "unit": "days",
       "aliases": [
         "free.resendIntervalDays"
+      ]
+    },
+    {
+      "key": "freeResendTime",
+      "default": "",
+      "kind": "time",
+      "page": "schedule",
+      "section": "Free Game Check",
+      "label": "Post anew at",
+      "help": "The time of day the messages are posted anew at, like 18:00, by this computer's clock. Empty: the time of day of the round before.",
+      "requires": "freeResendIntervalDays>0",
+      "aliases": [
+        "free.resendTime"
       ]
     },
     {
@@ -908,6 +1506,19 @@
       ]
     },
     {
+      "key": "salesResendTime",
+      "default": "",
+      "kind": "time",
+      "page": "schedule",
+      "section": "Game Sale Check",
+      "label": "Post anew at",
+      "help": "The time of day the messages are posted anew at, like 18:00, by this computer's clock. Empty: the time of day of the round before.",
+      "requires": "salesResendIntervalDays>0",
+      "aliases": [
+        "sales.resendTime"
+      ]
+    },
+    {
       "key": "salesDeleteOldOnResend",
       "default": true,
       "page": "schedule",
@@ -925,7 +1536,7 @@
       "kind": "note",
       "page": "schedule",
       "section": "Game Sale Check",
-      "help": "A resend keeps the time of day of the round before; a round missed while Streamer.bot was off starts anew."
+      "help": "A resend keeps the time of day of the round before, or comes at the time set here; a round missed while Streamer.bot was off is made up for when it starts."
     },
     {
       "key": "statusNote",
@@ -991,7 +1602,9 @@
     "releases": "aaskjer/GameCheck",
     "logo": "https://github.com/aaskjer/GameCheck/blob/main/Assets/logo.png?raw=true",
     "logPrefix": "[GameCheck/Settings]",
-    "requires": "2.3.0",
+    "requires": "2.12.0",
+    "width": 626.0,
+    "height": 720.0,
     "pages": [
       {
         "id": "discord",
@@ -1001,12 +1614,55 @@
       {
         "id": "free",
         "title": "Free games",
-        "icon": "🎮"
+        "icon": "🎮",
+        "tabs": [
+          {
+            "id": "content",
+            "title": "What to post"
+          },
+          {
+            "id": "filter",
+            "title": "Filter"
+          },
+          {
+            "id": "look",
+            "title": "Look"
+          }
+        ]
       },
       {
         "id": "sales",
         "title": "Sales",
-        "icon": "🛍️"
+        "icon": "🛍️",
+        "tabs": [
+          {
+            "id": "content",
+            "title": "What to post"
+          },
+          {
+            "id": "filter",
+            "title": "Filter"
+          },
+          {
+            "id": "look",
+            "title": "Look"
+          }
+        ]
+      },
+      {
+        "id": "alerts",
+        "title": "Alerts",
+        "icon": "🔔",
+        "tabs": [
+          {
+            "id": "free",
+            "title": "Free games"
+          },
+          {
+            "id": "sales",
+            "title": "Sales"
+          }
+        ]
       },
       {
         "id": "schedule",
@@ -1058,7 +1714,7 @@
           },
           {
             "label": "Free loot",
-            "text": "no message"
+            "text": "switched off"
           },
           {
             "label": "New demos",
@@ -1066,6 +1722,10 @@
             "tone": "muted",
             "text": "100000000000000014",
             "copy": true
+          },
+          {
+            "label": "Wishlist",
+            "text": "free right now: Hades"
           },
           {
             "label": "Set Arguments",
@@ -1102,6 +1762,17 @@
             "tone": "muted",
             "text": "100000000000000022",
             "copy": true
+          },
+          {
+            "label": "Wishlist",
+            "pill": "posted 1 hour ago",
+            "tone": "muted",
+            "text": "100000000000000023",
+            "copy": true
+          },
+          {
+            "label": "Companies",
+            "text": "Riot Games"
           },
           {
             "label": "Set Arguments",
@@ -1143,8 +1814,8 @@
         "states": [
           {
             "text": "Sales: off",
-            "when": "!salesIncludeEvents && !salesIncludeDeals",
-            "tooltip": "Game Sale Check posts nothing: both messages are switched off (Sales page)."
+            "when": "!salesIncludeEvents && !salesIncludeDeals && !salesWishlist",
+            "tooltip": "Game Sale Check posts nothing: both messages are switched off (Sales page) and its wishlist is empty (Alerts page)."
           },
           {
             "text": "Sales: bot",
