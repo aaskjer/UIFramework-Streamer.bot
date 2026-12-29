@@ -335,7 +335,8 @@ namespace UIFramework.Tests
             {
                 Assert.True(w.On(() => w.Context.Spec.Locked));
                 Assert.Equal(0, w.On(() => w.Menus()));
-                foreach (double width in new[] { 1100.0, 100.0 })
+                // Within 1024: Windows makes no window much wider than the screen, and a build agent's has no more.
+                foreach (double width in new[] { 1000.0, 100.0 })
                 {
                     w.On(() => { w.Window.Width = width; w.Window.Height = 100; });
                     w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
