@@ -1243,6 +1243,15 @@
       "help": "What the action gets for each new free game, DLC, loot or demo:\n%gameCheckTitle%: the title\n%gameCheckStore%: the store or platform\n%gameCheckUrl%: the link\n%gameCheckRegularPrice%: what it costs otherwise, if known\n%gameCheckEnds%: when it ends, like 2027-01-07 17:00, if known\n%gameCheckTopic%: games, dlc, loot, demos or wishlist\n%gameCheckNumber%, %gameCheckCount%: which start of this run it is, and of how many"
     },
     {
+      "key": "freeTriggerNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "free",
+      "section": "Start an action",
+      "help": "More than one action, or a different one for each message? Give them a trigger instead: Custom, GameCheck, Free Game Check. The triggers carry the same arguments; the Help page lists them, with a button to try each."
+    },
+    {
       "key": "salesWishlistNote",
       "default": null,
       "kind": "note",
@@ -1415,6 +1424,15 @@
       "tab": "sales",
       "section": "Start an action",
       "help": "What the action gets for each new sale, deal or game of the wishlist:\n%gameCheckTitle%: the game, or the name of the sale\n%gameCheckStore%: the store\n%gameCheckUrl%: the link, if known\n%gameCheckPrice%: what it costs now (empty for a sale event)\n%gameCheckRegularPrice%: what it costs without the discount (empty for a sale event)\n%gameCheckDiscount%: the discount in percent, a number like 60 (empty for a sale event)\n%gameCheckEnds%: when it ends, like 2027-01-07 17:00, if known\n%gameCheckTopic%: events, deals or wishlist\n%gameCheckNumber%, %gameCheckCount%: which start of this run it is, and of how many"
+    },
+    {
+      "key": "salesTriggerNote",
+      "default": null,
+      "kind": "note",
+      "page": "alerts",
+      "tab": "sales",
+      "section": "Start an action",
+      "help": "More than one action, or a different one for each message? Give them a trigger instead: Custom, GameCheck, Game Sale Check. The triggers carry the same arguments; the Help page lists them, with a button to try each."
     },
     {
       "key": "scheduleNote",
@@ -1907,6 +1925,332 @@
           "url": "https://github.com/eikowagenknecht/lootscraper"
         }
       ]
-    }
+    },
+    "triggers": [
+      {
+        "name": "GameCheck: New Free Game",
+        "code": "gc_onFreeGame",
+        "what": "A new free game is listed.",
+        "args": [
+          {
+            "name": "gameCheckTitle",
+            "text": "Hades"
+          },
+          {
+            "name": "gameCheckStore",
+            "text": "Epic Games"
+          },
+          {
+            "name": "gameCheckUrl",
+            "text": "https://store.epicgames.com/en-US/p/hades"
+          },
+          {
+            "name": "gameCheckRegularPrice",
+            "text": "€24.50"
+          },
+          {
+            "name": "gameCheckEnds",
+            "text": "2027-01-07 17:00"
+          },
+          {
+            "name": "gameCheckTopic",
+            "text": "games"
+          },
+          {
+            "name": "gameCheckNumber",
+            "text": "1"
+          },
+          {
+            "name": "gameCheckCount",
+            "text": "1"
+          }
+        ]
+      },
+      {
+        "name": "GameCheck: New Free DLC",
+        "code": "gc_onFreeDlc",
+        "what": "A new free DLC or add-on is listed.",
+        "args": [
+          {
+            "name": "gameCheckTitle",
+            "text": "Hades - Soundtrack"
+          },
+          {
+            "name": "gameCheckStore",
+            "text": "Epic Games"
+          },
+          {
+            "name": "gameCheckUrl",
+            "text": "https://store.epicgames.com/en-US/p/hades"
+          },
+          {
+            "name": "gameCheckRegularPrice",
+            "text": "€24.50"
+          },
+          {
+            "name": "gameCheckEnds",
+            "text": "2027-01-07 17:00"
+          },
+          {
+            "name": "gameCheckTopic",
+            "text": "dlc"
+          },
+          {
+            "name": "gameCheckNumber",
+            "text": "1"
+          },
+          {
+            "name": "gameCheckCount",
+            "text": "1"
+          }
+        ]
+      },
+      {
+        "name": "GameCheck: New Free Loot",
+        "code": "gc_onFreeLoot",
+        "what": "New free loot is listed: an in-game item, a beta, a gift pack.",
+        "args": [
+          {
+            "name": "gameCheckTitle",
+            "text": "League of Legends: Champion Skin"
+          },
+          {
+            "name": "gameCheckStore",
+            "text": "Prime Gaming"
+          },
+          {
+            "name": "gameCheckUrl",
+            "text": "https://gaming.amazon.com/home"
+          },
+          {
+            "name": "gameCheckRegularPrice",
+            "text": ""
+          },
+          {
+            "name": "gameCheckEnds",
+            "text": "2027-01-07 17:00"
+          },
+          {
+            "name": "gameCheckTopic",
+            "text": "loot"
+          },
+          {
+            "name": "gameCheckNumber",
+            "text": "1"
+          },
+          {
+            "name": "gameCheckCount",
+            "text": "1"
+          }
+        ]
+      },
+      {
+        "name": "GameCheck: New Demo",
+        "code": "gc_onDemo",
+        "what": "A new demo is listed.",
+        "args": [
+          {
+            "name": "gameCheckTitle",
+            "text": "Hades II Demo"
+          },
+          {
+            "name": "gameCheckStore",
+            "text": "Steam"
+          },
+          {
+            "name": "gameCheckUrl",
+            "text": "https://store.steampowered.com/"
+          },
+          {
+            "name": "gameCheckRegularPrice",
+            "text": ""
+          },
+          {
+            "name": "gameCheckEnds",
+            "text": ""
+          },
+          {
+            "name": "gameCheckTopic",
+            "text": "demos"
+          },
+          {
+            "name": "gameCheckNumber",
+            "text": "1"
+          },
+          {
+            "name": "gameCheckCount",
+            "text": "1"
+          }
+        ]
+      },
+      {
+        "name": "GameCheck: Wished Game Free",
+        "code": "gc_onWishFree",
+        "what": "Something of the wishlist of Free Game Check is free. The trigger of its message fires as well.",
+        "args": [
+          {
+            "name": "gameCheckTitle",
+            "text": "Hades"
+          },
+          {
+            "name": "gameCheckStore",
+            "text": "Epic Games"
+          },
+          {
+            "name": "gameCheckUrl",
+            "text": "https://store.epicgames.com/en-US/p/hades"
+          },
+          {
+            "name": "gameCheckRegularPrice",
+            "text": "€24.50"
+          },
+          {
+            "name": "gameCheckEnds",
+            "text": "2027-01-07 17:00"
+          },
+          {
+            "name": "gameCheckTopic",
+            "text": "wishlist"
+          },
+          {
+            "name": "gameCheckNumber",
+            "text": "1"
+          },
+          {
+            "name": "gameCheckCount",
+            "text": "1"
+          }
+        ]
+      },
+      {
+        "name": "GameCheck: Sale Started",
+        "code": "gc_onSaleStart",
+        "what": "A sale event starts, like Steam's Winter Sale.",
+        "args": [
+          {
+            "name": "gameCheckTitle",
+            "text": "Steam Winter Sale"
+          },
+          {
+            "name": "gameCheckStore",
+            "text": "Steam"
+          },
+          {
+            "name": "gameCheckUrl",
+            "text": "https://store.steampowered.com/"
+          },
+          {
+            "name": "gameCheckEnds",
+            "text": "2027-01-07 19:00"
+          },
+          {
+            "name": "gameCheckTopic",
+            "text": "events"
+          },
+          {
+            "name": "gameCheckNumber",
+            "text": "1"
+          },
+          {
+            "name": "gameCheckCount",
+            "text": "1"
+          }
+        ]
+      },
+      {
+        "name": "GameCheck: New Deal",
+        "code": "gc_onDeal",
+        "what": "A new deal is listed among the top deals.",
+        "args": [
+          {
+            "name": "gameCheckTitle",
+            "text": "Hades"
+          },
+          {
+            "name": "gameCheckStore",
+            "text": "Steam"
+          },
+          {
+            "name": "gameCheckUrl",
+            "text": "https://store.steampowered.com/app/1145360/"
+          },
+          {
+            "name": "gameCheckPrice",
+            "text": "€9.80"
+          },
+          {
+            "name": "gameCheckRegularPrice",
+            "text": "€24.50"
+          },
+          {
+            "name": "gameCheckDiscount",
+            "text": "60"
+          },
+          {
+            "name": "gameCheckEnds",
+            "text": "2027-01-07 17:00"
+          },
+          {
+            "name": "gameCheckTopic",
+            "text": "deals"
+          },
+          {
+            "name": "gameCheckNumber",
+            "text": "1"
+          },
+          {
+            "name": "gameCheckCount",
+            "text": "1"
+          }
+        ]
+      },
+      {
+        "name": "GameCheck: Wished Game At Its Price",
+        "code": "gc_onWishDeal",
+        "what": "A game of the wishlist of Game Sale Check is at its price. If it is among the top deals too, New Deal fires as well.",
+        "args": [
+          {
+            "name": "gameCheckTitle",
+            "text": "Hades"
+          },
+          {
+            "name": "gameCheckStore",
+            "text": "Steam"
+          },
+          {
+            "name": "gameCheckUrl",
+            "text": "https://store.steampowered.com/app/1145360/"
+          },
+          {
+            "name": "gameCheckPrice",
+            "text": "€9.80"
+          },
+          {
+            "name": "gameCheckRegularPrice",
+            "text": "€24.50"
+          },
+          {
+            "name": "gameCheckDiscount",
+            "text": "60"
+          },
+          {
+            "name": "gameCheckEnds",
+            "text": "2027-01-07 17:00"
+          },
+          {
+            "name": "gameCheckTopic",
+            "text": "wishlist"
+          },
+          {
+            "name": "gameCheckNumber",
+            "text": "1"
+          },
+          {
+            "name": "gameCheckCount",
+            "text": "1"
+          }
+        ]
+      }
+    ]
   }
 }
