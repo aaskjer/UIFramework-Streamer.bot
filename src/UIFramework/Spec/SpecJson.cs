@@ -107,6 +107,7 @@ public static class SpecJson
             spec.Width = (double)root["width"];
         if (root["height"] != null)
             spec.Height = (double)root["height"];
+        ReadWidths(spec, root);
         if (root["language"] != null)
             spec.Language = (string)root["language"];
         spec.Locked = root["locked"]?.Type == JTokenType.Boolean && (bool)root["locked"];
@@ -480,5 +481,37 @@ public static class SpecJson
                     spec?.ReadProblems.Add($"A line of the {where} section '{(string)o["heading"]}' is neither a note, a command nor a link (a Tip?); it is left out.");
             }
         return section;
+    }
+
+    /// <summary>The window's least, largest and fixed width (<c>minWidth</c>, <c>maxWidth</c>, <c>fixedWidth</c>), and
+    /// the width it opens with brought within them. What makes no sense is named among the problems.</summary>
+    private static void ReadWidths(WindowSpec spec, JObject root)
+    {
+        double? Read(string name)
+        {
+            JToken value = root[name];
+            if (value == null || value.Type == JTokenType.Null)
+                return null;
+            if (value.Type is JTokenType.Integer or JTokenType.Float && (double)value > 0 && !double.IsInfinity((double)value))
+                return (double)value;
+            spec.ReadProblems.Add($"The window's {name} is {value.ToString(Formatting.None)}, which is no width in pixels; it is not read.");
+            return null;
+        }
+        double? least = Read("minWidth"), most = Read("maxWidth"), one = Read("fixedWidth");
+        if (one != null)
+        {
+            if (least != null || most != null)
+                spec.ReadProblems.Add("The window has a fixedWidth and a minWidth or maxWidth; only the fixedWidth is read.");
+            least = most = one;
+        }
+        else if (most < least)
+        {
+            spec.ReadProblems.Add($"The window's maxWidth ({most}) is less than its minWidth ({least}); the maxWidth is not read.");
+            most = null;
+        }
+        if (most != null)
+            spec.MaxWidth = most.Value;
+        spec.MinWidth = least ?? Math.Min(spec.MinWidth, spec.MaxWidth);
+        spec.Width = Math.Max(spec.MinWidth, Math.Min(spec.Width, spec.MaxWidth));
     }
 }

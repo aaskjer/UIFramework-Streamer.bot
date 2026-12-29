@@ -655,9 +655,14 @@ public sealed class Fields
     /// screen reader.</summary>
     public static void TwitchOnly(CheckBox toggle)
     {
-        var label = new StackPanel { Orientation = Orientation.Horizontal };
-        label.Children.Add(new TextBlock { Text = (toggle.Content as TextBlock)?.Text ?? toggle.Content as string, VerticalAlignment = VerticalAlignment.Center });
-        label.Children.Add(Ui.Pill(Text.T("field.twitchOnly"), Theme.AccentSoft, Theme.AccentText));
+        // A grid, not a row: the label wraps in the width the pill leaves, and the pill is never pushed out of sight.
+        var label = new Grid();
+        label.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        label.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        label.Children.Add(new TextBlock { Text = (toggle.Content as TextBlock)?.Text ?? toggle.Content as string, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        Border pill = Ui.Pill(Text.T("field.twitchOnly"), Theme.AccentSoft, Theme.AccentText);
+        Grid.SetColumn(pill, 1);
+        label.Children.Add(pill);
         toggle.Content = label;
         AutomationProperties.SetName(toggle, $"{AutomationProperties.GetName(toggle)} ({Text.T("field.twitchOnly")})");
     }

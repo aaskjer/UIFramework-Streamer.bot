@@ -2727,6 +2727,8 @@ public static class Customize
             return box;
         }
         TextBox width = Box(Text.T("cust.size.width")), height = Box(Text.T("cust.size.height"));
+        // A fixed width is the project's; the box only shows it.
+        width.IsEnabled = !ctx.Spec.FixedWidth;
         var times = new TextBlock { Text = "×", Foreground = Theme.SubFg, Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
         int declaredWidth = (int)Math.Round(ctx.Spec.Width), declaredHeight = (int)Math.Round(ctx.Spec.Height);
         Button reset = Ui.IconButton(Icons.Reset, Icons.Font, Text.T("cust.size.reset", declaredWidth, declaredHeight));
@@ -2757,7 +2759,7 @@ public static class Customize
             if (window.WindowState != WindowState.Normal)
                 window.WindowState = WindowState.Normal;
             Size room = Shell.ScreenRoom();
-            window.Width = Math.Max(window.MinWidth, Math.Min(w, room.Width));
+            window.Width = Math.Max(window.MinWidth, Math.Min(w, Math.Min(room.Width, window.MaxWidth)));
             window.Height = Math.Max(window.MinHeight, Math.Min(h, room.Height));
         }
         void Take()

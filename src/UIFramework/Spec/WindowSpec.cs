@@ -38,6 +38,13 @@ public sealed class WindowSpec
     /// <summary>The window's size as it opens, and the least it can be made.</summary>
     public double Width = 620, Height = 720, MinWidth = 560, MinHeight = 560;
 
+    /// <summary>The largest width the window can be made; infinite where the project sets none. The same as
+    /// <see cref="MinWidth"/>: the width is fixed.</summary>
+    public double MaxWidth = double.PositiveInfinity;
+
+    /// <summary>The window has one width, and only its height can be changed.</summary>
+    public bool FixedWidth => MaxWidth <= MinWidth;
+
     /// <summary>The pages in the rail's order, each with its builder: what <see cref="Resolve"/> makes of
     /// <see cref="SpecPages"/>, or what a host in code adds itself.</summary>
     public readonly List<PageSpec> Pages = [];

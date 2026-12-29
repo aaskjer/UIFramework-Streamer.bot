@@ -133,6 +133,53 @@ namespace UIFramework.Tests
             }
         });
 
+        private static CheckBox Switch(string label) => new CheckBox
+        {
+            Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap },
+            Template = Ui.SwitchTemplate(),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+
+        [Fact]
+        public void A_switchs_long_label_wraps_and_leaves_room_for_the_one_beside_it() => Sta(() =>
+        {
+            var loot = Switch("Free loot, betas and in-game items");
+            var demos = Switch("Popular new demos");
+            var row = (FieldRow)Ui.Row(loot, demos);
+            Lay(row, 700);
+            Assert.Equal(1, row.LineCount);
+            double oneLine = loot.ActualHeight;
+            Lay(row, 380);
+            Assert.Equal(1, row.LineCount);
+            Assert.True(loot.ActualHeight > oneLine + 5, "the label did not wrap");
+            Assert.True(loot.ActualWidth <= 186.5, "the switch is " + loot.ActualWidth + " wide");
+            // Too narrow for a readable label: one under the other, over the whole line.
+            Lay(row, 260);
+            Assert.Equal(2, row.LineCount);
+        });
+
+        [Fact]
+        public void A_switchs_longest_word_stays_whole() => Sta(() =>
+        {
+            var cells = new FrameworkElement[] { Switch("Benachrichtigungseinstellungen anzeigen"), Switch("Demos") };
+            var row = (FieldRow)Ui.Row(cells);
+            Lay(row, 340);
+            Assert.Equal(2, row.LineCount);
+        });
+
+        [Fact]
+        public void A_twitch_only_switch_wraps_too_and_keeps_its_pill() => Sta(() =>
+        {
+            var toggle = Switch("Free loot, betas and in-game items");
+            Fields.TwitchOnly(toggle);
+            var row = (FieldRow)Ui.Row(toggle, Switch("Popular new demos"));
+            Lay(row, 520);
+            Assert.Equal(1, row.LineCount);
+            var pill = ((Grid)toggle.Content).Children.OfType<Border>().Single();
+            Assert.True(pill.ActualWidth >= pill.DesiredSize.Width - pill.Margin.Left - pill.Margin.Right - 0.5);
+            Assert.True(pill.TranslatePoint(new Point(pill.ActualWidth, 0), row).X <= 256.5);
+        });
+
         [Fact]
         public void A_hidden_field_needs_no_room() => Sta(() =>
         {

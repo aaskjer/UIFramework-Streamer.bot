@@ -10,7 +10,7 @@ What the extension declares stands there too, as a file to read and copy from
 An extension can lock its layout (`Lock()` on its window, see [Schema.md](Schema.md)). A locked window has no pen
 button, and with it no export and import. It looks the way the extension declares it, whatever the layout file
 says about pages, fields, sections and the accent colour. Dark or light theme, the language, the help under the
-fields and the window's size stay the user's.
+fields and the window's size and place stay the user's.
 
 <p align="center"><img src="images/customize-dark.png" width="420" alt="Blackjack's Table page in the customise mode"></p>
 <p align="center"><sub>The customise mode: every section in a frame, a handle on every field, the bar with accent colour, language, the window's size and the layout buttons.</sub></p>
@@ -138,8 +138,9 @@ fields and the window's size stay the user's.
   Log pages included, for every window of this extension; a locked window has a bulb in its footer for it.
   The size shows the window's width and height as they are, and follows it while it is resized. A size typed in
   the window takes at once (Enter, or leaving the box); the arrow beside it gives it the size the extension
-  declares. Either way it is the size the window opens with next time, since the window keeps the size it is
-  closed with, in the mode and outside it.
+  declares. Either way it is the size the window opens with next time, since the window keeps the size and the
+  place it is closed with, in the mode and outside it. Where the extension limits the window's width, a typed one
+  stays within that; where it fixes the width, only the height can be typed.
 - **Messages:** the templates can be sorted, renamed and hidden on their page; they cannot be dragged to
   another page.
 
@@ -241,7 +242,8 @@ is moved there when the window opens; a file the folder has already is not repla
 | `autoUpdate`                   | `false`: the loader no longer asks about new versions when this extension's window opens. For every extension at once it goes into `<Streamer.bot>\UIFramework\loader.json` (docs/Loader.md) |
 | `updateNotices`                | `false`: this extension is left out of the update notice that comes once per Streamer.bot start (the switch *Tell me about updates* on its About page; docs/Schema.md, *Update notice*); missing: on |
 | `helpLines`                    | `true`: each field's help is a line under it instead of its tooltip (*Help under fields* in the bar); missing: tooltips |
-| `window.width`, `window.height` | the size the window opens with, in whole pixels. The window writes the size it is closed with, and the boxes in the customise mode's bar set it; missing, or one of the two not above 0: the size the extension declares. Never smaller than the window's least, nor larger than the screen |
+| `window.width`, `window.height` | the size the window opens with, in whole pixels. The window writes the size it is closed with, and the boxes in the customise mode's bar set it; missing, or one of the two not above 0: the size the extension declares. Never smaller than the window's least, nor larger than the screen or the width the extension allows |
+| `window.left`, `window.top`    | where the window was closed, in whole pixels, negative left of or above the main monitor. The window writes them once it was moved or resized. Where it would reach past the monitors it opens moved back onto them; missing, or where no monitor shows it, in the middle of the screen |
 | `window.maximized`             | `true`: the window was closed maximized and opens so again, at `width` × `height` once it is made smaller |
 | `tourSeen`                     | `true`: the window's tour has been shown and no longer starts by itself (the **?** at the top right still shows it); `false` or missing: it starts on the next open |
 | `skipVersion`                  | where a settings action before 0.3.0 kept a skipped version, for this extension alone; still read. From 0.3.0 on it is kept once for every extension, in `<Streamer.bot>\UIFramework\loader.json`, and lands here only when that file cannot be read or written |
