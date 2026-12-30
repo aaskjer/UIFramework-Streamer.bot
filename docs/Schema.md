@@ -66,6 +66,7 @@ conventions cannot know.
 | `requires`     | no       | a `bool`'s key, or a condition on any field (`numberOfSlots>=5`, `cpBetMode=fixed`, `mode!=free`; `=`, `!=`, `<`, `<=`, `>`, `>=`): the field is greyed out while it does not hold. To hide it instead, use `showWhen` (a section heading whose fields are all hidden hides with them). `hide:` in front of a `requires` did the same before there was a `showWhen`; it is no longer read, the field then always shows, and the red **i** names the `showWhen` to write. `!key` holds while a switch is off or a field (or a list) is empty. A key the window does not show (hidden by the user) is read from its saved value. A condition compares the value as it is stored, shown or not: a `percent` as the number, or as the fraction where `factor` is 0.01 (`reshuffleThreshold>=0.5` for 50 %), a `duration` in seconds, an "unlimited" 0 as the large number it is saved as. `<`, `<=`, `>`, `>=` need a number on both sides; the check names one that compares text |
 | `showWhen`     | no       | the field is shown only while the condition holds, whatever its kind (a field, a switch, a note, a button, a list): `questionSource=igdb`; several values, one of which must be picked, `questionSource=opentdb|wikidata`; none of them, `questionSource!=custom|igdb`; several conditions that must all hold, `mixOwn && questionSource!=custom`; a switch that is off, `!useBot`. `requires` still greys out; both can be set |
 | `shows`        | no       | on a dropdown: per option value the keys of the fields that option shows, `{ "igdb": ["igdbClientId", "igdbClientSecret"], "opentdb": ["cacheSize"] }` (host block: `shows: new[] { "igdb: igdbClientId, igdbClientSecret", "opentdb: cacheSize" }`). A field named by several options shows with any of them; a field with a `showWhen` of its own needs both |
+| `optionHelp`   | no       | on a `multi`: per option value what it means, `{ "voice": "Someone joins or leaves a voice channel." }` (host block: `optionHelp: new[] { "voice: Someone joins or leaves a voice channel." }`), shown as the tooltip of its box. An option without one shows the field's `help`, which also stands on the field's caption; a field that shows no caption has its `help` under each box's own text. A DLL before 3.10.0 shows `help` at every box |
 | `masked`       | no       | true: a text field shown as dots, with an eye button that reveals it (a token, a client secret); the value is saved like any other |
 | `hint`         | no       | for a one-line text field, masked or not: grey text inside the field while it is empty (`not set`, `optional`). `Tx` translates it |
 | `global`       | no       | the name of a persisted global of Streamer.bot that holds this value instead of the settings file (a token another action reads from there). The settings action reads it when the window opens and writes it after a save; the value is never in the file, an export or the log, and a reset leaves it. Needs stub 0.3.3; see *A secret in a global* under *The game's side* |
@@ -108,7 +109,8 @@ is the stop `"2.0"`. Numbers are written and compared with a point whatever the 
 
 A list's `columns` are objects in the schema, `{ "key": "word", "kind": "text", "label": "Word", "readOnly": true,
 "platform": "kick" }`; the host block's `"word|text|Word|readonly"` is read from a schema written by hand too. So is
-`shows` as the host block takes it, `["igdb: igdbClientId, igdbClientSecret"]`.
+`shows` as the host block takes it, `["igdb: igdbClientId, igdbClientSecret"]`, and `optionHelp`, `["voice: Someone joins or
+leaves a voice channel."]`.
 
 What the red **i** names in a declaration, beyond a key or an option that does not exist: `panel`, `auto` or
 `confirm` on a field that is no button; `placeholders` on one that is no message and no text; a `platform` other than twitch,
@@ -123,7 +125,8 @@ page `sblog` named without a Streamer.bot log declared; `rowsFrom` on anything b
 a key that is no setting, or beside `file` or `transient`; `rowKey`, `fixedRows`, `rowNumbers` or `filter` on a field that is no list, `fitWidth` on one that is neither a list nor a table, a `rowKey`
 column the list does not have, a `filter` condition without an operator or one that names what is neither a column
 nor a setting (such a condition counts as holding, so every row shows); `optionsFrom` on a field that is no dropdown, one that names itself or a key
-that is no setting; a `multi` without options, or whose default names a value none of them has; a
+that is no setting; a `multi` without options, or whose default names a value none of them has; `optionHelp` for an
+option the `multi` does not have, or on another kind of field; a
 `time` with `min` or `max`, or whose default is not written `HH:mm`; a `global` on a button, a note, a table or a
 list, without a name, together with `file`, or named by two settings (such a field is locked, so its value never
 falls back to a file); a `requires` that is no version, or above the UIFramework that opened the window; a group of pages without an id
@@ -321,7 +324,8 @@ through the customise mode or a theme switch).
   **Ctrl+PageUp** the one before, from anywhere in the window.
 - **A screen reader** meets a tab list named after the page, with its tabs as tab items, the open one selected; a tab
   with unsaved changes says so.
-- **Unsaved changes**: a tab that holds some has a dot beside its title, besides the count in the footer.
+- **Unsaved changes**: a tab that holds some has a dot beside its title, besides the count in the footer. That counts each
+  changed field, but each box of a `multi` and each name of a `namelist` or `grouplist` for itself (from 3.10.0).
 - **Conditions** (`requires`, `showWhen`, `action:`, `followsAction`, `setsAction`) work across tabs as across
   pages: every tab is built with the page, only the ones not open are hidden.
 - **The search** finds a setting on any tab and opens its tab; the result says where (*Broadcaster › Online ›
@@ -495,7 +499,7 @@ wording. A label or help the project worded itself is looked up by that wording 
 conventions' translation of the key stands, and in a language the conventions do not translate it stays as the
 project wrote it. Pages are titled by id (`pages`) where the language has a title of its own for the id; in a
 language with only the English titles a page keeps the title it declares. Short declared texts are looked up by
-their English wording (`texts`): section headings, pill texts, page titles, option labels, message groups, list
+their English wording (`texts`): section headings, pill texts, page titles, option labels and `optionHelp`, message groups, list
 column headers, the log page's switch, and the help and about pages line by line (headings, notes, what a command
 does, link texts, the about page's credits). What nothing knows stays as declared, and the user's own names (a
 language of the user's own, or a name the layout file keeps; [Customize.md](Customize.md)) still have the last word.

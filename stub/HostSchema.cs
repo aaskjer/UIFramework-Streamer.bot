@@ -75,6 +75,8 @@ public static class UiSchema
         // ShowWhen: shown only while the condition holds ("questionSource=igdb", "mode=a|b", "x!=free && useBot").
         // Shows, on a dropdown: per option, the fields it shows, "igdb: igdbClientId, igdbClientSecret".
         public string ShowWhen; public string[] Shows;
+        // OptionHelp, on a multi field: per option, what it means, "voice: Someone joins or leaves a voice channel."
+        public string[] OptionHelp;
         // ReadOnly: shown, not editable (a status the game writes). Step: a slider's step.
         public bool ReadOnly; public double? Step;
         // Tab: on a page with tabs (UiPage.Tabs), the id of the tab the field sits on; left out, the first tab.
@@ -88,7 +90,8 @@ public static class UiSchema
     /// field is greyed out while it does not hold. masked shows a text field as dots.
     /// showWhen hides the field instead, and shows it only while its condition holds: "questionSource=igdb", several values "mode=a|b", several
     /// conditions "mode!=free && useBot", "!key" for a switch that is off. On a dropdown, shows names per option the fields it
-    /// shows: "igdb: clientId, clientSecret". readOnly shows a value the game writes without letting the user edit it; step is
+    /// shows: "igdb: clientId, clientSecret". On a multi field, optionHelp says what an option means, in the tooltip of its
+    /// box: "voice: Someone joins or leaves a voice channel." readOnly shows a value the game writes without letting the user edit it; step is
     /// a slider's step; group puts a message template under a heading of its own. tab puts the field on a tab of its
     /// page (UiPage.Tabs), by the tab's id. placeholders are the names a text field shows as chips, without braces (a
     /// message has them in Msg).</summary>
@@ -101,11 +104,11 @@ public static class UiSchema
         string global = null, string optionsFrom = null, int? every = null, bool saveFirst = false,
         string rowKey = null, bool fixedRows = false, string filter = null, string hint = null, string format = null, string rowsFrom = null,
         bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null, string style = null, string files = null,
-        string[] placeholders = null)
+        string[] placeholders = null, string[] optionHelp = null)
     {
         return new Setting
         {
-            Tab = tab, Style = style, Files = files, Placeholders = placeholders,
+            Tab = tab, Style = style, Files = files, Placeholders = placeholders, OptionHelp = optionHelp,
             Key = key, Default = @default, Page = page, Label = label, Help = help, Kind = kind, Section = section, Min = min, Max = max,
             Unit = unit, Factor = factor, UnlimitedAtZero = unlimitedAtZero, Options = options, Requires = requires, Confirm = confirm,
             Hidden = hidden, Aliases = aliases, AliasFactor = aliasFactor, Columns = columns, File = file, Field = field,
@@ -249,6 +252,16 @@ public static class UiSchema
                     if (key.Trim().Length > 0) keys.Add(key.Trim());
             }
             item["shows"] = shows;
+        }
+        if (s.OptionHelp != null)
+        {
+            var optionHelp = new Newtonsoft.Json.Linq.JObject();
+            foreach (var entry in s.OptionHelp)
+            {
+                int colon = entry.IndexOf(':');
+                if (colon > 0) optionHelp[entry.Substring(0, colon).Trim()] = entry.Substring(colon + 1).Trim();
+            }
+            item["optionHelp"] = optionHelp;
         }
         if (s.Row != null) item["row"] = s.Row;
         if (s.Global != null) item["global"] = s.Global;

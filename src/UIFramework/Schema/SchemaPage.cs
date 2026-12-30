@@ -764,11 +764,22 @@ public static class SchemaPage
                 case "multi":
                     // Nothing to tick without options: a text field, as an options field without options is one. A field
                     // named like the heading it stands under shows no caption of its own: the heading says it already.
-                    element = Fields.MultiChoices(s.Options).Count == 0
-                        ? f.TextField(label, s.Key, tip)
-                        : string.Equals((label ?? "").Trim(), (s.Section ?? "").Trim(), StringComparison.OrdinalIgnoreCase)
-                            ? f.MultiField(label, s.Key, s.Options, tip)
-                            : Stack(Ui.SmallLabel(label, 6), f.MultiField(label, s.Key, s.Options, tip));
+                    if (Fields.MultiChoices(s.Options).Count == 0)
+                        element = f.TextField(label, s.Key, tip);
+                    else if (string.Equals((label ?? "").Trim(), (s.Section ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+                        // Without a caption the field's help has no place but the boxes: it follows what each one means.
+                        element = f.MultiField(label, s.Key, s.Options, tip, tip == null ? s.OptionHelp : s.OptionHelp?.ToDictionary(o => o.Key, o => $"{o.Value}\n\n{tip}", s.OptionHelp.Comparer));
+                    else
+                    {
+                        TextBlock caption = Ui.SmallLabel(label, 6);
+                        if (s.OptionHelp != null)
+                        {
+                            // The boxes say what they mean: what the field is for stands on its caption.
+                            caption.HorizontalAlignment = HorizontalAlignment.Left;
+                            caption.ToolTip = tip;
+                        }
+                        element = Stack(caption, f.MultiField(label, s.Key, s.Options, tip, s.OptionHelp));
+                    }
                     break;
                 case "time":
                     // A unit is said behind the label, as a number's: "Announce at (UTC)".

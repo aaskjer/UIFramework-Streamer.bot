@@ -139,6 +139,8 @@ public static class Resolve
                         option.Declared = option.Declared ?? option.Label;
                         option.Label = lang.Text(option.Label);
                     }
+                foreach (string option in setting.OptionHelp?.Keys.ToList() ?? [])
+                    setting.OptionHelp[option] = lang.Text(setting.OptionHelp[option]);
             }
             asDeclared.Add((setting.Key, setting.Page, setting.Order, setting.Section, setting.Hidden));
             declaredOrder[setting.Key] = setting.Order;
@@ -1180,6 +1182,8 @@ public static class Resolve
             }
             if (s.Kind == "multi")
                 CheckMulti(spec, s);
+            if (s.OptionHelp != null && s.Kind != "multi")
+                spec.Problems.Add($"'{s.Key}' has optionHelp, which only a multi field shows; it does nothing on {Article(s.Kind)}.");
             if (s.Kind == "time")
                 CheckTime(spec, s);
             if (s.Kind == "country")
@@ -1345,6 +1349,8 @@ public static class Resolve
         foreach (SettingOption option in s.Options ?? [])
             if (string.IsNullOrWhiteSpace(option.Value) || option.Value.Contains(","))
                 spec.Problems.Add($"'{s.Key}' has the option '{option.Value}', which a multi field cannot store: its ticked values are kept as one text, separated by commas, so a value is neither empty nor holds a comma. That option is left out.");
+        foreach (string option in (s.OptionHelp?.Keys ?? Enumerable.Empty<string>()).Where(option => !Fields.MultiChoices(s.Options).Any(o => string.Equals(o.Value, option, StringComparison.OrdinalIgnoreCase))))
+            spec.Problems.Add($"'{s.Key}' has optionHelp for '{option}', but it has no option '{option}'.");
         if (s.Default == null || s.Default.Type == JTokenType.Null)
             return;
         if (s.Default.Type != JTokenType.String)

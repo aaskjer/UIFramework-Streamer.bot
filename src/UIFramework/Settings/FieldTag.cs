@@ -58,6 +58,10 @@ public sealed class FieldTag
     /// as comma-separated text (see <see cref="FieldBinding.MultiValues"/>). Null on any other field.</summary>
     public string[] Choices;
 
+    /// <summary>A list of names between commas (<c>namelist</c>, <c>grouplist</c>): each name added or taken out is
+    /// a change of its own (see <see cref="FieldBinding.CountChanged"/>).</summary>
+    public bool Names;
+
     /// <summary>A <c>time</c> field whose default is empty: it may be left empty. Any other must hold a time.</summary>
     public bool AllowEmpty;
 
