@@ -194,11 +194,141 @@ namespace UIFramework.Tests
 
             page.Tick("platforms", "epic").IsChecked = true;
             Assert.Equal(1, told);
-            Assert.Equal(1, FieldBinding.CountChanged(page.Root, baseline));                           // one field, not one per box
+            Assert.Equal(1, FieldBinding.CountChanged(page.Root, baseline));
             Assert.Equal(new[] { "platforms" }, FieldBinding.ChangedKeys(page.Root, baseline));
+            // Each box that stands other than it was saved is a change of its own, ticked or cleared.
+            page.Tick("platforms", "gog").IsChecked = true;
+            Assert.Equal(2, FieldBinding.CountChanged(page.Root, baseline));
+            page.Tick("platforms", "steam").IsChecked = false;
+            Assert.Equal(3, FieldBinding.CountChanged(page.Root, baseline));
+            Assert.Equal(new[] { "platforms" }, FieldBinding.ChangedKeys(page.Root, baseline));       // still one field to save
+            page.Tick("platforms", "steam").IsChecked = true;
+            page.Tick("platforms", "gog").IsChecked = false;
             page.Tick("platforms", "epic").IsChecked = false;
             Assert.Equal(0, FieldBinding.CountChanged(page.Root, baseline));
         });
+
+        [Fact]
+        public void AStoredValueNoOptionHasCountsWhenItIsTakenOut() => Sta(() =>
+        {
+            var page = new Page(Settings(Platforms), @"{ ""platforms"": ""steam,itch.io,origin"" }");
+            var baseline = new Dictionary<object, string>();
+            FieldBinding.Snapshot(page.Root, baseline);
+            page.TakeOut("platforms", "origin");
+            page.Tick("platforms", "gog").IsChecked = true;
+            Assert.Equal(2, FieldBinding.CountChanged(page.Root, baseline));
+        });
+
+        [Fact]
+        public void EachNameAddedOrTakenOutOfAListOfNamesIsAChange() => Sta(() =>
+        {
+            foreach (string kind in new[] { "namelist", "grouplist" })
+            {
+                var page = new Page(Settings(@"{ ""key"": ""names"", ""default"": """", ""kind"": """ + kind + @""", ""label"": ""Names"" }",
+                    @"{ ""key"": ""plain"", ""default"": """", ""label"": ""A text"" }"), @"{ ""names"": ""alice,bob"", ""plain"": ""a,b"" }");
+                var baseline = new Dictionary<object, string>();
+                FieldBinding.Snapshot(page.Root, baseline);
+                TextBox names = page.Parts.Boxes["names"];
+                names.Text = "alice,bob,carol,dave";
+                Assert.Equal(2, FieldBinding.CountChanged(page.Root, baseline));
+                names.Text = "carol";
+                Assert.Equal(3, FieldBinding.CountChanged(page.Root, baseline));
+                // The same names in another order or spelling are saved as another text: one change, not none.
+                names.Text = "bob,Alice";
+                Assert.Equal(1, FieldBinding.CountChanged(page.Root, baseline));
+                names.Text = "alice,bob";
+                Assert.Equal(0, FieldBinding.CountChanged(page.Root, baseline));
+                // A text with commas in it is one text.
+                page.Parts.Boxes["plain"].Text = "c,d,e";
+                Assert.Equal(1, FieldBinding.CountChanged(page.Root, baseline));
+            }
+        });
+
+        [Fact]
+        public void TheFooterCountsEveryBoxAndEveryName()
+        {
+            string schema = Head + Platforms + @", { ""key"": ""names"", ""default"": """", ""kind"": ""namelist"", ""label"": ""Names"" }"
+                + @" ], ""window"": { ""title"": ""Demo"", ""pages"": [ ""game"", { ""id"": ""probe"", ""title"": ""Probe"", ""custom"": true } ] } }";
+            using (var w = new GlobalSettingTests.Opened(schema))
+            {
+                CheckBox Box(string value) => w.All<CheckBox>().Single(b => b.Tag as string == value);
+                w.On(() => Box("steam").IsChecked = true);
+                Assert.True(w.On(() => w.Shows(Text.T("status.unsaved.one"))));
+                w.On(() => Box("gog").IsChecked = true);
+                w.On(() => w.Box("names").Text = "alice,bob");
+                Assert.True(w.On(() => w.Shows(Text.T("status.unsaved.many", 4))), "two boxes and two names are not four changes");
+                w.On(() => w.Click(Text.T("btn.save")));
+                Assert.Equal("steam,gog", (string)w.Saved()["platforms"]);
+                w.On(() => Box("gog").IsChecked = false);
+                Assert.True(w.On(() => w.Shows(Text.T("status.unsaved.one"))), "after a save the boxes count from what was saved");
+            }
+        }
+
+        // ---- multi: what an option means ----------------------------------------------------------------------------
+
+        private const string Helped = @"{ ""key"": ""platforms"", ""default"": """", ""kind"": ""multi"", ""label"": ""Left out"", ""help"": ""Never announced."", " + Options
+            + @", ""optionHelp"": { ""steam"": ""Valve's store: games and tools."", ""GOG"": ""Without copy protection."" } }";
+
+        [Fact]
+        public void ABoxSaysWhatItsOptionMeansAndTheCaptionWhatTheFieldIsFor() => Sta(() =>
+        {
+            var page = new Page(Settings(Helped, Platforms.Replace("platforms", "bare").Replace(@"""label""", @"""help"": ""For all."", ""label""")));
+            Assert.Empty(page.Spec.Problems);
+            Assert.Equal("Valve's store: games and tools.", page.Tick("platforms", "steam").ToolTip);
+            Assert.Equal("Without copy protection.", page.Tick("platforms", "gog").ToolTip);
+            Assert.Equal("Never announced.", page.Tick("platforms", "epic").ToolTip);                 // none of its own: the field's
+            Assert.Equal("Never announced.", Find<TextBlock>(page.Fields["platforms"]).First(t => t.Text == "Left out").ToolTip);
+            // A field without optionHelp says the same at every box, as before.
+            Assert.All(new[] { "steam", "epic", "gog" }, v => Assert.Equal("For all.", page.Tick("bare", v).ToolTip));
+            Assert.Null(Find<TextBlock>(page.Fields["bare"]).First(t => t.Text == "Left out").ToolTip);
+        });
+
+        [Fact]
+        public void AFieldWithoutACaptionSaysItsHelpAtTheBoxesToo() => Sta(() =>
+        {
+            var page = new Page(Settings(Helped.Replace(@"""label""", @"""section"": ""Left out"", ""label""")));
+            Assert.Equal("Without copy protection.\n\nNever announced.", page.Tick("platforms", "gog").ToolTip);
+            Assert.Equal("Never announced.", page.Tick("platforms", "epic").ToolTip);
+            var without = new Page(Settings(Helped.Replace(@"""label""", @"""section"": ""Left out"", ""label""").Replace(@"""help"": ""Never announced."", ", "")));
+            Assert.Equal("Without copy protection.", without.Tick("platforms", "gog").ToolTip);
+            Assert.Null(without.Tick("platforms", "epic").ToolTip);
+        });
+
+        [Fact]
+        public void OptionHelpIsReadFromTheShortFormTranslatedAndWrittenBack()
+        {
+            var setting = Setting.Parse(JObject.Parse(Helped.Replace(@"{ ""steam"": ""Valve's store: games and tools."", ""GOG"": ""Without copy protection."" }",
+                @"[ ""steam: Valve's store: games and tools."", ""gog: "", ""no colon"" ]")));
+            Assert.Equal(new[] { "steam" }, setting.OptionHelp.Keys);
+            Assert.Equal("Valve's store: games and tools.", setting.OptionHelp["Steam"]);
+            Assert.Equal("Valve's store: games and tools.", (string)setting.ToJson()["optionHelp"]["steam"]);
+
+            var german = SpecJson.Parse(@"{ ""title"": ""Demo"", ""language"": ""de"" }", Path.GetTempFileName());
+            try
+            {
+                Entry.Prepare(german, Schema.Parse(Head + Helped + @" ], ""lang"": { ""de"": { ""texts"": { ""Without copy protection."": ""Ohne Kopierschutz."" } } } }"));
+            }
+            finally { Text.Use(Conventions.Default.Lang); }
+            Setting shown = german.ResolvedSettings.Single(s => s.Key == "platforms");
+            Assert.Equal("Ohne Kopierschutz.", shown.OptionHelp["gog"]);
+            Assert.Equal("Valve's store: games and tools.", shown.OptionHelp["steam"]);
+        }
+
+        [Fact]
+        public void TheCheckNamesHelpForAnOptionThereIsNotAndOnAnotherKind()
+        {
+            Assert.Contains(Settings(Helped.Replace(@"""GOG"": """, @"""gog.com"": """)).Problems, p => p.Contains("'platforms'") && p.Contains("no option 'gog.com'"));
+            Assert.Contains(Settings(Helped.Replace(@"""multi""", @"""options""").Replace(@"""default"": """"", @"""default"": ""steam""")).Problems, p => p.Contains("'platforms'") && p.Contains("optionHelp"));
+        }
+
+        [Fact]
+        public void TheHostBlockDeclaresWhatAnOptionMeans()
+        {
+            var json = UiSchema.ToJson(UiSchema.S("platforms", "", kind: "multi", options: new[] { "steam|Steam", "gog" }, optionHelp: new[] { "steam: Valve's store: games and tools.", "gog:Without copy protection." }));
+            Assert.Equal("Valve's store: games and tools.", (string)json["optionHelp"]["steam"]);
+            Assert.Equal("Without copy protection.", (string)json["optionHelp"]["gog"]);
+            Assert.Null(UiSchema.ToJson(UiSchema.S("platforms", "", kind: "multi", options: new[] { "steam" }))["optionHelp"]);
+        }
 
         [Fact]
         public void ResetPutsTheDefaultBackAndAnImportFollowsTheSameRulesAsTheFile() => Sta(() =>

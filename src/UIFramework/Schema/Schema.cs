@@ -239,6 +239,9 @@ public sealed class Setting
     /// <summary>On a dropdown: which fields each of its options shows, by option value; a field named here is
     /// shown only while one of the options naming it is picked.</summary>
     public Dictionary<string, List<string>> Shows;
+    /// <summary>On a <c>multi</c> field: what each of its options means, by option value; the tooltip of its check
+    /// box.</summary>
+    public Dictionary<string, string> OptionHelp;
     /// <summary>The condition of the field's section (<c>.Section(name, showWhen)</c> of the window), filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>
     public string SectionShowWhen;
@@ -422,8 +425,8 @@ public sealed class Setting
             setting.Panel = true;
         }
         // A schema written by hand may use the builder's short forms, which docs/Schema.md shows beside the JSON:
-        // an option "value|Label", a column "key|kind|label", shows as "option: key, key", one aliasFactor for the
-        // first old key.
+        // an option "value|Label", a column "key|kind|label", shows as "option: key, key", optionHelp as "option: text",
+        // one aliasFactor for the first old key.
         if (item["options"] is JArray options)
             setting.Options = options.Select(SettingOption.Parse).ToList();
         if (item["shows"] is JObject shows)
@@ -442,6 +445,13 @@ public sealed class Setting
                 keys.AddRange(entry.Substring(colon + 1).Split(',').Select(k => k.Trim()).Where(k => k.Length > 0));
             }
         }
+        if (item["optionHelp"] is JObject optionHelp)
+            foreach (JProperty p in optionHelp.Properties())
+                setting.HelpOption(p.Name, p.Value.Type == JTokenType.String ? (string)p.Value : null);
+        else if (item["optionHelp"] is JArray helpList)
+            foreach (string entry in helpList.Select(e => e.ToString()))
+                if (entry.IndexOf(':') is int colon && colon > 0)
+                    setting.HelpOption(entry.Substring(0, colon), entry.Substring(colon + 1));
         if (item["placeholders"] is JArray placeholders)
             setting.Placeholders = placeholders.Select(p => p.ToString()).ToList();
         if (item["placeholderStyle"]?.Type == JTokenType.String)
@@ -550,6 +560,8 @@ public sealed class Setting
             item["showWhen"] = ShowWhen;
         if (Shows != null)
             item["shows"] = new JObject(Shows.Select(p => new JProperty(p.Key, new JArray(p.Value))));
+        if (OptionHelp != null)
+            item["optionHelp"] = new JObject(OptionHelp.Select(p => new JProperty(p.Key, p.Value)));
         if (Live)
             item["live"] = true;
         if (Ask)
@@ -571,6 +583,13 @@ public sealed class Setting
         return item;
     }
 
+    // An option's own help; one without a text is none.
+    private void HelpOption(string option, string text)
+    {
+        if (!string.IsNullOrWhiteSpace(option) && !string.IsNullOrWhiteSpace(text))
+            (OptionHelp ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase))[option.Trim()] = text.Trim();
+    }
+
     /// <summary>A copy with its own default, options, lists and columns, which the window can change without
     /// touching the original (the conventions' settings are shared).</summary>
     public Setting Clone()
@@ -580,6 +599,7 @@ public sealed class Setting
         copy.Options = Options?.Select(o => o.Copy()).ToList();
         copy.Placeholders = Placeholders?.ToList();
         copy.Shows = Shows?.ToDictionary(p => p.Key, p => p.Value.ToList(), StringComparer.Ordinal);
+        copy.OptionHelp = OptionHelp == null ? null : new Dictionary<string, string>(OptionHelp, OptionHelp.Comparer);
         copy.Columns = Columns?.Select(c => new SettingColumn { Key = c.Key, Kind = c.Kind, Label = c.Label, Platform = c.Platform, ReadOnly = c.ReadOnly }).ToList();
         copy.Aliases = Aliases.ToList();
         copy.AliasFactors = new Dictionary<string, double>(AliasFactors, StringComparer.Ordinal);

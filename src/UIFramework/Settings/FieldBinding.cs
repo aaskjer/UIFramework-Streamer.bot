@@ -560,8 +560,9 @@ public static class FieldBinding
         });
     }
 
-    /// <summary>How many tagged controls under the root hold another value than the baseline noted; one the
-    /// baseline does not know does not count.</summary>
+    /// <summary>How many changes the tagged controls under the root hold against the baseline: one for each control
+    /// with another value, and one for each box ticked or cleared of a <c>multi</c> field and each name added to or
+    /// taken out of a list of names. A control the baseline does not know does not count.</summary>
     public static int CountChanged(UIElement root, Dictionary<object, string> baseline)
     {
         int changed = 0;
@@ -571,9 +572,19 @@ public static class FieldBinding
             if (v == null)
                 return;
             if (baseline.TryGetValue(obj, out string was) && !string.Equals(was, v, StringComparison.Ordinal))
-                changed++;
+                changed += Changes(obj is FrameworkElement fe ? FieldTag.Of(fe.Tag) : null, was, v);
         });
         return changed;
+    }
+
+    // How many changes lead from one value of a field to another. Several values between commas count one by one; the
+    // same ones in another order or spelling are one change, as the text that is saved is another.
+    private static int Changes(FieldTag tag, string was, string now)
+    {
+        if (tag == null || (tag.Choices == null && !tag.Names))
+            return 1;
+        List<string> before = MultiValues(tag.Choices, was), after = MultiValues(tag.Choices, now);
+        return Math.Max(1, before.Except(after, StringComparer.OrdinalIgnoreCase).Count() + after.Except(before, StringComparer.OrdinalIgnoreCase).Count());
     }
 
     /// <summary>Calls <paramref name="onChanged"/> whenever a tagged control under the root changes: a switch

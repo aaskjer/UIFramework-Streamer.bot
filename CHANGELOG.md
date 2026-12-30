@@ -7,6 +7,25 @@ pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [3.10.0] - 2026-12-30
+
+Each box of a `multi` field can say what it stands for, and the footer counts every box and every name that was changed.
+The settings action stays 1.1.0. The host block's `S` takes `optionHelp`; a project refreshes it only to use that.
+
+### Added
+
+- **What an option means: `optionHelp`.** On a `multi` field, `optionHelp: new[] { "voice: Someone joins or leaves a voice
+  channel." }` (in the schema `"optionHelp": { "voice": "..." }`) is the tooltip of that option's box. Until now every
+  box showed the field's own `help`. An option without a text of its own still does, and the field's `help` stands on its
+  caption. The texts are translated as option labels are, and the red **i** names one for an option the field does not
+  have. See [docs/Schema.md](docs/Schema.md).
+
+### Changed
+
+- **Every box and every name counts.** Three boxes ticked in one `multi` field, or three names added to a `namelist` or
+  `grouplist`, were "1 unsaved change". They are three now, in the footer and in the question on closing. A box put back
+  as it was saved counts no more. A list's or a table's rows are still one change together.
+
 ## [3.9.1] - 2026-12-29
 
 The window no longer freezes when a project writes to a long log, and typing no longer stutters beside an `auto` action's

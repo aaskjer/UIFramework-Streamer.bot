@@ -695,7 +695,7 @@ public sealed class Fields
     public FrameworkElement NameList(string label, string key, string hint, string tooltip, Action<Action<List<string>>> suggest = null, SymbolNames symbols = null,
         NamePrefixes prefixes = null)
     {
-        var store = new TextBox { Text = String(key), Tag = new FieldTag(key, FieldKind.String), Visibility = Visibility.Collapsed };
+        var store = new TextBox { Text = String(key), Tag = new FieldTag(key, FieldKind.String) { Names = true }, Visibility = Visibility.Collapsed };
         _parts.Boxes[key] = store;
 
         var input = new TextBox { MinWidth = 180, ToolTip = tooltip };
@@ -1115,7 +1115,12 @@ public sealed class Fields
     /// tag, as a name list's do: saving, resetting, change tracking and conditions work on it unchanged. A stored
     /// value that is none of the choices (an older list, a typo in the file) stays stored and shows as a chip behind
     /// the boxes, where it can be taken out.</summary>
-    public FrameworkElement MultiField(string label, string key, List<SettingOption> options, string tooltip)
+    /// <param name="label">The boxes' name for a screen reader; the field shows no label of its own.</param>
+    /// <param name="key">The setting's key.</param>
+    /// <param name="options">The choices.</param>
+    /// <param name="tooltip">The tooltip of every box that has none of its own.</param>
+    /// <param name="optionHelp">What a choice means, by its value: the tooltip of its box.</param>
+    public FrameworkElement MultiField(string label, string key, List<SettingOption> options, string tooltip, IReadOnlyDictionary<string, string> optionHelp = null)
     {
         List<SettingOption> offered = MultiChoices(options);
         var tag = new FieldTag(key, FieldKind.String) { Choices = offered.Select(o => o.Value).ToArray() };
@@ -1145,7 +1150,7 @@ public sealed class Fields
                 // stores, not a FieldTag: the boxes are the field's furniture, the hidden box is the setting.
                 Content = new TextBlock { Text = option.Label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
                 Tag = option.Value,
-                ToolTip = string.IsNullOrEmpty(tooltip) ? null : tooltip,
+                ToolTip = optionHelp != null && optionHelp.TryGetValue(option.Value, out string own) ? own : string.IsNullOrEmpty(tooltip) ? null : tooltip,
                 Margin = new Thickness(0, 2, 18, 6),
                 Template = Ui.CheckTemplate(),
                 Foreground = Theme.LabelFg,

@@ -20,6 +20,7 @@ public static class UiSchema
         public string Format;
         public string RowsFrom;
         public string ShowWhen; public string[] Shows;
+        public string[] OptionHelp;
         public bool ReadOnly; public double? Step;
         public string Tab;
     }
@@ -33,11 +34,11 @@ public static class UiSchema
         string global = null, string optionsFrom = null, int? every = null, bool saveFirst = false,
         string rowKey = null, bool fixedRows = false, string filter = null, string hint = null, string format = null, string rowsFrom = null,
         bool rowNumbers = true, bool? fitWidth = null, string followsAction = null, string setsAction = null, string tab = null, string style = null, string files = null,
-        string[] placeholders = null)
+        string[] placeholders = null, string[] optionHelp = null)
     {
         return new Setting
         {
-            Tab = tab, Style = style, Files = files, Placeholders = placeholders,
+            Tab = tab, Style = style, Files = files, Placeholders = placeholders, OptionHelp = optionHelp,
             Key = key, Default = @default, Page = page, Label = label, Help = help, Kind = kind, Section = section, Min = min, Max = max,
             Unit = unit, Factor = factor, UnlimitedAtZero = unlimitedAtZero, Options = options, Requires = requires, Confirm = confirm,
             Hidden = hidden, Aliases = aliases, AliasFactor = aliasFactor, Columns = columns, File = file, Field = field,
@@ -170,6 +171,16 @@ public static class UiSchema
                     if (key.Trim().Length > 0) keys.Add(key.Trim());
             }
             item["shows"] = shows;
+        }
+        if (s.OptionHelp != null)
+        {
+            var optionHelp = new Newtonsoft.Json.Linq.JObject();
+            foreach (var entry in s.OptionHelp)
+            {
+                int colon = entry.IndexOf(':');
+                if (colon > 0) optionHelp[entry.Substring(0, colon).Trim()] = entry.Substring(colon + 1).Trim();
+            }
+            item["optionHelp"] = optionHelp;
         }
         if (s.Row != null) item["row"] = s.Row;
         if (s.Global != null) item["global"] = s.Global;
