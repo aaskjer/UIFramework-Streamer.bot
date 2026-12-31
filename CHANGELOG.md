@@ -7,6 +7,22 @@ pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [3.10.1] - 2026-12-31
+
+A row a project writes into its list while the window saves that list stays in it. The settings action stays 1.1.0 and
+the host block is unchanged.
+
+### Fixed
+
+- **A row written during a save was lost.** This concerns a list in a file of its own (`file`) with a `rowKey`, which the
+  project writes to as well. A save reads the file, merges the user's changes into it and swaps the result in. What the
+  project wrote between the read and the swap, a birthday from a chat command for example, was written over without a
+  word. The window now compares the file once more before the swap and merges again when it has changed, up to five
+  times. If it changes each time, the project's file stays as it is and the window says that it could not save. What is
+  left is the swap itself, less than a millisecond.
+- **For the moment of the swap such a file cannot be written into.** A project that writes straight into it tries again
+  when that fails, as it does for a read. See *Writing it while the window saves* in [docs/Schema.md](docs/Schema.md).
+
 ## [3.10.0] - 2026-12-30
 
 Each box of a `multi` field can say what it stands for, and the footer counts every box and every name that was changed.
