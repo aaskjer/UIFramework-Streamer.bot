@@ -1,6 +1,6 @@
 {
   "host": "gamecheck",
-  "version": "v2.4.0",
+  "version": "v2.5.0",
   "settingsFile": "GameCheck\\GameCheck-Settings.json",
   "settings": [
     {
@@ -723,7 +723,7 @@
       "help": "Upcoming sales are listed this many days ahead (0 - 366). 0: only the running ones.",
       "min": 0.0,
       "max": 366.0,
-      "unit": "days ahead",
+      "unit": "days",
       "requires": "salesIncludeEvents",
       "aliases": [
         "sales.eventLookaheadDays"
@@ -737,6 +737,28 @@
       "tab": "content",
       "section": "Sale events",
       "help": "The next big sale is always named in the message, however far ahead it is."
+    },
+    {
+      "key": "salesIncludeBundles",
+      "default": false,
+      "page": "sales",
+      "tab": "content",
+      "section": "Top deals",
+      "label": "Also bundles on Steam",
+      "help": "Also Steam's bundles of two games or more, each right behind the top seller it was found with. They count towards the deals per store, and the filters apply to them too.",
+      "requires": "salesIncludeDeals",
+      "aliases": [
+        "sales.includeBundles"
+      ]
+    },
+    {
+      "key": "salesBundlesNote",
+      "default": null,
+      "kind": "note",
+      "page": "sales",
+      "tab": "content",
+      "section": "Top deals",
+      "help": "Steam names bundles only together with a game in them, so the ones listed hold one of its current top sellers on sale."
     },
     {
       "key": "salesCountry",
@@ -797,8 +819,25 @@
       "min": 1.0,
       "max": 25.0,
       "requires": "salesIncludeDeals",
+      "row": "salesFilter1",
       "aliases": [
         "sales.dealLimit"
+      ]
+    },
+    {
+      "key": "salesMaxPrice",
+      "default": 0.0,
+      "kind": "double",
+      "page": "sales",
+      "tab": "filter",
+      "section": "Filter unwanted deals",
+      "label": "Max. price",
+      "help": "Only deals up to this price, in the currency of the country. 0: any price.",
+      "min": 0.0,
+      "requires": "salesIncludeDeals",
+      "row": "salesFilter1",
+      "aliases": [
+        "sales.maxPrice"
       ]
     },
     {
@@ -813,23 +852,26 @@
       "max": 99.0,
       "unit": "%",
       "requires": "salesIncludeDeals",
+      "row": "salesFilter2",
       "aliases": [
         "sales.minDiscount"
       ]
     },
     {
-      "key": "salesMaxPrice",
-      "default": 0.0,
-      "kind": "double",
+      "key": "salesMaxDiscount",
+      "default": 99,
       "page": "sales",
       "tab": "filter",
       "section": "Filter unwanted deals",
-      "label": "Max. price",
-      "help": "Only deals up to this price, in the currency of the country. 0: any price.",
-      "min": 0.0,
+      "label": "Max. discount",
+      "help": "Only deals with at most this discount, in percent (1 - 99). 99: no upper limit.",
+      "min": 1.0,
+      "max": 99.0,
+      "unit": "%",
       "requires": "salesIncludeDeals",
+      "row": "salesFilter2",
       "aliases": [
-        "sales.maxPrice"
+        "sales.maxDiscount"
       ]
     },
     {
@@ -839,7 +881,7 @@
       "tab": "filter",
       "section": "Filter unwanted deals",
       "label": "Only at their lowest price ever (📉)",
-      "help": "Lists only deals that never were cheaper in any shop. Needs the IsThereAnyDeal key (What to post). Nintendo's deals go, IsThereAnyDeal does not know the eShop.",
+      "help": "Lists only deals that never were cheaper in any shop. Needs the IsThereAnyDeal key (What to post). Nintendo's deals go, IsThereAnyDeal does not know the eShop. Steam's bundles go too, they are not looked up.",
       "requires": "salesIncludeDeals",
       "aliases": [
         "sales.onlyLows"
@@ -1873,6 +1915,18 @@
         "title": "Free Game Check and Game Sale Check",
         "titleWhen": "sameDiscord",
         "page": "discord"
+      },
+      {
+        "name": "Sale events",
+        "page": "sales",
+        "tab": "content",
+        "row": "salesMessages"
+      },
+      {
+        "name": "Top deals",
+        "page": "sales",
+        "tab": "content",
+        "row": "salesMessages"
       }
     ],
     "streamerBotLog": {
@@ -1885,7 +1939,6 @@
       ]
     },
     "about": {
-      "credits": "Free games and game sales, posted to Discord by Streamer.bot.\nResponsible: aaskjer\nCredits: nate1280 / Streamer.bot, GamerPower · IsThereAnyDeal · LootScraper and YOU ♡",
       "sections": [
         {
           "heading": "Where the settings live",
@@ -1924,7 +1977,8 @@
           "text": "LootScraper by Eiko Wagenknecht",
           "url": "https://github.com/eikowagenknecht/lootscraper"
         }
-      ]
+      ],
+      "credits": "Free games and game sales, posted to Discord by Streamer.bot.\nResponsible: aaskjer\nCredits: nate1280 / Streamer.bot, GamerPower · IsThereAnyDeal · LootScraper and YOU ♡"
     },
     "triggers": [
       {
