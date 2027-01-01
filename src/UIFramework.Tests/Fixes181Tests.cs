@@ -61,7 +61,7 @@ namespace UIFramework.Tests
             UpdateNotices.Fetch = url =>
             {
                 if (!online) throw new InvalidOperationException("offline");
-                if (url == UpdateNotices.FrameworkLatestUrl) return "{ \"version\": \"1.3.0\", \"minHostStub\": \"0.1.0\" }";
+                if (url == UpdateNotices.FrameworkLatestUrl) return "{ \"version\": \"1.3.0\", \"minHostStub\": \"0.1.0\", \"stable\": { \"version\": \"1.3.0\", \"minHostStub\": \"0.1.0\" } }";
                 if (url.Contains("aaskjer/Hangman-Game")) return "[ { \"tag_name\": \"v13.2.0\" } ]";
                 throw new InvalidOperationException("404");   // a repository without a release, renamed, or the rate limit
             };

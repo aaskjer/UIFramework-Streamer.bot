@@ -14,7 +14,8 @@ namespace UIFramework;
 /// A field for saturation and brightness and a hue bar, both to click or drag; sliders for red, green and
 /// blue, each with a box to type its number into; a row of ready colours; and a box for the hex code. Every
 /// change goes straight into the field's box, and typing there or in the picker's own boxes moves the picker
-/// along. One instance per window, so opening a second picker closes the first.
+/// along. Done or a click beside the picker keeps the colour; Cancel or Esc puts back what the box held when the
+/// picker opened. One instance per window, so opening a second picker closes the first.
 /// </summary>
 public sealed class ColourPicker
 {
@@ -23,9 +24,19 @@ public sealed class ColourPicker
         ["#F1C40F", "#E67E22", "#E74C3C", "#E91E63", "#9B59B6", "#5865F2", "#3498DB", "#1ABC9C", "#2ECC71", "#95A5A6"];
 
     private Popup _popup;
+    private TextBox _target;
 
     /// <summary>The picker is on screen and still writing into its box.</summary>
     public bool IsOpen => _popup != null && _popup.IsOpen;
+
+    /// <summary>Closes the picker if it is open for this box, and keeps the colour; false when it is not.</summary>
+    internal bool Close(TextBox target)
+    {
+        if (!IsOpen || !ReferenceEquals(_target, target))
+            return false;
+        _popup.IsOpen = false;
+        return true;
+    }
 
     /// <param name="target">The box the picker starts from and writes every change into.</param>
     /// <param name="anchor">What the picker opens under.</param>
@@ -35,6 +46,8 @@ public sealed class ColourPicker
     {
         if (_popup != null)
             _popup.IsOpen = false;
+        // What Cancel puts back: the box's text, not its colour, so an empty box or a name ("red") comes back as it was.
+        string before = target.Text;
         // A name in the box ("red") is where the picker starts, as a code is.
         if (!Colours.TryParse(target.Text, out Color start))
             start = fallback ?? Color.FromRgb(0xF1, 0xC4, 0x0F);
@@ -43,6 +56,8 @@ public sealed class ColourPicker
         // The picker has nothing to set the alpha with: the one the box holds ("#80FF0000") is kept in what it writes.
         byte alpha = start.A;
         bool writing = false;
+        // A drag that Esc ends still holds the mouse until the popup is gone: its next move must not write any more.
+        bool cancelled = false;
         // The picker's own boxes: while it writes into one, that box's change is not a typed one; and the box a
         // change was typed into keeps its text and its cursor as long as it says the colour the picker shows.
         bool filling = false;
@@ -172,7 +187,7 @@ public sealed class ColourPicker
             // And "f5a623" being typed is #F5A623 already.
             if (!(ReferenceEquals(typingIn, hexBox) && Colours.TryParse(hexBox.Text, out Color typedHex) && typedHex == current))
                 Fill(hexBox, Colours.ToHex(current));
-            if (write && !string.Equals(target.Text.Trim(), Colours.ToHex(current), StringComparison.OrdinalIgnoreCase))
+            if (write && !cancelled && !string.Equals(target.Text.Trim(), Colours.ToHex(current), StringComparison.OrdinalIgnoreCase))
             {
                 writing = true;
                 target.Text = Colours.ToHex(current);
@@ -246,13 +261,16 @@ public sealed class ColourPicker
             presets.Children.Add(chip);
         }
 
+        var code = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        code.Children.Add(preview);
+        code.Children.Add(hexBox);
+
+        // On a line of their own: beside the hex box there is no room for both in German or French.
+        Button cancel = Ui.TextButton(Text.T("btn.cancel"), false);
         Button done = Ui.TextButton(Text.T("btn.done"), true);
-        done.Margin = new Thickness(0);
-        var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
-        DockPanel.SetDock(done, Dock.Right);
-        bottom.Children.Add(done);
-        bottom.Children.Add(preview);
-        bottom.Children.Add(hexBox);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(done);
 
         var top = new StackPanel { Orientation = Orientation.Horizontal };
         top.Children.Add(field);
@@ -261,7 +279,8 @@ public sealed class ColourPicker
         body.Children.Add(top);
         body.Children.Add(sliders);
         body.Children.Add(presets);
-        body.Children.Add(bottom);
+        body.Children.Add(code);
+        body.Children.Add(buttons);
 
         var popup = new Popup
         {
@@ -300,15 +319,43 @@ public sealed class ColourPicker
             }
         };
         target.TextChanged += typed;
+        void Cancel()
+        {
+            cancelled = true;
+            writing = true;
+            target.Text = before;
+            writing = false;
+            popup.IsOpen = false;
+        }
+        void OnKey(object sender, KeyEventArgs e)
+        {
+            // Closed comes a moment after the closing: an Esc or a text in between is no longer the picker's.
+            if (e.Key != Key.Escape || !popup.IsOpen)
+                return;
+            Cancel();
+            e.Handled = true;
+        }
+        // Esc comes through the window until something in the picker is clicked, and through the picker from then on.
+        var window = Window.GetWindow(anchor);
+        if (window != null)
+            window.PreviewKeyDown += OnKey;
+        popup.Child.PreviewKeyDown += OnKey;
         popup.Closed += (s, e) =>
         {
             target.TextChanged -= typed;
+            if (window != null)
+                window.PreviewKeyDown -= OnKey;
             if (_popup == popup)
+            {
                 _popup = null;
+                _target = null;
+            }
         };
+        cancel.Click += (s, e) => Cancel();
         done.Click += (s, e) => popup.IsOpen = false;
         show(false);
         _popup = popup;
+        _target = target;
         popup.IsOpen = true;
     }
 }

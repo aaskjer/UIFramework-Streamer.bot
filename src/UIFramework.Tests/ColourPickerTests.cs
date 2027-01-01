@@ -4,9 +4,13 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace UIFramework.Tests
@@ -52,6 +56,7 @@ namespace UIFramework.Tests
             }
 
             public string Channels => R.Text + "," + G.Text + "," + B.Text;
+            public void Click(string text) => Find<Button>(Popup.Child).Single(b => (string)b.Content == text).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             public static void Leave(TextBox box) => box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, box));
             public void Dispose() => Popup.IsOpen = false;
         }
@@ -181,6 +186,117 @@ namespace UIFramework.Tests
                 Press(picker.G, Key.Up);
                 Assert.Equal("255", picker.G.Text);
             }
+        });
+
+        // ---- Cancel ----------------------------------------------------------------------------------------
+
+        [Theory]
+        [InlineData("#112233")]
+        [InlineData("#80FF0000")]
+        [InlineData("f5a623")]
+        [InlineData("red")]
+        [InlineData("")]
+        public void CancelPutsBackWhatTheBoxHeld(string stored) => Sta(() =>
+        {
+            using (var picker = new Opened(stored))
+            {
+                picker.R.Text = "200";
+                picker.Hex.Text = "#00FF00";
+                Assert.Equal("#00FF00", picker.Field.Text);
+                picker.Click(Text.T("btn.cancel"));
+                Assert.Equal(stored, picker.Field.Text);
+                Assert.False(picker.Popup.IsOpen);
+            }
+        });
+
+        [Fact]
+        public void ADragThatGoesOnAfterCancelWritesNothing() => Sta(() =>
+        {
+            using (var picker = new Opened("#112233"))
+            {
+                picker.Hex.Text = "#00FF00";
+                picker.Click(Text.T("btn.cancel"));
+                // A wheel notch goes the way a drag's move goes.
+                Find<Canvas>(picker.Popup.Child).Single(c => c.Name == "SliderR")
+                    .RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, 120) { RoutedEvent = UIElement.MouseWheelEvent });
+                Assert.Equal("#112233", picker.Field.Text);
+            }
+        });
+
+        [Fact]
+        public void DoneAndAClickBesideThePickerKeepTheColour() => Sta(() =>
+        {
+            using (var picker = new Opened("#112233"))
+            {
+                picker.Hex.Text = "#00FF00";
+                picker.Click(Text.T("btn.done"));
+                Assert.Equal("#00FF00", picker.Field.Text);
+                Assert.False(picker.Popup.IsOpen);
+            }
+            using (var picker = new Opened("#112233"))
+            {
+                picker.Hex.Text = "#00FF00";
+                picker.Popup.IsOpen = false;                        // what WPF does on that click
+                Assert.Equal("#00FF00", picker.Field.Text);
+            }
+        });
+
+        [Fact]
+        public void EscCancelsFromThePickerAndFromTheWindow() => Sta(() =>
+        {
+            var parts = new WindowParts();
+            var fields = new Fields(parts, new JObject { ["c"] = "#112233" }, new JObject(), _ => { });
+            var window = new Window { Width = 300, Height = 100, ShowInTaskbar = false, ShowActivated = false, Left = -20000, Top = -20000, WindowStartupLocation = WindowStartupLocation.Manual, Content = fields.ColourField("Colour", "c", "") };
+            window.Show();
+            try
+            {
+                var box = parts.Boxes["c"];
+                var source = PresentationSource.FromVisual(window);
+                bool Esc(UIElement on)
+                {
+                    var e = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Escape) { RoutedEvent = UIElement.PreviewKeyDownEvent };
+                    on.RaiseEvent(e);
+                    return e.Handled;
+                }
+                var swatch = Find<Border>(window).Single(b => AutomationProperties.GetName(b) == Text.T("colour.pickFor", "Colour"));
+                // The swatch is the only way to the picker, so the keyboard and a screen reader have to get there too.
+                Assert.Empty(Find<Button>(window));
+                Assert.True(swatch.Focusable);
+                var press = (IInvokeProvider)UIElementAutomationPeer.CreatePeerForElement(swatch).GetPattern(PatternInterface.Invoke);
+                Popup Open()
+                {
+                    press.Invoke();
+                    Assert.True(fields.PickerOpen);
+                    var picker = typeof(Fields).GetField("_picker", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(fields);
+                    return (Popup)typeof(ColourPicker).GetField("_popup", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(picker);
+                }
+
+                var popup = Open();
+                var hex = Find<TextBox>(popup.Child).Single(t => t.Name == "HexBox");
+                hex.Text = "#00FF00";
+                Assert.True(Esc(hex));
+                Assert.False(fields.PickerOpen);
+                Assert.Equal("#112233", box.Text);
+
+                popup = Open();
+                Find<TextBox>(popup.Child).Single(t => t.Name == "HexBox").Text = "#0000FF";
+                Assert.Equal("#0000FF", box.Text);
+                Assert.True(Esc(box));
+                Assert.False(fields.PickerOpen);
+                Assert.Equal("#112233", box.Text);
+
+                // Enter on the swatch of an open picker closes it and keeps the colour.
+                popup = Open();
+                Find<TextBox>(popup.Child).Single(t => t.Name == "HexBox").Text = "#0000FF";
+                press.Invoke();
+                Assert.False(fields.PickerOpen);
+                Assert.Equal("#0000FF", box.Text);
+
+                box.Text = "#445566";
+                Assert.False(Esc(box));                             // closed: Esc is the window's again
+                Assert.Equal("#445566", box.Text);
+            }
+            finally { window.Close(); }
         });
     }
 }

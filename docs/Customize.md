@@ -122,8 +122,9 @@ fields and the window's size and place stay the user's.
 - **The bar at the top** holds, in one row, the accent colour, the language, five icon buttons named by their
   tooltips, and *Done*. The accent colour tints the blue buttons, switches that are on, the active page in the
   rail, links and the bar itself. It holds for this extension's windows, since it is kept in the extension's
-  layout file, and is taken once the picker closes or typing pauses: a hex code `#RRGGBB` or `#RGB`, or a
-  colour's name such as `red`, `blue`, `yellow`; a code with an alpha is not taken. The language is picked by its
+  layout file, and is taken once the picker closes (*Cancel* or Esc there leaves it as it was) or typing pauses: a
+  hex code `#RRGGBB` or `#RGB`, or a colour's name such as `red`, `blue`, `yellow`; a code with an alpha is not
+  taken. The language is picked by its
   own name (English, Deutsch, Español, Français, Português (Brasil) …); a language of the user's own stands under
   them by the name the user gave it, and a right-click on the language has *New language*, *Rename this language*,
   *Open its file* and *Delete this language*. The buttons: *Undo* (Ctrl+Z) takes back the last change, see

@@ -10,7 +10,7 @@ namespace UIFramework;
 /// <summary>
 /// Fields side by side on one line. A cell with a weight of 0 is as wide as its field (a button); the others share
 /// what is left by their weights. When the line is too narrow for a field's control at its natural width (a colour
-/// box with its swatch and picker button, a dropdown's longest choice), the fields go on as many
+/// box with its swatch, a dropdown's longest choice), the fields go on as many
 /// lines as they need instead of running into each other or out of the window, in the order they had. Cells of the
 /// same weight keep one width then, the same number on every line, so they stay lined up. A label longer than its
 /// cell still ends in an ellipsis: it does not count. A switch's long label wraps beside the switch first. Nor does the text a field holds: a long value in a text box

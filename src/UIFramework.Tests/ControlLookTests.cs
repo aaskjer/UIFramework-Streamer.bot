@@ -307,6 +307,11 @@ namespace UIFramework.Tests
             Assert.Equal(1.0, pill.Opacity);
             Assert.Equal(back, Pixel(pill));
             Assert.Equal(1, clicks);
+
+            // And let go on it after a press elsewhere is no click.
+            Over(pill, true);
+            Raise(UIElement.MouseLeftButtonUpEvent);
+            Assert.Equal(1, clicks);
         });
 
         // ---- Spacing --------------------------------------------------------------------------------

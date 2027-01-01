@@ -196,7 +196,11 @@ public sealed class Shell
     /// pool does not hand out.</summary>
     private void RunLoop(Action pump)
     {
-        Task<ReleaseTag> update = Task.Run(() => Web.LatestReleaseOf(_spec.GitHubRepo, _spec.Version, LoaderSettings.StableOnly, _log, _spec.LogPrefix));
+        Task<ReleaseTag> update = Task.Run(() =>
+        {
+            LoaderSettings.KeepStableOnly();
+            return Web.LatestReleaseOf(_spec.GitHubRepo, _spec.Version, LoaderSettings.StableOnly, _log, _spec.LogPrefix);
+        });
         var thread = new Thread(() =>
         {
             try
@@ -588,6 +592,8 @@ public sealed class Shell
 
             var rail = new Rail();
             int current = 0;
+            // What the footer's button for the page does, drawn anew: set once the footer is built.
+            Action drawPageButton = null;
             // ---- The groups of pages in the rail ----
             // A group's heading folds its pages away. Whether a group is folded is the user's, kept in the layout file
             // (groups.<id>.folded) whatever the window locks, like the theme. The group that holds the page shown is
@@ -655,6 +661,7 @@ public sealed class Shell
                 if (headings.Count > 0)
                     DrawGroups();
                 pageTitle.Text = pages[index].Spec.Title;
+                drawPageButton?.Invoke();
                 parts.Refresh(pages[index].Spec.Id);
             }
 
@@ -732,6 +739,7 @@ public sealed class Shell
             {
                 Border pill = Ui.Pill("", Theme.Surface, Theme.SubColor);
                 pill.ToolTip = pillSpec.Tooltip;
+                Ui.SayTip(pill, pillSpec.Tooltip);
                 headerPills.Add((pillSpec, pill));
                 pills.Children.Add(pill);
             }
@@ -744,7 +752,11 @@ public sealed class Shell
                     if (text == null)
                         continue;
                     if (pillSpec.ReadTooltip != null)
-                        pill.ToolTip = pillSpec.ReadTooltip(ctx);
+                    {
+                        string tip = pillSpec.ReadTooltip(ctx);
+                        pill.ToolTip = tip;
+                        Ui.SayTip(pill, tip);
+                    }
                     (Color Background, Color Foreground) colours = Ui.PillColours(style);
                     Ui.SetPill(pill, text, colours.Background, colours.Foreground);
                 }
@@ -868,12 +880,35 @@ public sealed class Shell
             // A new text is read out by a screen reader once the window is up (a saved file, a failure, a count of
             // changes); the one the window opens with is not news.
             System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
-            void SetStatus(string text, Color color, string why = null)
+            // Until it was measured once, a TextBlock's Text does not follow its inlines: in a window that opens with unsaved
+            // changes a screen reader would meet "No unsaved changes" on the link below.
+            status.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            // The number of unsaved changes is a link that goes to them, one after the other.
+            var unsavedText = new System.Windows.Documents.Run();
+            var unsaved = new System.Windows.Documents.Hyperlink(unsavedText) { Cursor = Cursors.Hand };
+            // Where its last click went: the page, the field on it, the box or name in that and its value. Forgotten once
+            // nothing is unsaved.
+            (int Page, int Field, int Part) pointed = (-1, 0, 0);
+            string pointedValue = null;
+            void SetStatus(string text, Color color, string why = null, bool link = false)
             {
                 bool news = status.IsLoaded && status.Text != text;
-                status.Text = text;
                 status.Foreground = new SolidColorBrush(color);
-                status.ToolTip = why ?? text;
+                if (link)
+                {
+                    unsavedText.Text = text;
+                    unsaved.Foreground = status.Foreground;
+                    // Left where it is while it shows: taken out and put in again it would lose the keyboard.
+                    if (!ReferenceEquals(status.Inlines.FirstInline, unsaved))
+                    {
+                        status.Inlines.Clear();
+                        status.Inlines.Add(unsaved);
+                    }
+                }
+                else
+                    status.Text = text;
+                // With the text in front where it is a link: in a narrow window it may be cut.
+                status.ToolTip = link ? $"{text}\n{Text.T("tip.unsaved")}" : why ?? text;
                 if (news)
                     ScreenReader.Announce(status);
             }
@@ -881,8 +916,26 @@ public sealed class Shell
             _onError = message => SetStatus(Text.T("status.error"), Theme.DangerText, message);
             _onWaiting = () => SetStatus(Text.T("status.waiting"), Theme.MutedColor);
 
+            FieldBinding.VisitTree(pageHost, node =>
+            {
+                if (node is FrameworkElement { ToolTip: string tip } element)
+                    Ui.SayTip(element, tip);
+            });
+
             var baseline = new Dictionary<object, string>();
             FieldBinding.Snapshot(pageHost, baseline);
+            // The changes since, per page and in their order: what the footer's button takes back one by one.
+            var presets = new HashSet<string>(_spec.ResolvedSettings.Where(s => s.Transient && (s.Ask || s.Live) && s.Kind != "action").Select(s => s.Key), StringComparer.Ordinal);
+            var history = new FieldHistory(pages.Select(p => p.Page).ToList(), baseline, presets);
+            ctx.Placing = (setting, set) =>
+            {
+                if (setting.Kind == "action" && !setting.Auto)
+                    history.Together(set);
+                else
+                    history.Following(setting.Auto ? null : parts.ControlOf(setting.Key), set);
+            };
+            ctx.PuttingBack = () => history.PuttingBack;
+            ctx.HeldBack = history.HeldBack;
             // Numbers the window shows other than the file holds them (outside their limits, not a number): the next
             // save writes them too, so what the window shows is what the game reads.
             HashSet<string> repairs = FieldBinding.Repaired(settings, pageHost);
@@ -897,6 +950,10 @@ public sealed class Shell
             // save, rows a project handed over), or a tab keeps the dot of what was just saved.
             void ShowDots(int n)
             {
+                history.Settle();
+                if (n == 0)
+                    pointed = (-1, 0, 0);
+                drawPageButton?.Invoke();
                 foreach (PageTabs tabs in tabbed)
                     tabs.ShowChanges(panel => n > 0 && FieldBinding.CountChanged(panel, baseline) > 0);
             }
@@ -912,14 +969,15 @@ public sealed class Shell
                 else if (n == 0)
                     SetStatus(Text.T("status.clean"), Theme.MutedColor);
                 else
-                    SetStatus(n == 1 ? Text.T("status.unsaved.one") : Text.T("status.unsaved.many", n), Theme.UnsavedText);
+                    SetStatus(n == 1 ? Text.T("status.unsaved.one") : Text.T("status.unsaved.many", n), Theme.UnsavedText, null, true);
                 DrawPills();
             }
             // While rows a project hands over go into their list, the footer waits: what it says is decided once
             // they count as saved (ctx.Rebase below).
             bool handing = false;
-            FieldBinding.HookChangeTracking(pageHost, () =>
+            FieldBinding.HookChangeTracking(pageHost, field =>
             {
+                history.Note(field);
                 if (!handing)
                     ShowChanges();
                 foreach (Action listener in changeListeners)
@@ -929,7 +987,7 @@ public sealed class Shell
             // Over the baseline, which has the list as its file has it: it counts as unsaved, as it did before Reset all.
             if (keepUnsaved != null)
             {
-                FieldBinding.Apply(pageHost, keepUnsaved, true);
+                history.Together(() => FieldBinding.Apply(pageHost, keepUnsaved, true));
                 keepUnsaved = null;
             }
             // What the window shows right now, read without touching it: a name half typed or a cell being edited
@@ -945,26 +1003,40 @@ public sealed class Shell
             // the footer keeps what it says (the values taken over from the version before, "Saved"): the rows may
             // well arrive after that was written. It is written anew where the count moved, or where it still says
             // that the rows could not be read.
-            ctx.Rebase = (editor, rows, unread) =>
+            void Rebased(int before)
             {
-                int before = Changes();
-                handing = true;
-                try
-                {
-                    editor.Reload(rows);
-                }
-                finally
-                {
-                    handing = false;
-                }
-                baseline[editor] = editor.Serialized;
-                if (unread || Changes() != before)
+                if (Changes() != before)
                     ShowChanges();
                 else
                 {
                     ShowDots(before);
                     DrawPills();
                 }
+            }
+            ctx.LateRows = (editor, rows) =>
+            {
+                int before = Changes();
+                baseline[editor] = rows.ToString(Newtonsoft.Json.Formatting.None);
+                history.StartFrom(editor, baseline[editor]);
+                Rebased(before);
+            };
+            ctx.Rebase = (editor, rows, unread) =>
+            {
+                int before = Changes();
+                handing = true;
+                try
+                {
+                    history.Quietly(() => editor.Reload(rows));
+                }
+                finally
+                {
+                    handing = false;
+                }
+                baseline[editor] = editor.Serialized;
+                if (unread)
+                    ShowChanges();
+                else
+                    Rebased(before);
             };
             // The old version's values, over the baseline as well and as an answer's `set` arrives: unsaved, for the
             // user to look at and save. Not in the customise mode, whose values are frozen, and no more once a
@@ -975,7 +1047,8 @@ public sealed class Shell
                     return;
                 // Come after the window opened: a field the user changed meanwhile keeps what they typed.
                 HashSet<string> changed = late ? FieldBinding.ChangedKeys(pageHost, baseline) : [];
-                var taken = adopted.Values.Properties().Where(value => !changed.Contains(value.Name) && LiveValues.Set(parts, value.Name, value.Value)).Select(value => value.Name).ToList();
+                List<string> taken = null;
+                history.Together(() => taken = adopted.Values.Properties().Where(value => !changed.Contains(value.Name) && LiveValues.Set(parts, value.Name, value.Value)).Select(value => value.Name).ToList());
                 if (taken.Count > 0)
                     SetStatus(adopted.Note(taken, out string why), Theme.UnsavedText, why);
                 // The count only: a value may be a webhook or a token.
@@ -999,6 +1072,15 @@ public sealed class Shell
             // its mirror image.
             Button btnResetPage = Ui.IconButton(Icons.Undo, Icons.Font, Text.T("tip.resetPage"));
             btnResetPage.Margin = new Thickness(6, 0, 0, 0);
+            // With a change on the page in front it takes back the last one, without any it resets the page. In the
+            // customise mode, whose bar has an undo of its own, it does neither.
+            drawPageButton = () =>
+            {
+                string tip = Text.T(history.CanUndo(current) ? "tip.undoPage" : "tip.resetPage");
+                btnResetPage.ToolTip = tip;
+                System.Windows.Automation.AutomationProperties.SetName(btnResetPage, tip);
+            };
+            drawPageButton();
             Button btnCancel = Ui.TextButton(Text.T("btn.cancel"), false);
             Button btnSave = Ui.TextButton(Text.T("btn.save"), true);
             Button btnSaveExit = Ui.TextButton(Text.T("btn.saveExit"), false);
@@ -1013,6 +1095,7 @@ public sealed class Shell
                 }
                 repairs.Clear();
                 corrected.Clear();
+                history.Saved();
                 // What reached the fields while the game checked (an answer's `set`) was not written: it is still unsaved.
                 if (Changes() > 0)
                     ShowChanges();
@@ -1268,8 +1351,68 @@ public sealed class Shell
                 closeConfirmed = true;
                 window.Close();
             };
+            var pointer = new Pointer();
+            // A field as the page shows it: with its label, and not the hidden box that holds what a multi field or a list
+            // of names is saved as.
+            FrameworkElement Whole(FrameworkElement field)
+            {
+                var tag = FieldTag.Of(field.Tag);
+                if (tag != null && parts.Elements.TryGetValue(tag.Key, out FrameworkElement whole))
+                    return whole;
+                return tag != null && (tag.Choices != null || tag.Names) && field.Parent is FrameworkElement around ? around : field;
+            }
+            // Brings the first of these changed fields of the page in front into view and lets what shows each change blink:
+            // of a list the row. It may be on another tab, further down, or in a message that is not the one picked.
+            void PointAt(params (FrameworkElement Field, FrameworkElement Shown, string Was)[] changes)
+            {
+                UIElement page = pages[current].Page;
+                FrameworkElement field = changes[0].Field;
+                if (pages[current].Spec.Id == "messages" && Named<ComboBox>(page, "MessagePicker") is ComboBox messages
+                    && messages.Items.OfType<ComboBoxItem>().FirstOrDefault(c => c.Tag as string == FieldTag.Of(field.Tag)?.Key) is ComboBoxItem message)
+                    messages.SelectedItem = message;
+                PageTabs.Reveal(field);
+                window.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    FrameworkElement[] shown = changes.Select(change => (change.Field is ListEditor { IsVisible: true } list ? list.ChangedRow(change.Was) : null) ?? change.Shown).ToArray();
+                    // One that a condition hides right now: what it would stand in shows where.
+                    while (!shown[0].IsVisible && LogicalTreeHelper.GetParent(shown[0]) is FrameworkElement around && !ReferenceEquals(around, page))
+                        shown[0] = around;
+                    shown[0].BringIntoView();
+                    pointer.At(shown);
+                }), DispatcherPriority.Loaded);
+            }
+            // The next unsaved change after the last one pointed at, in the order of the pages and what stands on them, and
+            // after the last the first again. On another page than that, the first from there on.
+            unsaved.Click += (s, e) =>
+            {
+                var open = pages.SelectMany((page, index) => FieldBinding.Changed(page.Page, baseline)
+                    .SelectMany(change => Fields.ChangedParts(change.Field, change.Was, change.Now)
+                        .Select(part => (At: (Page: index, Field: change.Place, Part: part.Place), part.Value, Change: (change.Field, part.Shown, change.Was))))).ToList();
+                if (open.Count == 0)
+                    return;
+                // A name keeps its turn where the ones before it have moved up, and one that is gone leaves it to the next.
+                int last = pointed.Page != current ? -1 : open.FindIndex(change => change.At.Page == pointed.Page && change.At.Field == pointed.Field && change.Value == pointedValue);
+                (int Page, int Field, int Part) from = pointed.Page == current ? pointed : (current, 0, 0);
+                int next = last >= 0 ? last + 1 : open.FindIndex(change => change.At.CompareTo(from) >= 0);
+                ((int Page, int Field, int Part) at, string value, (FrameworkElement Field, FrameworkElement Shown, string Was) to) = open[next < 0 || next == open.Count ? 0 : next];
+                (pointed, pointedValue) = (at, value);
+                if (at.Page != current)
+                    ShowPage(at.Page);
+                PointAt(ReferenceEquals(to.Shown, to.Field) ? (to.Field, Whole(to.Field), to.Was) : to);
+            };
             btnResetPage.Click += (s, e) =>
             {
+                // A cell still being typed in is a change as well.
+                changes();
+                if (history.CanUndo(current))
+                {
+                    List<(FrameworkElement Field, string Was)> undone = history.Undo(current);
+                    ShowChanges();
+                    // Several at once: what the open tab has of them first, so the page stays where it is.
+                    if (undone.Count > 0)
+                        PointAt(undone.Select(change => (change.Field, Shown: Whole(change.Field), change.Was)).OrderBy(change => change.Shown.IsVisible ? 0 : 1).ToArray());
+                    return;
+                }
                 MessageBoxResult confirm = MessageBox.Show(Text.T("dialog.resetPage.text", pages[current].Spec.Title), Text.T("dialog.resetPage.title"), MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (confirm != MessageBoxResult.Yes)
                     return;
@@ -1279,7 +1422,7 @@ public sealed class Shell
                 var resettable = new JObject(defaults.Properties()
                     .Where(p => _spec.ResolvedSettings.FirstOrDefault(x => x.Key == p.Name) is var st && (st == null || (!SettingsStore.KeptByReset(st) && !st.Transient && !st.ReadOnly && st.Global == null)))
                     .Select(p => new JProperty(p.Name, p.Value?.DeepClone())));
-                FieldBinding.Apply(pages[current].Page, resettable, true);
+                history.Together(() => FieldBinding.Apply(pages[current].Page, resettable, true));
                 parts.Refresh(pages[current].Spec.Id);
                 ShowChanges();
             };

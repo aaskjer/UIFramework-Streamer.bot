@@ -57,12 +57,16 @@ is not written over (stub 0.3.2; the log says so): *No* then keeps the skip in t
 
 **Pre-release or stable:** the dialog names the kind of the release it offers (*3.4.0, a pre-release*), and a
 pre-release's dialog says where to get stable releases only (stub 1.1.0, from what `latest.json` says since
-UIFramework 3.4.0). `"stableOnly": true` in `loader.json` (the switch *Stable releases only* on every About page)
-offers only the stable release `latest.json` names under `stable`, the first download too; with a `latest.json`
-that names none, nothing is offered and the log says why. A window that needs a newer UIFramework than that one
+UIFramework 3.4.0). Offered is only the stable release `latest.json` names under `stable`, the first download too;
+with a `latest.json` that names none, nothing is offered and the log says why. `"stableOnly": false` in `loader.json`
+(the switch *Stable releases only* on every About page) offers pre-releases as well. A window that needs a newer UIFramework than that one
 (`requires`) is offered the newest release, named as a pre-release. The switch holds for the window's own update
 pill and the update notice at the start too: they name the newest stable release of each extension and leave out
-one that has none newer. A stub before 1.1.0 does not read it and offers every release.
+one that has none newer.
+
+A file that says nothing about `stableOnly` counts as on from UIFramework 4.0.0 and stub 1.2.0. Stub 1.1.0 takes it for
+off, so the window writes `"stableOnly": true` into such a file when it opens, and that stub follows from then on. A
+stub before 1.1.0 does not read the key and offers every release.
 
 **Where `latest.json` comes from:** first through the GitHub API (`contents/lib/v3/latest.json`, uncached, 60
 calls per hour and IP). When the API refuses (its rate limit) or answers with something that is no `latest.json`
@@ -99,7 +103,7 @@ equal to the stub's): only one UIFramework runs in a Streamer.bot, and once the 
 project's own window could not open until a restart (an older host block took the newest DLL). This catches damage,
 not someone who can write to the Streamer.bot folder: a DLL put in by hand has no hash file and is loaded as it is.
 
-A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 1.1.0 now) is not
+A release whose `latest.json` names a `minHostStub` above the stub's own version (`StubVersion`, 1.2.0 now) is not
 offered to that stub; the project has to ship the newer settings action first. The same holds for a DLL that is
 there already, installed by another project. A DLL names the stub it needs in its product version
 (`1.8.4+stub.0.1.0`, from `MinHostStub` in `UIFramework.csproj`); a stub from 0.2.1 on reads that without loading
@@ -224,8 +228,10 @@ settings action itself, to 0.3.4 (it asks the first of several actions), and ask
 travels as a `test` request, so the settings action stays at 0.4.0. 2.13.0 (a note that folds) is the DLL alone, and so are 2.13.1 and 2.13.2.
 3.0.0 brought stub 1.0.0 and raised `MinHostStub` to 1.0.0, dropping what the DLL kept for older settings
 actions. 3.0.1 took that back: `MinHostStub` is 0.1.0 again, the DLL serves every published settings action, and a
-project on an older stub runs on 3.x once another project has installed it, until its developer ships the new
+project on an older stub runs on 3.x and 4.x once another project has installed it, until its developer ships the new
 stub. What stays gone since 3.0.0: what the settings action kept for an older partner (a host block from before
 1.0.0, a UIFramework before 1.9.0), in the DLL two readers of older files and what had no effect (the CHANGELOG
 lists it). 3.0.1 also ends the lines (above). 3.0.4 brings stub 1.0.1 (a dialog it waits on no longer keeps
 Streamer.bot's process alive after Streamer.bot closed) and asks no project to follow: `MinHostStub` stays 0.1.0.
+Neither do 3.4.0 with stub 1.1.0 (the dialog names a release's kind, stable releases only) and 4.0.0 with stub 1.2.0
+(stable releases only by default).

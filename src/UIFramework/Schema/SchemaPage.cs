@@ -875,7 +875,9 @@ public static class SchemaPage
             ctx.AfterBuild.Add(() => FieldBinding.HookChangeTracking(source, () =>
             {
                 int mine = ++asked;
-                Ask(ctx, s, label, null, () => mine == asked);
+                // What the undo puts back is complete as it is: an answer would set the other fields anew.
+                if (!ctx.PuttingBack())
+                    Ask(ctx, s, label, null, () => mine == asked);
             }));
         }
 
@@ -1328,6 +1330,7 @@ public static class SchemaPage
                 if (editor.Serialized != before)
                 {
                     editor.LoadedRows = rows;
+                    ctx.LateRows(editor, rows);
                     return;
                 }
                 bool said = unread;
@@ -1354,6 +1357,7 @@ public static class SchemaPage
                     if (askedFor != null && !JToken.DeepEquals(now, askedFor) && Unsaved())
                     {
                         reverting = true;
+                        ctx.HeldBack();
                         try
                         {
                             LiveValues.Set(ctx.Parts, from, askedFor);
@@ -1664,13 +1668,16 @@ public static class SchemaPage
     {
         {
             JObject structured = ResultPanel.TryParse(result);
-            if (structured?["set"] is JObject values)
-                LiveValues.Apply(ctx.Parts, values);
-            // "copy": { "to": "from" } puts one field's value into another inside the window, as if typed. The
-            // project names the fields and never sees the value: the way to copy a secret, which it is handed
-            // only as "" or "*".
-            if (structured?["copy"] is JObject copies)
-                LiveValues.Copy(ctx.Fields, ctx.Parts, copies);
+            ctx.Placing(s, () =>
+            {
+                if (structured?["set"] is JObject values)
+                    LiveValues.Apply(ctx.Parts, values);
+                // "copy": { "to": "from" } puts one field's value into another inside the window, as if typed. The
+                // project names the fields and never sees the value: the way to copy a secret, which it is handed
+                // only as "" or "*".
+                if (structured?["copy"] is JObject copies)
+                    LiveValues.Copy(ctx.Fields, ctx.Parts, copies);
+            });
             string status = (string)structured?["status"];
             // "layout": a layout file's JSON (a backup's) in place of the window's. Written at once, and by the window
             // itself, which would write its own over a file changed behind its back; shown from the next opening on.

@@ -44,6 +44,10 @@ internal sealed class Pressable : Border
 {
     internal Action Pressed;
 
+    // The mouse went down on it and has not left since. A release alone is no click: the press that closes an open
+    // picker goes to the picker, its release to the swatch underneath, which opened the picker again.
+    private bool _down;
+
     public Pressable()
     {
         Focusable = true;
@@ -75,6 +79,7 @@ internal sealed class Pressable : Border
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
+        _down = false;
         Opacity = 1.0;
         InvalidateVisual();
     }
@@ -82,6 +87,7 @@ internal sealed class Pressable : Border
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
+        _down = true;
         Opacity = 0.8;
     }
 
@@ -89,6 +95,9 @@ internal sealed class Pressable : Border
     {
         base.OnMouseLeftButtonUp(e);
         Opacity = 1.0;
+        if (!_down)
+            return;
+        _down = false;
         Pressed?.Invoke();
     }
 

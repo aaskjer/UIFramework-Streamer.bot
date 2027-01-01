@@ -196,9 +196,16 @@ namespace UIFramework.Tests
                 Assert.Null(w.Saved().Property("token"));                                 // Reset all writes the file: without the key
                 Assert.Equal("*", (string)w.SavedTold.Last()["token"]);
 
-                // Typed and not saved: both resets keep what the field shows, still unsaved.
-                w.On(() => { w.Box("token").Text = Typed; w.Box("bet").Text = "40"; });
+                // Reset page, for which nothing may be unsaved: the saved 40 goes back, the global's value stays.
+                w.On(() => { w.Box("bet").Text = "40"; w.Click(Text.T("btn.save")); });
                 w.Answering(Opened.IdYes, () => w.Click(Text.T("tip.resetPage"), byTip: true));
+                Assert.Equal("10", w.On(() => w.Box("bet").Text));
+                Assert.Equal(InGlobal, w.On(() => w.Box("token").Text));
+                Assert.Empty(w.Written);
+
+                // Typed and not saved: the undo takes back one change only, and Reset all keeps what the field shows,
+                // still unsaved.
+                w.On(() => { w.Box("token").Text = Typed; w.Box("bet").Text = "41"; w.Click(Text.T("tip.undoPage"), byTip: true); });
                 Assert.Equal("10", w.On(() => w.Box("bet").Text));
                 Assert.Equal(Typed, w.On(() => w.Box("token").Text));
                 w.Answering(Opened.IdYes, () => w.Click(Text.T("tip.resetAll"), byTip: true));

@@ -68,6 +68,22 @@ public sealed class PageContext
     /// change of the user's. Null until the window is wired.</summary>
     public Action<ListEditor, Newtonsoft.Json.Linq.JArray, bool> Rebase { get; internal set; }
 
+    /// <summary>Runs what puts the project's answer to a setting into the fields, so that the footer's undo takes it
+    /// back in one: a button's answer by itself, what a field or a panel asked for with the change it asked about.</summary>
+    internal Action<Setting, Action> Placing = (setting, set) => set();
+
+    /// <summary>Whether the footer's undo is putting values back right now: a field that asks the project does not ask
+    /// about them.</summary>
+    internal Func<bool> PuttingBack = () => false;
+
+    /// <summary>Tells the footer's undo that a field went straight back: a list whose rows it names has unsaved
+    /// changes.</summary>
+    internal Action HeldBack = () => { };
+
+    /// <summary>Rows the project handed over for a list the user has typed in meanwhile: the list keeps what it shows, and
+    /// the rows are what its changes count against.</summary>
+    internal Action<ListEditor, Newtonsoft.Json.Linq.JArray> LateRows = (editor, rows) => { };
+
     /// <summary>Runs the action after every change to any field of the window (debounce it yourself).</summary>
     public Action<Action> OnAnyChange { get; internal set; } = listener => { };
 

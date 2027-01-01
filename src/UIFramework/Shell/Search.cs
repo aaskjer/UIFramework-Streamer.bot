@@ -75,7 +75,7 @@ public static class SearchIndex
         foreach (SearchEntry entry in entries)
         {
             order++;
-            string title = Fold(entry.Title), key = Fold(entry.Key), where = Fold(entry.Where), help = Fold($"{entry.Help} {entry.Also}");
+            string title = Fold(entry.Title), key = Fold(entry.Key), where = Fold(entry.Where), help = Fold($"{Ui.WithoutBackticks(entry.Help)} {entry.Also}");
             int score = 0;
             bool all = true;
             foreach (string word in words)
@@ -406,6 +406,7 @@ public sealed class SearchBar
             ToolTip = string.IsNullOrWhiteSpace(entry.Help) ? null : entry.Help
         };
         AutomationProperties.SetName(row, entry.Title ?? entry.Key ?? "");
+        Ui.SayTip(row, entry.Help);
         row.MouseEnter += (s, e) => Hover(index, e.GetPosition(_layers));
         row.MouseMove += (s, e) => Hover(index, e.GetPosition(_layers));
         row.MouseLeftButtonUp += (s, e) => { Select(index); GoToSelected(); };

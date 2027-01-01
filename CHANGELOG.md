@@ -7,6 +7,69 @@ pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [4.0.0] - 2027-01-01
+
+The first stable release since 3.5.0; what the pre-releases 3.6.0 to 3.10.0 brought is in it. New: the footer takes back
+the last unsaved change on a page and goes from one unsaved change to the next, commands in texts show as code, the colour
+picker can be cancelled, and updates are offered as stable releases only unless a user wants pre-releases too. A row a
+project writes into its list while the window saves that list stays in it.
+
+No project has to follow: every published settings action runs with it (`MinHostStub` stays 0.1.0). The new settings
+action is 1.2.0; a project takes it with its own next update. In the host block only its `StubVersion` changed.
+
+### Added
+
+- **Undo in the footer.** The button that resets the page takes back the last unsaved change on that page, one per click.
+  Once none is left it resets the page, with the question it always asked; its tooltip says which of the two it does. One
+  change is a text typed, a dropdown or a slider moved, one box of a `multi` field, one name, one cell or row of a list. A
+  page reset and everything a button's answer sets on that page go back in one click, and what a field with `ask` had
+  set goes back with that field, also where the field itself is never saved (`transient`, a slider of presets). The
+  project is not asked about values that go back. The field that changed is brought into view and blinks, of a list the
+  row. Other pages and what is saved stay as they are.
+- **From "3 unsaved changes" to the changes.** The number in the footer is a link now: a click opens the page and the tab
+  of an unsaved change, brings it into view and lets it blink, and the next click goes to the next one. After
+  the last it starts over. It begins on the page in front. A box of a `multi` field and a name added to a list are gone to
+  one by one, a list shows the first row that changed. For names taken out the field itself blinks, and for a field that a
+  condition hides right now the part of the page it belongs to. Tab reaches the link, Enter follows it.
+- **Commands in texts as code.** Text in backticks, `` `/streamerfriends link` ``, shows without them in the code font on
+  a grey ground: in help texts and tooltips, in notes, on the Help and About pages and in the tour. Up to 24 characters
+  stay on one line, longer code breaks at its spaces only. A backtick without a second one on its line stays as written,
+  an address in backticks is no link, and labels and headings are left alone. The search and a screen reader get the
+  text without the backticks.
+- **Cancel in the colour picker.** *Cancel* or Esc puts back what the field held when the picker opened, also an empty
+  field or a colour's name. Until now every way out kept the colour last clicked. *Done* and a click beside the picker
+  still keep it.
+
+### Changed
+
+- **Stable releases only is on by default.** The update dialog, the window's update pill, the update notice at the start
+  and the trigger *Update Available* name stable releases only, of UIFramework and of every extension. Who wants
+  pre-releases too switches *Stable releases only* off on any About page, which `UIFramework\loader.json` keeps as
+  `"stableOnly": false`. Until now off was kept by saying nothing, so it is on once for everybody. The window writes
+  that down when it opens, and the settings action 1.1.0 then follows as well; one before 1.1.0 goes on offering every
+  release. A window that needs a newer UIFramework still offers the pre-release it needs.
+- **Settings action 1.2.0.** It takes a `loader.json` that says nothing for stable releases only, also for the first
+  download of UIFramework.
+- **Reset page waits until nothing on the page is unsaved.** With unsaved changes the same button is the undo. A project
+  that explains the button in its own tour (`resetPage`) may want to say so.
+- **Texts that already have backticks look different.** Two on one line were shown as typed until now and make code from
+  this version on. A project that marks its commands this way needs 4.0.0: an older window shows the backticks.
+- **One button for a colour instead of two.** The button with the palette beside the swatch is gone: it did what a click
+  on the swatch does. The swatch is reached with Tab and opened with Enter or Space, and a screen reader names it. The
+  text `colour.pick` has left the language files with it.
+
+### Fixed
+
+- **A second click on the swatch closes the picker.** It closed and opened again at once.
+- **A row written during a save was lost.** This concerns a list in a file of its own (`file`) with a `rowKey`, which the
+  project writes to as well. A save reads the file, merges the user's changes into it and swaps the result in. What the
+  project wrote between the read and the swap, a birthday from a chat command for example, was written over without a
+  word. The window now compares the file once more before the swap and merges again when it has changed, up to five
+  times. If it changes each time, the project's file stays as it is and the window says that it could not save. What is
+  left is the swap itself, less than a millisecond.
+- **For the moment of the swap such a file cannot be written into.** A project that writes straight into it tries again
+  when that fails, as it does for a read. See *Writing it while the window saves* in [docs/Schema.md](docs/Schema.md).
+
 ## [3.10.0] - 2026-12-30
 
 Each box of a `multi` field can say what it stands for, and the footer counts every box and every name that was changed.

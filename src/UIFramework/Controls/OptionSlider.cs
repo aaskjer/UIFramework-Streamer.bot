@@ -36,6 +36,9 @@ public sealed class OptionSlider : Slider
     public int Index => Options == null ? -1 : Math.Max(0, Math.Min(Options.Count - 1, (int)Math.Round(Value)));
 
     private JToken _kept;
+    // The kept value the user moved away from, for PutBack.
+    private JToken _letGo;
+    private bool _puttingBack;
 
     /// <summary>Whether the slider still holds a kept value no stop offers.</summary>
     public bool IsKept => _kept != null;
@@ -45,7 +48,42 @@ public sealed class OptionSlider : Slider
     {
         _kept = value?.DeepClone();
         // Cleared before the other ValueChanged handlers run: they see the stop that was chosen.
-        ValueChanged += (s, e) => _kept = null;
+        ValueChanged += (s, e) =>
+        {
+            if (!_puttingBack)
+                Forget();
+        };
+    }
+
+    private void Forget()
+    {
+        _letGo = _kept ?? _letGo;
+        _kept = null;
+    }
+
+    /// <summary>Gives the slider back what <see cref="StoredText"/> said before: a stop, a number, or the kept value no
+    /// stop offers, which it keeps again.</summary>
+    internal void PutBack(string stored)
+    {
+        if (_letGo == null || FieldBinding.Invariant(_letGo) != stored)
+        {
+            Put(stored);
+            return;
+        }
+        _puttingBack = true;
+        try
+        {
+            _kept = _letGo;
+            // Where a slider with a kept value stands; the label follows ValueChanged, also where it stands there already.
+            if (Value == Minimum)
+                OnValueChanged(Value, Value);
+            else
+                Value = Minimum;
+        }
+        finally
+        {
+            _puttingBack = false;
+        }
     }
 
     /// <summary>Lets go of a kept value: the slider's own stop is the value from now on. The value changes without the
@@ -55,7 +93,7 @@ public sealed class OptionSlider : Slider
     {
         if (_kept == null)
             return;
-        _kept = null;
+        Forget();
         OnValueChanged(Value, Value);
     }
 
@@ -89,7 +127,7 @@ public sealed class OptionSlider : Slider
             return false;
         if (_kept != null)
         {
-            _kept = null;
+            Forget();
             OnValueChanged(Value, Value);
         }
         return true;

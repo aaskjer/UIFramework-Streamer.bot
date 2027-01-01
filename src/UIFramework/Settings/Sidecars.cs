@@ -123,16 +123,19 @@ public static class Sidecars
             .Any(path => !string.IsNullOrEmpty(path) && string.Equals(Path.GetFullPath(path), wanted, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>One file's text: what it holds now, with the window's values put in.</summary>
-    private static string Compose(string path, List<(Setting Setting, JToken Value)> held, JObject settings, IDictionary<string, JArray> loaded,
+    /// <summary>One file's text: what it holds now, with the window's values put in. With it, what the file held (null
+    /// without a file, or with one that may not be read).</summary>
+    private static (string Text, string MadeFrom) Compose(string path, List<(Setting Setting, JToken Value)> held, JObject settings, IDictionary<string, JArray> loaded,
         IHostLog log, string prefix)
     {
+        string madeFrom = null;
         JToken root = null;
         if (File.Exists(path))
         {
             try
             {
-                root = Read(path);
+                madeFrom = JsonText.ReadFile(path);
+                root = JsonText.Parse(madeFrom);
             }
             // Held open, not damaged: written over it would lose what the project wrote.
             catch (IOException)
@@ -179,7 +182,7 @@ public static class Sidecars
                 root = obj;
             }
         }
-        return root.ToString(Formatting.Indented);
+        return (root.ToString(Formatting.Indented), madeFrom);
     }
 
     private static JToken Read(string path)

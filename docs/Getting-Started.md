@@ -320,7 +320,8 @@ settings apply. The demo pays a win into that variable with `CPH.GetTwitchUserVa
 - Validation: limits, a `requires` that greys a field out, your `validate` answer before a save.
 - A Messages page with placeholder chips and a live preview, sender switches, a cooldown group.
 - A Log page that follows your log folder as your project writes it (`.Log(folder, files)` in the window).
-- Reset to defaults, per page or all; unsaved-change tracking; dark and light theme; an accent colour.
+- Reset to defaults, per page or all; unsaved-change tracking with an undo per page and a click that goes from one
+  change to the next; dark and light theme; an accent colour.
 - The customise mode: users rename, move and hide fields and pages, and move sections or set them side by side.
   Their changes go into `uiframework.layout.json` in the folder `UIFramework` next to the settings file, the names
   they give into a language file of their own beside it; both survive every import of your extension. The layout
@@ -342,10 +343,10 @@ This is what to tell a streamer who imports your extension, or link them here:
 - **Updates:** when a newer framework release is out, the window asks before it downloads anything. *No* skips
   that version for every extension, and the update notice at the start no longer names it. *Cancel* (or closing
   the dialog) means "not now" and shows the version as a pill in the window's header until it is taken.
-- **Stable releases only:** the switch *Stable releases only* on any About page (`"stableOnly": true` in
-  `<Streamer.bot>\UIFramework\loader.json`) holds for every extension: the update dialog, the window's update pill
-  and the update notice at the start name only stable releases. Without it they name each release's kind, a
-  pre-release or a stable release. A window that needs a newer UIFramework still offers the pre-release it needs.
+- **Stable releases only:** the update dialog, the window's update pill and the update notice at the start name only
+  stable releases (by default from 4.0.0). Who wants pre-releases too switches *Stable releases only* off on any About
+  page (`"stableOnly": false` in `<Streamer.bot>\UIFramework\loader.json`); that holds for every extension, and each
+  release is then named with its kind. A window that needs a newer UIFramework still offers the pre-release it needs.
 - **Turning the update check off:** `{ "autoUpdate": false }` in `<Streamer.bot>\UIFramework\loader.json` turns it
   off for every extension, and the update notice at the start then leaves UIFramework's releases out. For one
   extension alone, `"autoUpdate": false` goes into its `uiframework.layout.json`, in the folder `UIFramework` next

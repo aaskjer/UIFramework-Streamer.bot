@@ -1223,6 +1223,30 @@ public sealed class Fields
         return panel;
     }
 
+    /// <summary>What shows on the page that a field holds <paramref name="now"/> and no longer <paramref name="was"/>, each
+    /// with its place in the field and its value: of a multi field every box ticked or cleared, of a list of names every
+    /// name added. A name taken out has left nothing to point at: the whole field stands for it, without a value, as for a
+    /// field of any other kind.</summary>
+    internal static List<(int Place, string Value, FrameworkElement Shown)> ChangedParts(FrameworkElement field, string was, string now)
+    {
+        var tag = FieldTag.Of(field.Tag);
+        if (tag == null || (tag.Choices == null && !tag.Names) || field.Parent is not Panel around || around.Children.OfType<WrapPanel>().FirstOrDefault() is not WrapPanel wrap)
+            return [(0, null, field)];
+        List<string> gone = FieldBinding.MultiValues(tag.Choices, was), added = FieldBinding.MultiValues(tag.Choices, now);
+        var kept = gone.Intersect(added, StringComparer.OrdinalIgnoreCase).ToList();
+        gone.RemoveAll(value => ContainsName(kept, value));
+        added.RemoveAll(value => ContainsName(kept, value));
+        // The chips stand in the order of the names, each box has its value.
+        List<string> names = tag.Names ? SplitNames(now) : wrap.Children.OfType<CheckBox>().Select(box => (string)box.Tag).ToList();
+        var parts = new List<(int Place, string Value, FrameworkElement Shown)>();
+        for (int i = 0; i < names.Count && i < wrap.Children.Count; i++)
+            if (ContainsName(added, names[i]) || ContainsName(gone, names[i]))
+                parts.Add((i, names[i], (FrameworkElement)wrap.Children[i]));
+        if (parts.Count == 0 || gone.Concat(added).Any(value => !ContainsName(names, value)))
+            parts.Add((names.Count, null, field));
+        return parts;
+    }
+
     // ---- Colours -------------------------------------------------------------------------------------
 
     private readonly ColourPicker _picker = new();
@@ -1230,10 +1254,10 @@ public sealed class Fields
     /// <summary>A colour picker of these fields is open and still writing into its box.</summary>
     public bool PickerOpen => _picker.IsOpen;
 
-    /// <param name="label">The label above the row; the swatch and the picker button are named after it.</param>
+    /// <param name="label">The label above the row; the swatch is named after it.</param>
     /// <param name="key">The setting's key.</param>
     /// <param name="tooltip">The help shown over the box, before a line on how to set a colour; null for none.</param>
-    /// <param name="labelled">false: the row alone (box, swatch, picker), for a caller that labels it inline.</param>
+    /// <param name="labelled">false: the row alone (box and swatch), for a caller that labels it inline.</param>
     /// <param name="swatchOf">What the swatch shows for the box's text, for a field that reads its colour another
     /// way than <see cref="Colours.ParseHexBrush"/> (the accent takes solid colours only).</param>
     public FrameworkElement ColourField(string label, string key, string tooltip, bool labelled = true, Func<string, SolidColorBrush> swatchOf = null)
@@ -1248,7 +1272,7 @@ public sealed class Fields
         box.Width = 84;
         box.HorizontalAlignment = HorizontalAlignment.Left;
 
-        var swatch = new Border
+        var swatch = new Pressable
         {
             Width = 28,
             Height = 28,
@@ -1257,22 +1281,22 @@ public sealed class Fields
             BorderBrush = new SolidColorBrush(Theme.InputBorder),
             BorderThickness = new Thickness(1),
             Background = swatchOf(box.Text),
-            Cursor = Cursors.Hand,
             ToolTip = Text.T("colour.pick.tip")
         };
         AutomationProperties.SetName(swatch, Text.T("colour.pickFor", label));
-        Button pick = Ui.IconButton("🎨", null, Text.T("colour.pick", label.ToLowerInvariant()));
-        pick.Margin = new Thickness(6, 0, 0, 0);
 
         box.TextChanged += (sender, e) => swatch.Background = swatchOf(box.Text);
         Color? Shown() => ownSwatch ? swatchOf(box.Text)?.Color : (Color?)null;
-        swatch.MouseLeftButtonUp += (sender, e) => _picker.Open(box, swatch, Shown());
-        pick.Click += (sender, e) => _picker.Open(box, swatch, Shown());
+        // Enter on the swatch of an open picker closes it, as a click there does.
+        swatch.Pressed = () =>
+        {
+            if (!_picker.Close(box))
+                _picker.Open(box, swatch, Shown());
+        };
 
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(box);
         row.Children.Add(swatch);
-        row.Children.Add(pick);
         if (!labelled)
         {
             AutomationProperties.SetName(box, label);

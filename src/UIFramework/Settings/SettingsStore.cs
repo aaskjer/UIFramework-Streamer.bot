@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -274,7 +275,7 @@ public sealed class SettingsStore
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
         string text = settings.ToString(Formatting.Indented);
-        WriteAllTextAtomic(Path, () => text, HoldsObject);
+        Swap(Path, () => (text, null), HoldsObject, false);
     }
 
     /// <summary>Copies the file to <see cref="BrokenPath"/>, over an older copy; never throws.</summary>
@@ -301,32 +302,80 @@ public sealed class SettingsStore
 
     /// <summary>Writes the text beside the file (.tmp) and swaps it in, keeping the replaced file as .bak when it
     /// holds JSON. A file another program holds is tried again a few times.</summary>
-    public static void WriteAllTextAtomic(string path, string text) => WriteAllTextAtomic(path, () => text);
+    public static void WriteAllTextAtomic(string path, string text) => Swap(path, () => (text, null), IsReadable, false);
 
-    /// <summary>The same, with the text made again for every try: a list merged with its file merges again with
-    /// what the file holds after a swap failed, which mostly means the project was writing it. A text that cannot
-    /// be made (the file held open) stops the write at once. <paramref name="worthKeeping"/> says whether the replaced
-    /// file becomes the .bak; without it, any JSON does (<see cref="IsReadable"/>).</summary>
-    internal static void WriteAllTextAtomic(string path, Func<string> text, Func<string, bool> worthKeeping = null)
+    /// <summary>The same for a text made from the file itself, a list merged with what its file holds: the text comes
+    /// with what the file held when it was made (null: there was no file, or it could not be read). It is swapped in only
+    /// while the file still holds that. A row the project wrote since then would be written over, so the text is made
+    /// again from the file as it is now, as it is after a swap that failed; a file that changes on every try ends in an
+    /// IOException. A text that cannot be made (the file held open) stops the write at once.</summary>
+    internal static void WriteAllTextAtomic(string path, Func<(string Text, string MadeFrom)> text) => Swap(path, text, IsReadable, true);
+
+    // worthKeeping says whether the replaced file becomes the .bak.
+    private static void Swap(string path, Func<(string Text, string MadeFrom)> text, Func<string, bool> worthKeeping, bool fromFile)
     {
-        worthKeeping ??= IsReadable;
+        const int Tries = 5;
         string temp = $"{path}.tmp";
+        bool swapFailed = false;
         for (int attempt = 1; ; attempt++)
         {
-            string content = text();
+            (string content, string madeFrom) = text();
             try
             {
                 File.WriteAllText(temp, content);
-                if (File.Exists(path))
-                    File.Replace(temp, path, worthKeeping(path) ? $"{path}.bak" : null);
+                // Both asked before the check, so that the swap follows it at once: a project that swaps its own file in
+                // can still do so in between. A file that turns up after the check makes the move fail.
+                bool replaces = File.Exists(path);
+                string backup = replaces && worthKeeping(path) ? $"{path}.bak" : null;
+                using FileStream held = fromFile ? HoldUnchanged(path, madeFrom) : null;
+                // Where a swap failed before, the last try lets go of the file first, for a drive that swaps no file
+                // somebody has open.
+                if (swapFailed && attempt == Tries)
+                    held?.Dispose();
+                swapFailed = true;
+                if (replaces)
+                    File.Replace(temp, path, backup);
                 else
                     File.Move(temp, path);
                 return;
             }
-            catch (IOException) when (attempt < 5)
+            catch (IOException) when (attempt < Tries)
             {
                 BeforeRetry(path);
             }
+        }
+    }
+
+    // The file held open, so that nobody writes into it before the swap; reading it and the swap itself go on. Throws
+    // an IOException when it no longer holds what the text was made from. Null when there still is no file, or when it
+    // may not be read, which the text was made without as well.
+    private static FileStream HoldUnchanged(string path, string madeFrom)
+    {
+        FileStream held;
+        try
+        {
+            held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        }
+        catch (FileNotFoundException) when (madeFrom == null)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+        try
+        {
+            // Read as File.ReadAllText reads it, which the text was made from.
+            using var reader = new StreamReader(held, Encoding.UTF8, true, 4096, leaveOpen: true);
+            if (reader.ReadToEnd() != madeFrom)
+                throw new IOException($"{System.IO.Path.GetFileName(path)} was changed while it was being saved.");
+            return held;
+        }
+        catch (IOException)
+        {
+            held.Dispose();
+            throw;
         }
     }
 

@@ -25,6 +25,14 @@ public sealed class WindowParts
     /// ticked, also when the field is hidden and the saved text is read. The field itself is in <see cref="Boxes"/>,
     /// the hidden box that holds the ticked values as comma-separated text.</summary>
     public readonly Dictionary<string, string[]> Choices = new(StringComparer.Ordinal);
+    /// <summary>The control that holds the setting's value, of whichever kind; null where the window has none.</summary>
+    internal System.Windows.FrameworkElement ControlOf(string key) =>
+        Boxes.TryGetValue(key, out TextBox box) ? box
+        : Switches.TryGetValue(key, out CheckBox toggle) ? toggle
+        : Combos.TryGetValue(key, out ComboBox combo) ? combo
+        : Sliders.TryGetValue(key, out OptionSlider slider) ? slider
+        : Lists.TryGetValue(key, out ListEditor list) ? list : null;
+
     /// <summary>Every setting's whole field as its page shows it (label, control, help), for the tour to point at.</summary>
     public readonly Dictionary<string, System.Windows.FrameworkElement> Elements = new(StringComparer.Ordinal);
 
