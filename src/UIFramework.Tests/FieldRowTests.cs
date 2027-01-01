@@ -29,7 +29,7 @@ namespace UIFramework.Tests
         }
 
         /// <summary>A labelled field whose control needs <paramref name="least"/> pixels, as a colour box with its
-        /// swatch and picker button does; its label is longer than that and may end in an ellipsis.</summary>
+        /// swatch does; its label is longer than that and may end in an ellipsis.</summary>
         private static FrameworkElement Field(double least) =>
             Ui.Labeled("A label that is longer than the field itself", new Border { Width = least, Height = 26 });
 

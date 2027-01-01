@@ -597,6 +597,29 @@ namespace UIFramework.Tests
 
         // ---- Helpers -----------------------------------------------------------------------------------------
 
+        [Fact]
+        public void AScreenReaderHearsTheCodeInATooltipWithoutItsBackticks()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "tipcode-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                using (var w = new Opened(Tabbed.Replace(@"""label"": ""General one""", @"""label"": ""General one"", ""help"": ""Type `/friends link` in chat."""), folder))
+                {
+                    TextBox box = w.On(() => w.Context.Parts.Boxes["g1"]);
+                    Assert.Equal("Type /friends link in chat.", w.On(() => PeerOf(box).GetHelpText()));
+                    // Also in what the search found.
+                    w.On(() => w.OpenSearch().Text = "general one");
+                    Assert.True(Wait(() => w.On(() => w.Results().Count) > 0));
+                    Assert.Equal("Type /friends link in chat.", w.On(() => AutomationProperties.GetHelpText(w.Results()[0])));
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(folder, true); } catch (Exception) { }
+            }
+        }
+
         private static bool Wait(Func<bool> done)
         {
             var watch = Stopwatch.StartNew();

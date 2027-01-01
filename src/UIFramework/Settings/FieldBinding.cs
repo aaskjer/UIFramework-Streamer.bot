@@ -445,13 +445,38 @@ public static class FieldBinding
         if (node is TextBox txt && txt.Tag is FieldTag tt)
             return tt.Transient ? null : txt.Text ?? "";
         if (node is ComboBox cmb && cmb.Tag is FieldTag mt)
-            return mt.Transient ? null : cmb.SelectedItem is ComboBoxItem item && item.Tag != null ? (item.Tag is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : item.Tag.ToString()) : "";
+            return mt.Transient ? null : cmb.SelectedItem is ComboBoxItem item && item.Tag != null ? ComboText(item) : "";
         if (node is ListEditor list && list.Tag is FieldTag lt)
             return lt.Transient ? null : list.Serialized;
         if (node is OptionSlider slider && slider.Tag is FieldTag st)
             return st.Transient ? null : slider.StoredText;
         return null;
     }
+
+    /// <summary>Gives a control back what <see cref="ControlValue"/> said it held. One that cannot take it (an option the
+    /// dropdown no longer has) keeps what it shows.</summary>
+    internal static void Put(FrameworkElement control, string value)
+    {
+        if (control is CheckBox chk)
+            chk.IsChecked = value == bool.TrueString;
+        else if (control is TextBox txt)
+            txt.Text = value;
+        else if (control is ComboBox cmb)
+        {
+            if (cmb.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.Tag != null && ComboText(item) == value) is ComboBoxItem had)
+                cmb.SelectedItem = had;
+            // Nothing was picked.
+            else if (value.Length == 0)
+                cmb.SelectedItem = null;
+        }
+        else if (control is ListEditor list)
+            list.Set((JArray)JsonText.Parse(value));
+        else if (control is OptionSlider slider)
+            slider.PutBack(value);
+    }
+
+    private static string ComboText(ComboBoxItem item) =>
+        item.Tag is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : item.Tag.ToString();
 
     /// <summary>The keys of the tagged controls whose value differs from the baseline, or that the baseline does
     /// not know (a field built after it): what the user changed since the window opened or last saved.</summary>
@@ -563,16 +588,22 @@ public static class FieldBinding
     /// <summary>How many changes the tagged controls under the root hold against the baseline: one for each control
     /// with another value, and one for each box ticked or cleared of a <c>multi</c> field and each name added to or
     /// taken out of a list of names. A control the baseline does not know does not count.</summary>
-    public static int CountChanged(UIElement root, Dictionary<object, string> baseline)
+    public static int CountChanged(UIElement root, Dictionary<object, string> baseline) =>
+        Changed(root, baseline).Sum(change => Changes(FieldTag.Of(change.Field.Tag), change.Was, change.Now));
+
+    /// <summary>The controls <see cref="CountChanged"/> counts, in the order they stand under the root: each with its
+    /// place among all that hold a value, what the baseline has for it and what it holds now.</summary>
+    internal static List<(int Place, FrameworkElement Field, string Was, string Now)> Changed(UIElement root, Dictionary<object, string> baseline)
     {
-        int changed = 0;
+        var changed = new List<(int Place, FrameworkElement Field, string Was, string Now)>();
+        int place = 0;
         VisitTree(root, obj =>
         {
-            string v = ControlValue(obj);
-            if (v == null)
+            if (obj is not FrameworkElement field || ControlValue(field) is not string now)
                 return;
-            if (baseline.TryGetValue(obj, out string was) && !string.Equals(was, v, StringComparison.Ordinal))
-                changed += Changes(obj is FrameworkElement fe ? FieldTag.Of(fe.Tag) : null, was, v);
+            place++;
+            if (baseline.TryGetValue(field, out string was) && !string.Equals(was, now, StringComparison.Ordinal))
+                changed.Add((place, field, was, now));
         });
         return changed;
     }
@@ -589,23 +620,26 @@ public static class FieldBinding
 
     /// <summary>Calls <paramref name="onChanged"/> whenever a tagged control under the root changes: a switch
     /// flipped, a text typed, an option picked, a list edited, a slider moved.</summary>
-    public static void HookChangeTracking(UIElement root, Action onChanged)
+    public static void HookChangeTracking(UIElement root, Action onChanged) => HookChangeTracking(root, _ => onChanged());
+
+    /// <summary>The same, told which control changed.</summary>
+    internal static void HookChangeTracking(UIElement root, Action<FrameworkElement> onChanged)
     {
         VisitTree(root, obj =>
         {
             if (obj is CheckBox chk && chk.Tag is FieldTag)
             {
-                chk.Checked += (s, e) => onChanged();
-                chk.Unchecked += (s, e) => onChanged();
+                chk.Checked += (s, e) => onChanged(chk);
+                chk.Unchecked += (s, e) => onChanged(chk);
             }
             else if (obj is TextBox txt && txt.Tag is FieldTag)
-                txt.TextChanged += (s, e) => onChanged();
+                txt.TextChanged += (s, e) => onChanged(txt);
             else if (obj is ComboBox cmb && cmb.Tag is FieldTag)
-                cmb.SelectionChanged += (s, e) => onChanged();
+                cmb.SelectionChanged += (s, e) => onChanged(cmb);
             else if (obj is ListEditor list && list.Tag is FieldTag)
-                list.Changed += onChanged;
+                list.Changed += () => onChanged(list);
             else if (obj is OptionSlider slider && slider.Tag is FieldTag)
-                slider.ValueChanged += (s, e) => onChanged();
+                slider.ValueChanged += (s, e) => onChanged(slider);
         });
     }
 

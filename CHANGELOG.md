@@ -7,6 +7,45 @@ pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [3.11.0] - 2027-01-01
+
+The footer takes back the last unsaved change on a page and goes from one unsaved change to the next, commands in texts show
+as code, and the colour picker can be cancelled. The settings action stays 1.1.0 and the host block is unchanged.
+
+### Added
+
+- **Undo in the footer.** The button that resets the page takes back the last unsaved change on that page, one per click.
+  Once none is left it resets the page, with the question it always asked; its tooltip says which of the two it does. One
+  change is a text typed, a dropdown or a slider moved, one box of a `multi` field, one name, one cell or row of a list. A
+  page reset and everything a button's answer sets go back in one click, and what a field with `ask` had set goes back
+  with that field. The field that changed is brought into view and blinks. Other pages and what is saved stay as they are.
+- **From "3 unsaved changes" to the changes.** The number in the footer is a link now: a click opens the page and the tab
+  of an unsaved change, brings it into view and lets it blink, and the next click goes to the next one. After
+  the last it starts over. It begins on the page in front. A box of a `multi` field and a name added to a list are gone to
+  one by one; for names taken out the field itself blinks, and for a field that a condition hides right now the part of
+  the page it belongs to. Tab reaches the link, Enter follows it.
+- **Commands in texts as code.** Text in backticks, `` `/streamerfriends link` ``, shows without them in the code font on
+  a grey ground: in help texts and tooltips, in notes, on the Help and About pages and in the tour. Up to 24 characters
+  stay on one line, longer code breaks at its spaces only. A backtick without a second one on its line stays as written,
+  and an address in backticks is no link. The search and a screen reader get the text without the backticks.
+- **Cancel in the colour picker.** *Cancel* or Esc puts back what the field held when the picker opened, also an empty
+  field or a colour's name. Until now every way out kept the colour last clicked. *Done* and a click beside the picker
+  still keep it.
+
+### Changed
+
+- **Reset page waits until nothing on the page is unsaved.** With unsaved changes the same button is the undo. A project
+  that explains the button in its own tour (`resetPage`) may want to say so.
+- **Texts that already have backticks look different.** Two on one line were shown as typed until now and make code from
+  this version on. A project that marks its commands this way needs 3.11.0: an older window shows the backticks.
+- **One button for a colour instead of two.** The button with the palette beside the swatch is gone: it did what a click
+  on the swatch does. The swatch is reached with Tab and opened with Enter or Space, and a screen reader names it. The
+  text `colour.pick` has left the language files with it.
+
+### Fixed
+
+- **A second click on the swatch closes the picker.** It closed and opened again at once.
+
 ## [3.10.0] - 2026-12-30
 
 Each box of a `multi` field can say what it stands for, and the footer counts every box and every name that was changed.

@@ -170,7 +170,7 @@ public sealed class Tour
         Watch(stop.Act ? Target(stop) : null);
         _title.Text = stop.Title ?? "";
         _title.Visibility = string.IsNullOrEmpty(stop.Title) ? Visibility.Collapsed : Visibility.Visible;
-        _text.Text = stop.Text ?? "";
+        Ui.Coded(_text, stop.Text ?? "");
         _text.Visibility = string.IsNullOrEmpty(stop.Text) ? Visibility.Collapsed : Visibility.Visible;
         _back.Visibility = _index > 0 ? Visibility.Visible : Visibility.Collapsed;
         bool last = _index == _stops.Count - 1;

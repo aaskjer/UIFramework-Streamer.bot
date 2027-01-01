@@ -320,7 +320,8 @@ settings apply. The demo pays a win into that variable with `CPH.GetTwitchUserVa
 - Validation: limits, a `requires` that greys a field out, your `validate` answer before a save.
 - A Messages page with placeholder chips and a live preview, sender switches, a cooldown group.
 - A Log page that follows your log folder as your project writes it (`.Log(folder, files)` in the window).
-- Reset to defaults, per page or all; unsaved-change tracking; dark and light theme; an accent colour.
+- Reset to defaults, per page or all; unsaved-change tracking with an undo per page and a click that goes from one
+  change to the next; dark and light theme; an accent colour.
 - The customise mode: users rename, move and hide fields and pages, and move sections or set them side by side.
   Their changes go into `uiframework.layout.json` in the folder `UIFramework` next to the settings file, the names
   they give into a language file of their own beside it; both survive every import of your extension. The layout

@@ -147,6 +147,83 @@ namespace UIFramework.Tests
             Assert.Equal("{user} wins {amount}", ctx.Parts.Boxes["msgWin"].Text);
         });
 
+        // ---- Code in backticks -------------------------------------------------------------------------------
+
+        /// <summary>The code a block sets apart, as it is written: without what holds it together.</summary>
+        private static string[] Code(TextBlock block) =>
+            Runs(block.Inlines).Where(r => r.Tag as string == Ui.CodeTag).Select(r => r.Text.Replace("\u2060", "").Replace('\u00A0', ' ').Trim()).ToArray();
+
+        private static string Plain(TextBlock block) => string.Concat(Runs(block.Inlines).Where(r => r.Tag as string != Ui.CodeTag).Select(r => r.Text));
+
+        [Fact]
+        public void Text_in_backticks_is_code_without_them() => Sta(() =>
+        {
+            var block = TipBlock("Members add themselves with `/streamerfriends link`, {user} with `!add {user}`.");
+            Assert.Equal(new[] { "/streamerfriends link", "!add {user}" }, Code(block));
+            Assert.Equal(new[] { "{user}" }, Marked(block));                                          // in code it is code
+            Assert.Equal("Members add themselves with , {user} with .", Plain(block));
+            Assert.Equal("Members add themselves with /streamerfriends link, {user} with !add {user}.", Said(block));
+            var code = Runs(block.Inlines).First(r => r.Tag as string == Ui.CodeTag);
+            Assert.Equal("Consolas", code.FontFamily.Source);
+            Assert.NotNull(code.Background);
+            Assert.DoesNotContain(" ", code.Text);                                                     // stays on one line
+        });
+
+        [Fact]
+        public void Long_code_may_break_at_its_spaces_only() => Sta(() =>
+        {
+            var code = Runs(TipBlock("`/streamerfriends unlink <platform> <account>`").Inlines).Single();
+            Assert.Equal(3, code.Text.Count(c => c == ' '));
+            Assert.Contains("/\u2060streamerfriends", code.Text);
+        });
+
+        [Fact]
+        public void A_backtick_without_a_second_one_stays() => Sta(() =>
+        {
+            foreach (string text in new[] { "One ` alone.", "Two `` side by side.", "Nothing but ` ` a blank.", "One `here\nand one` there." })
+            {
+                var block = TipBlock(text);
+                Assert.Empty(Code(block));
+                Assert.Equal(text, string.Concat(Runs(block.Inlines).Select(r => r.Text)));
+                Assert.Equal(text, Said(block));
+            }
+        });
+
+        [Fact]
+        public void Code_and_links_in_a_note_do_not_cut_each_other() => Sta(() =>
+        {
+            var note = Ui.NoteWithLinks("`curl https://example.com/a` or https://example.com/b or [the `/help` page](https://example.com/c).", url => { });
+            Assert.Equal(new[] { "curl https://example.com/a", "/help" }, Code(note));
+            Assert.Equal(new[] { "https://example.com/b", "https://example.com/c" }, note.Inlines.OfType<Hyperlink>().Select(l => (string)l.ToolTip).ToArray());
+            Assert.Equal("curl https://example.com/a or https://example.com/b or the /help page.", Said(note));
+
+            var about = Ui.TextWithLinks("Type `!bet` in chat.", url => { });
+            Assert.Equal(new[] { "!bet" }, Code(about));
+            Assert.Equal("Type !bet in chat.", Said(about));
+        });
+
+        [Fact]
+        public void A_note_that_stands_out_shows_code_in_its_heading_too() => Sta(() =>
+        {
+            var said = Walk(Ui.PageNote("\U0001F4A1 About `/link`\nType `/link` once.", url => { })).OfType<TextBlock>().Single(b => Code(b).Length > 0);
+            Assert.Equal(new[] { "/link", "/link" }, Code(said));
+            Assert.Equal("About /link\nType /link once.", Said(said));
+        });
+
+        [Fact]
+        public void The_Help_page_shows_code_in_its_lines() => Sta(() =>
+        {
+            Assert.Equal(new[] { "!deal" }, Code(Ui.CommandRow("!bet", "Places a bet, as `!deal` does.")));
+            Assert.Equal("!bet  Places a bet, as !deal does.", Said(Ui.CommandRow("!bet", "Places a bet, as `!deal` does.")));
+        });
+
+        [Fact]
+        public void The_search_finds_a_help_text_across_its_code() => Sta(() =>
+        {
+            var entries = new List<SearchEntry> { new SearchEntry { Key = "a", Title = "Lists", Help = "Join with `/friends link`, today." }, new SearchEntry { Key = "b", Title = "Other", Help = "Nothing." } };
+            Assert.Equal(new[] { "a" }, SearchIndex.Find(entries, "with /friends link, today").Select(e => e.Key).ToArray());
+        });
+
         private sealed class QuietLog : IHostLog
         {
             public void Info(string message) { }

@@ -45,7 +45,7 @@ conventions cannot know.
 | `kind`         | no       | one of the kinds below; derived from `default` when missing                                 |
 | `page`         | no       | the page's id; the conventions or the window set it otherwise, the rest lands on `game`     |
 | `label`        | no       | shown above the field; known keys take it from the conventions                              |
-| `help`         | no       | one sentence, the field's tooltip (a tooltip has a fixed width and wraps); a line under the field once the user turns on *Help under fields* (customise bar, or the bulb of a locked window). A placeholder it names (`{name}`, `{/name}`, `%name%`) shows in a code font and the accent colour, in a note's text too; the text itself stays as written |
+| `help`         | no       | one sentence, the field's tooltip (a tooltip has a fixed width and wraps); a line under the field once the user turns on *Help under fields* (customise bar, or the bulb of a locked window). A placeholder it names (`{name}`, `{/name}`, `%name%`) shows in a code font and the accent colour, in a note's text too; the text itself stays as written. What stands in backticks (`` `/command` ``) shows as code (from 3.11.0, see *Code in texts*) |
 | `min`, `max`   | no       | for `int`, `long`, `double`, `duration`, `percent`: a number outside is saved as the nearest limit, and the field then shows that value; a `min` below 0 lets a whole-number field take a minus |
 | `step`         | no       | the step of a `slider` over a range                                                          |
 | `unit`         | no       | in brackets behind the label (`s`, `%`, `px`); a slider shows it after its value, and a `percent` always says `%` |
@@ -223,6 +223,15 @@ The project answers `test` with a line of text, or with a JSON object:
   Streamer.bot folder. Programs and scripts (`.exe`, `.bat`, `.ps1`, `.lnk`, …) and other kinds of addresses
   (`mailto:`, `ms-settings:`) are not opened; the footer says so. A UIFramework before 2.12.0 ignores it.
 
+### Code in texts
+
+A command in a help text, a note, a line of the Help or the About page or a stop of the tour stands apart when it is
+written in backticks (from 3.11.0): ``"help": "Members add themselves with `/streamerfriends link`."`` shows
+`/streamerfriends link` in the code font on a grey ground, without the backticks. Up to 24 characters stay on one line;
+longer code breaks at its spaces only. A backtick without a second one on the same line stays as written, a placeholder or
+an address in backticks is code like the rest, and `{name}` outside them looks as before. An older window shows the
+backticks.
+
 ## The window
 
 The window declaration says what the window is called and how it is laid out. Everything is optional. A page a setting names but the window does not is made up on the way;
@@ -326,6 +335,9 @@ through the customise mode or a theme switch).
   with unsaved changes says so.
 - **Unsaved changes**: a tab that holds some has a dot beside its title, besides the count in the footer. That counts each
   changed field, but each box of a `multi` and each name of a `namelist` or `grouplist` for itself (from 3.10.0).
+  The footer's button for the page (`resetPage`) takes the changes on the page in front back one by one, the last one
+  first, on whichever tab it is, and resets the page once none is left (from 3.11.0). A click on the count goes to the
+  unsaved changes one after the other, over all pages and tabs and round again (from 3.11.0).
 - **Conditions** (`requires`, `showWhen`, `action:`, `followsAction`, `setsAction`) work across tabs as across
   pages: every tab is built with the page, only the ones not open are hidden.
 - **The search** finds a setting on any tab and opens its tab; the result says where (*Broadcaster › Online ›

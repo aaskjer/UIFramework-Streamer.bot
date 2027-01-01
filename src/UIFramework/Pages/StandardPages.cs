@@ -426,7 +426,7 @@ public static class StandardPages
         foreach (HelpLine line in section.Lines)
         {
             if (line.Note != null)
-                page.Children.Add(Ui.Note(T(line.Note)));
+                page.Children.Add(Ui.Coded(Ui.Note(""), T(line.Note)));
             else if (line.Command != null)
                 page.Children.Add(Ui.CommandRow(line.Command, T(line.What ?? "")));
             else if (line.LinkText != null)
@@ -450,7 +450,7 @@ public static class StandardPages
                         notes = [$"({ex.Message})"];
                     }
                     foreach (string note in notes)
-                        live.Children.Add(Ui.Note(note));
+                        live.Children.Add(Ui.Coded(Ui.Note(""), note));
                 }
                 ctx.Parts.OnShow("help", Redraw);
                 Redraw();
@@ -638,6 +638,7 @@ public static class StandardPages
             help.Inlines.Add(new Run(current.Group) { FontWeight = FontWeights.SemiBold });
             help.Inlines.Add(new Run("  ·  "));
             Ui.AddHelpText(help.Inlines, current.Help);
+            Ui.NameCoded(help);
 
             tokens.Children.Clear();
             // A locked message says why where its chips would be: a chip would write into a text nobody may edit.

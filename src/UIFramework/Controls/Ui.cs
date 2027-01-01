@@ -252,7 +252,8 @@ public static class Ui
             Margin = new Thickness(0, 3, 0, 3)
         };
         block.Inlines.Add(new Run(command) { FontFamily = new FontFamily("Consolas"), Foreground = Theme.LabelFg });
-        block.Inlines.Add(new Run($"  {what}") { Foreground = Theme.MutedFg });
+        AddCoded(block.Inlines, $"  {what}", plain => new Run(plain) { Foreground = Theme.MutedFg });
+        NameCoded(block);
         return block;
     }
 
@@ -270,11 +271,13 @@ public static class Ui
         return block;
     }
 
-    /// <summary>A note whose http(s) addresses are links and whose placeholders stand apart (<see cref="AddHelpText"/>).</summary>
+    /// <summary>A note whose http(s) addresses are links and whose placeholders and code stand apart
+    /// (<see cref="AddHelpText"/>).</summary>
     public static TextBlock NoteWithLinks(string text, Action<string> open)
     {
         TextBlock note = Note("");
         AddLinked(note.Inlines, text, open, AddHelpText);
+        NameCoded(note);
         return note;
     }
 
@@ -295,11 +298,12 @@ public static class Ui
         int end = text.IndexOf('\n');
         if (end > 0)
         {
-            said.Inlines.Add(new Run(text.Substring(0, end).TrimEnd()) { FontWeight = FontWeights.SemiBold });
+            AddCoded(said.Inlines, text.Substring(0, end).TrimEnd(), plain => new Run(plain) { FontWeight = FontWeights.SemiBold });
             said.Inlines.Add(new System.Windows.Documents.LineBreak());
             text = text.Substring(end + 1);
         }
         AddLinked(said.Inlines, text, open, AddHelpText);
+        NameCoded(said);
 
         var symbol = new TextBlock
         {
@@ -325,30 +329,41 @@ public static class Ui
     }
 
     /// <summary>A text whose http(s) addresses and <c>[words](https://…)</c> are links, each with its address as
-    /// its tooltip; the rest is plain text, in the block's own colour.</summary>
+    /// its tooltip; text in backticks shows as code, and the rest is plain text, in the block's own colour.</summary>
     public static TextBlock TextWithLinks(string text, Action<string> open)
     {
         var block = new TextBlock { TextWrapping = TextWrapping.Wrap };
         AddLinked(block.Inlines, text, open, (inlines, plain) => inlines.Add(new Run(plain)));
+        NameCoded(block);
         return block;
     }
 
-    /// <summary>Adds <paramref name="text"/> to <paramref name="inlines"/>, its links as links and the rest through
-    /// <paramref name="plain"/>.</summary>
+    /// <summary>Adds <paramref name="text"/> to <paramref name="inlines"/>, its links as links, what stands in backticks as
+    /// code and the rest through <paramref name="plain"/>.</summary>
     private static void AddLinked(InlineCollection inlines, string text, Action<string> open, Action<InlineCollection, string> plain)
     {
         text ??= "";
         int at = 0;
-        // An address is a link as it stands; "[words](https://...)" is one that reads as the words.
+        // An address is a link as it stands; "[words](https://...)" is one that reads as the words. What begins first
+        // wins: an address in backticks is code.
         foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text,
-            @"\[(?<words>[^\[\]\r\n]+)\]\((?<to>https?://[^\s)]+)\)|https?://[^\s)\]>""']+"))
+            CodePattern + @"|\[(?<words>[^\[\]\r\n]+)\]\((?<to>https?://[^\s)]+)\)|https?://[^\s)\]>""']+"))
         {
             if (m.Index > at)
                 plain(inlines, text.Substring(at, m.Index - at));
+            if (m.Groups["code"].Success)
+            {
+                inlines.Add(CodeRun(m.Groups["code"].Value));
+                at = m.Index + m.Length;
+                continue;
+            }
             bool worded = m.Groups["to"].Success;
             string url = worded ? m.Groups["to"].Value : m.Value.TrimEnd('.', ',', ';', ':');
             var link = new Hyperlink { Foreground = new SolidColorBrush(Theme.AccentText), Cursor = Cursors.Hand, ToolTip = url };
-            link.Inlines.Add(new Run(worded ? m.Groups["words"].Value : url));
+            if (worded)
+                AddCoded(link.Inlines, m.Groups["words"].Value, words => new Run(words));
+            else
+                link.Inlines.Add(new Run(url));
             link.Click += (s, e) => open?.Invoke(url);
             inlines.Add(link);
             at = m.Index + (worded ? m.Length : url.Length);
@@ -889,7 +904,18 @@ public static class Ui
         if (string.IsNullOrWhiteSpace(text))
             e.Handled = true;
         else
+        {
+            SayTip(element, text);
             element.ToolTip = Tip(text);
+        }
+    }
+
+    /// <summary>A screen reader reads an element's tooltip as its help: one with code in it without the backticks, and
+    /// without the characters that hold the code together once it has opened.</summary>
+    internal static void SayTip(FrameworkElement element, string tip)
+    {
+        if (CodeInText.IsMatch(tip ?? "") && string.IsNullOrEmpty(AutomationProperties.GetHelpText(element)))
+            AutomationProperties.SetHelpText(element, WithoutBackticks(tip));
     }
 
     private static bool Owns(DependencyObject node)
@@ -905,7 +931,7 @@ public static class Ui
         return false;
     }
 
-    /// <summary>A tooltip of a fixed width that wraps its text; the placeholders in it stand apart
+    /// <summary>A tooltip of a fixed width that wraps its text; the placeholders and the code in it stand apart
     /// (<see cref="AddHelpText"/>).</summary>
     public static ToolTip Tip(string text)
     {
@@ -930,10 +956,10 @@ public static class Ui
     public const string PlaceholderTag = "uiframework.placeholder";
 
     private static readonly System.Text.RegularExpressions.Regex PlaceholderInText = new(
-        @"(?<!\{)\{/?[A-Za-z0-9_]+\}(?!\})|%[A-Za-z][A-Za-z0-9_]*%", System.Text.RegularExpressions.RegexOptions.Compiled);
+        CodePattern + @"|(?<!\{)\{/?[A-Za-z0-9_]+\}(?!\})|%[A-Za-z][A-Za-z0-9_]*%", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>Adds a help text to a block's inlines, each placeholder in it as a run of its own in the code font
-    /// and the accent colour.</summary>
+    /// and the accent colour, and what stands in backticks as code.</summary>
     public static void AddHelpText(System.Windows.Documents.InlineCollection inlines, string text)
     {
         if (string.IsNullOrEmpty(text))
@@ -943,7 +969,8 @@ public static class Ui
         {
             if (m.Index > at)
                 inlines.Add(new Run(text.Substring(at, m.Index - at)));
-            inlines.Add(new Run(m.Value) { FontFamily = new FontFamily("Consolas"), Foreground = new SolidColorBrush(Theme.AccentText), Tag = PlaceholderTag });
+            inlines.Add(m.Groups["code"].Success ? CodeRun(m.Groups["code"].Value)
+                : new Run(m.Value) { FontFamily = new FontFamily("Consolas"), Foreground = new SolidColorBrush(Theme.AccentText), Tag = PlaceholderTag });
             at = m.Index + m.Length;
         }
         if (at < text.Length)
@@ -959,7 +986,96 @@ public static class Ui
             AddHelpText(block.Inlines, text);
         else
             block.Text = text;
+        NameCoded(block);
         return block;
+    }
+
+    // ---- Code in texts -----------------------------------------------------------------------------
+    // A command in a sentence ("with /streamerfriends link") read as words of it and broke after its slash. A project
+    // writes it in backticks, as in Markdown: it shows without them, in the code font on a grey ground. A backtick
+    // without a second one on its line stays as written.
+
+    /// <summary>The Tag of a run that shows code.</summary>
+    public const string CodeTag = "uiframework.code";
+
+    private const string CodePattern = @"`(?=[^`\r\n]*[^`\s])(?<code>[^`\r\n]+)`";
+    private static readonly System.Text.RegularExpressions.Regex CodeInText = new(CodePattern, System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    // Code up to this length stays on one line; anything longer may break at its spaces, or it would be cut in the
+    // middle of a word in a narrow column.
+    private const int CodeInOnePiece = 24;
+    private const char NoBreakSpace = '\u00A0', WordJoiner = '\u2060';
+
+    private static Run CodeRun(string code)
+    {
+        code = code.Trim();
+        // A line may end after a slash or a bracket: the joiner holds them to what follows.
+        string shown = System.Text.RegularExpressions.Regex.Replace(code, @"(?<=[^\w\s\uD800-\uDFFF])(?=\S)", WordJoiner.ToString());
+        if (code.Length <= CodeInOnePiece)
+            shown = shown.Replace(' ', NoBreakSpace);
+        // Half transparent, so that it suits a page, a coloured box and a tooltip alike.
+        Color ground = Theme.SubColor;
+        return new Run($"{NoBreakSpace}{shown}{NoBreakSpace}")
+        {
+            FontFamily = new FontFamily("Consolas"),
+            Foreground = Theme.LabelFg,
+            Background = new SolidColorBrush(Color.FromArgb(56, ground.R, ground.G, ground.B)),
+            Tag = CodeTag
+        };
+    }
+
+    /// <summary>A text as it reads, the backticks around its code left out: for the search and a screen reader.</summary>
+    internal static string WithoutBackticks(string text) => CodeInText.Replace(text ?? "", m => m.Groups["code"].Value.Trim());
+
+    /// <summary>Adds a text whose code stands apart, and nothing else in it; <paramref name="plain"/> makes the run for
+    /// the rest.</summary>
+    private static void AddCoded(InlineCollection inlines, string text, Func<string, Run> plain)
+    {
+        int at = 0;
+        foreach (System.Text.RegularExpressions.Match m in CodeInText.Matches(text))
+        {
+            if (m.Index > at)
+                inlines.Add(plain(text.Substring(at, m.Index - at)));
+            inlines.Add(CodeRun(m.Groups["code"].Value));
+            at = m.Index + m.Length;
+        }
+        if (at < text.Length)
+            inlines.Add(plain(text.Substring(at)));
+    }
+
+    /// <summary>Gives a block a text whose code stands apart; the rest is plain.</summary>
+    internal static TextBlock Coded(TextBlock block, string text)
+    {
+        if (CodeInText.IsMatch(text ?? ""))
+        {
+            block.Inlines.Clear();
+            AddCoded(block.Inlines, text, plain => new Run(plain));
+        }
+        else
+            block.Text = text;
+        NameCoded(block);
+        return block;
+    }
+
+    /// <summary>Names a block with code in it as it reads, without the characters that hold the code together; takes the
+    /// name back from one without.</summary>
+    internal static void NameCoded(TextBlock block)
+    {
+        bool coded = false;
+        string Said(InlineCollection inlines) => string.Concat(inlines.Select(inline =>
+        {
+            if (inline is Run { Tag: CodeTag } code)
+            {
+                coded = true;
+                return code.Text.Replace(WordJoiner.ToString(), "").Replace(NoBreakSpace, ' ').Trim();
+            }
+            return inline is Run run ? run.Text : inline is System.Windows.Documents.Span span ? Said(span.Inlines) : inline is System.Windows.Documents.LineBreak ? "\n" : "";
+        }));
+        string said = Said(block.Inlines);
+        if (coded)
+            AutomationProperties.SetName(block, said);
+        else
+            block.ClearValue(AutomationProperties.NameProperty);
     }
 
     /// <summary>A dropdown's look in the theme's colours: a flat box with a chevron, its entries in a popup under

@@ -68,6 +68,10 @@ public sealed class PageContext
     /// change of the user's. Null until the window is wired.</summary>
     public Action<ListEditor, Newtonsoft.Json.Linq.JArray, bool> Rebase { get; internal set; }
 
+    /// <summary>Runs what puts the project's answer to a setting into the fields, so that the footer's undo takes it
+    /// back in one: a button's answer by itself, what a field or a panel asked for with the change it asked about.</summary>
+    internal Action<Setting, Action> Placing = (setting, set) => set();
+
     /// <summary>Runs the action after every change to any field of the window (debounce it yourself).</summary>
     public Action<Action> OnAnyChange { get; internal set; } = listener => { };
 
