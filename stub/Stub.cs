@@ -594,7 +594,7 @@ public class CPHInline
     private const string FrameworkName = "UIFramework for streamer.bot";
     // This stub's own version: a release whose latest.json names a higher minHostStub needs a newer settings action
     // and is not offered to this one, and an installed DLL that asks for a newer one is passed over (0.2.1 and on).
-    private const string StubVersion = "1.1.0";
+    private const string StubVersion = "1.2.0";
     // Where this stub reads latest.json: lib/v3, which names every release from 3.0.0 on, a later major version too.
     // What it may take of them is said by the release's minHostStub alone (above). Up to 2.x each major line had a
     // file of its own (lib/v1, lib/v2), which the settings actions of those lines go on reading.
@@ -1021,9 +1021,9 @@ public class CPHInline
 
     private static bool AutoUpdateEnabled() => !SwitchedOff(ReadLoader()["autoUpdate"]) && !SwitchedOff(ReadLayout()["autoUpdate"]);
 
-    // "stableOnly": true in loader.json (the switch on every About page from UIFramework 3.4.0 on): only stable
-    // releases are offered, for every game (1.1.0 and on).
-    private static bool StableOnly() { var token = ReadLoader()["stableOnly"]; return token != null && token.Type == JTokenType.Boolean && (bool)token; }
+    // Only stable releases are offered, for every game, unless loader.json says "stableOnly": false (the switch on every
+    // About page from UIFramework 3.4.0 on). 1.1.0 offered every release where the file said nothing.
+    private static bool StableOnly() => !SwitchedOff(ReadLoader()["stableOnly"]);
 
     /// <summary>The release to offer from latest.json: the newest, or with <see cref="StableOnly"/> the newest stable
     /// one latest.json names under "stable" (from UIFramework 3.4.0 on), marked as such; null when it names none.</summary>
@@ -1145,7 +1145,7 @@ public class CPHInline
         latest = Offered(latest, stableOnly);
         if (latest == null)
         {
-            CPH.LogInfo(LogPrefix + " UIFramework " + have + " installed; stable releases only (stableOnly in UIFramework\\loader.json), and latest.json names no stable release.");
+            CPH.LogInfo(LogPrefix + " UIFramework " + have + " installed; only stable releases are offered (\"stableOnly\": false in UIFramework\\loader.json changes that), and latest.json names none.");
             return installed;
         }
         Version newest;

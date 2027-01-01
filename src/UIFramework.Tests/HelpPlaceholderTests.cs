@@ -133,7 +133,8 @@ namespace UIFramework.Tests
         {
             var schema = Schema.Parse(@"{ ""host"": ""demo"", ""settings"": [
                 { ""key"": ""msgWin"", ""default"": ""{user} wins {amount}"", ""kind"": ""template"", ""group"": ""Game"", ""label"": ""Win"",
-                  ""placeholders"": [ ""user"", ""amount"" ], ""help"": ""{user} is the winner, {amount} what they won."" } ],
+                  ""placeholders"": [ ""user"", ""amount"" ], ""help"": ""{user} is the winner, {amount} what they won."" },
+                { ""key"": ""msgSpin"", ""default"": ""Go"", ""kind"": ""template"", ""group"": ""Game"", ""label"": ""Spin"", ""help"": ""After `!spin`."" } ],
                 ""window"": { ""title"": ""Demo"", ""pages"": [ ""messages"" ] } }");
             var spec = Entry.SpecFor(schema, Path.Combine(Folder(), "settings.json"));
             Entry.Prepare(spec, schema);
@@ -143,6 +144,14 @@ namespace UIFramework.Tests
             var help = Walk(page).OfType<TextBlock>().Single(b => Said(b).EndsWith("what they won."));
             Assert.Equal("Game  ·  {user} is the winner, {amount} what they won.", Said(help));
             Assert.Equal(new[] { "{user}", "{amount}" }, Marked(help));
+            // Another message in the same line, and back: each is heard as it reads.
+            var picker = Walk(page).OfType<ComboBox>().Single(c => c.Name == "MessagePicker");
+            void Pick(string key) => picker.SelectedItem = picker.Items.OfType<ComboBoxItem>().Single(i => i.Tag as string == key);
+            Pick("msgSpin");
+            Assert.Equal(new[] { "!spin" }, Code(help));
+            Assert.Equal("Game  ·  After !spin.", Said(help));
+            Pick("msgWin");
+            Assert.Equal("Game  ·  {user} is the winner, {amount} what they won.", Said(help));
             // The message itself, in its box, is the text as saved.
             Assert.Equal("{user} wins {amount}", ctx.Parts.Boxes["msgWin"].Text);
         });
@@ -152,6 +161,21 @@ namespace UIFramework.Tests
         /// <summary>The code a block sets apart, as it is written: without what holds it together.</summary>
         private static string[] Code(TextBlock block) =>
             Runs(block.Inlines).Where(r => r.Tag as string == Ui.CodeTag).Select(r => r.Text.Replace("\u2060", "").Replace('\u00A0', ' ').Trim()).ToArray();
+
+        /// <summary>The lines a block is broken into at a width.</summary>
+        private static List<string> Lines(TextBlock block, double width)
+        {
+            block.Measure(new Size(width, double.PositiveInfinity));
+            block.Arrange(new Rect(block.DesiredSize));
+            var lines = new List<string>();
+            for (TextPointer at = block.ContentStart; at != null;)
+            {
+                TextPointer next = at.GetLineStartPosition(1);
+                lines.Add(new TextRange(at, next ?? block.ContentEnd).Text.Replace("\u2060", "").Replace('\u00A0', ' ').Replace('\u2005', ' '));
+                at = next;
+            }
+            return lines;
+        }
 
         private static string Plain(TextBlock block) => string.Concat(Runs(block.Inlines).Where(r => r.Tag as string != Ui.CodeTag).Select(r => r.Text));
 
@@ -178,9 +202,34 @@ namespace UIFramework.Tests
         });
 
         [Fact]
+        public void No_width_cuts_code_within_a_word() => Sta(() =>
+        {
+            foreach (string text in new[]
+            {
+                "Members add themselves with `/streamerfriends link` in chat.",
+                "Commands: `!add`, `!remove`, `!list`, `!clear`, `!stats`, `!help me`, `!points`, `!top ten`.",
+                "Viewers type `!join` `!leave` `!stats` `!points` `!top` `!help`.",
+                "Mitgliederverwaltung: `/streamerfriends link`, danach `!liste` (oder `!l`)."
+            })
+                for (int width = 170; width <= 360; width += 19)
+                {
+                    List<string> lines = Lines(TipBlock(text), width);
+                    Assert.True(lines.Count > 1 || width > 340, text);
+                    // Each code stands whole on one line, and what follows it does not begin the next.
+                    foreach (string code in Code(TipBlock(text)))
+                        Assert.True(lines.Any(line => line.Contains(code)), width + ": " + string.Join("|", lines));
+                    Assert.DoesNotContain(lines, line => ".,;)".IndexOf(line.TrimStart()[0]) >= 0);
+                }
+            // Longer code breaks, at a space.
+            List<string> narrow = Lines(TipBlock("They leave with `/streamerfriends unlink <platform> <account>`."), 190);
+            Assert.Contains(narrow, line => line.TrimEnd().EndsWith("unlink") || line.TrimEnd().EndsWith("<platform>"));
+            Assert.All(new[] { "/streamerfriends", "unlink", "<platform>", "<account>" }, word => Assert.Contains(narrow, line => line.Contains(word)));
+        });
+
+        [Fact]
         public void A_backtick_without_a_second_one_stays() => Sta(() =>
         {
-            foreach (string text in new[] { "One ` alone.", "Two `` side by side.", "Nothing but ` ` a blank.", "One `here\nand one` there." })
+            foreach (string text in new[] { "From List`1[A] to List`1[B].", "One ` alone.", "Two `` side by side.", "Nothing but ` ` a blank.", "One `here\nand one` there." })
             {
                 var block = TipBlock(text);
                 Assert.Empty(Code(block));

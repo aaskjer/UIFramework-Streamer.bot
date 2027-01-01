@@ -297,7 +297,7 @@ namespace UIFramework.Tests
             UpdateNotices.Session = () => _session;
             UpdateNotices.Fetch = url =>
             {
-                if (url == UpdateNotices.FrameworkLatestUrl) return "{ \"version\": \"1.3.0\", \"minHostStub\": \"" + _minHostStub + "\" }";
+                if (url == UpdateNotices.FrameworkLatestUrl) return "{ \"version\": \"1.3.0\", \"minHostStub\": \"" + _minHostStub + "\", \"stable\": { \"version\": \"1.3.0\", \"minHostStub\": \"" + _minHostStub + "\" } }";
                 if (url.Contains("aaskjer/Hangman-Game")) return "[ { \"tag_name\": \"v13.2.0\" } ]";
                 if (url.Contains("aaskjer/Trivia-Game")) return "[ { \"tag_name\": \"v9.1.0\" } ]";
                 throw new InvalidOperationException("offline");
@@ -378,7 +378,7 @@ namespace UIFramework.Tests
         {
             if (loader != null) File.WriteAllText(Path.Combine(_folder, "loader.json"), loader);
             var chat = Run(Hangman);
-            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0 (stable)" + (named ? ", UIFramework v1.3.0" : "") + ". Details are in Streamer.bot's log." }, chat);
+            Assert.Equal(new[] { "🔔 Updates are out: Hangman Game v13.2.0 (stable)" + (named ? ", UIFramework v1.3.0 (stable)" : "") + ". Details are in Streamer.bot's log." }, chat);
         }
 
         [Fact]
@@ -401,7 +401,7 @@ namespace UIFramework.Tests
             // The game fixes German for its window; its layout file still names the Spanish of an earlier version.
             Settings("hangman", "{ \"language\": \"es\" }");
             UpdateNotices.Register("hangman", "Hangman Game", "v13.1.1", "aaskjer/Hangman-Game", Settings("hangman"), "0.3.2", null, "de");
-            Assert.Equal(new[] { "🔔 Updates verfügbar: Hangman Game v13.2.0 (stabil), UIFramework v1.3.0. Details stehen im Log von Streamer.bot." }, Run(Hangman));
+            Assert.Equal(new[] { "🔔 Updates verfügbar: Hangman Game v13.2.0 (stabil), UIFramework v1.3.0 (stabil). Details stehen im Log von Streamer.bot." }, Run(Hangman));
             // Kept for the starts that follow, where only the game's Init() asks.
             Assert.StartsWith("🔔 Updates verfügbar", Run(Hangman).Single());
             // A window that fixes no language any more: the layout file's again.

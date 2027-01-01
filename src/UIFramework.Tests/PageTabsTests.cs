@@ -620,6 +620,58 @@ namespace UIFramework.Tests
             }
         }
 
+        [Fact]
+        public void AScreenReaderHearsThePillsTooltipAsItIsNow()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "pillcode-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                string schema = Tabbed.Replace(@"""window"": {", @"""window"": { ""headerPills"": [ { ""states"": [
+                    { ""when"": ""twitchChannel"", ""text"": ""On"", ""tone"": ""ok"", ""tooltip"": ""Chat may use `!join`."" }, { ""when"": ""announceChannel"", ""text"": ""Plain"", ""tooltip"": ""No code."" }, { ""text"": ""Off"", ""tooltip"": ""Turn it on with `!open`."" } ] } ],");
+                Assert.NotEqual(Tabbed, schema);
+                using (var w = new Opened(schema, folder))
+                {
+                    string Heard(string text) => w.On(() => AutomationProperties.GetHelpText(w.Pill(text)));
+                    Assert.Equal("Turn it on with !open.", Heard("Off"));
+                    w.On(() => w.Context.Parts.Boxes["twitchChannel"].Text = "someone");
+                    Assert.Equal("Chat may use !join.", Heard("On"));
+                    w.On(() => { w.Context.Parts.Boxes["twitchChannel"].Text = ""; w.Context.Parts.Boxes["announceChannel"].Text = "news"; });
+                    Assert.Equal("", Heard("Plain"));                       // its tooltip says it
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(folder, true); } catch (Exception) { }
+            }
+        }
+
+        [Theory]
+        [InlineData(null, true)]                                       // no file yet
+        [InlineData("{ \"skipVersion\": \"1.3.0\" }", true)]
+        [InlineData("{ \"stableOnly\": false }", false)]                // who wants pre-releases keeps them
+        public void TheWindowWritesDownThatOnlyStableReleasesAreOffered(string loader, bool stable)
+        {
+            // The settings action 1.1.0 reads the file too, and takes one that says nothing for off.
+            string folder = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "stable-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string keep = UpdateNotices.Folder;
+            UpdateNotices.Folder = folder;
+            try
+            {
+                if (loader != null) File.WriteAllText(LoaderSettings.FilePath, loader);
+                using (new Opened(Tabbed, folder))
+                    Assert.True(Wait(() => File.Exists(LoaderSettings.FilePath) && (bool?)JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["stableOnly"] == stable));
+                Assert.Equal(stable, LoaderSettings.StableOnly);
+                if (loader != null && loader.Contains("skip")) Assert.Equal("1.3.0", (string)JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["skipVersion"]);
+            }
+            finally
+            {
+                UpdateNotices.Folder = keep;
+                try { Directory.Delete(folder, true); } catch (Exception) { }
+            }
+        }
+
         private static bool Wait(Func<bool> done)
         {
             var watch = Stopwatch.StartNew();
@@ -719,6 +771,9 @@ namespace UIFramework.Tests
 
             /// <summary>A page's entry in the rail, by the page's title.</summary>
             public Border Item(string title) => All(Window).OfType<Border>().First(b => b.Name.StartsWith("Rail", StringComparison.Ordinal) && AutomationProperties.GetName(b) == title);
+
+            /// <summary>The header pill that says this.</summary>
+            public Border Pill(string text) => All(Window).OfType<Border>().First(b => b.Child is TextBlock said && said.Text == text && b.CornerRadius.TopLeft == 10);
 
             public bool Shown(FrameworkElement element) => IsFront(element);
 

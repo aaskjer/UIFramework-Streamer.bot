@@ -7,21 +7,25 @@ pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
-## [3.11.0] - 2027-01-01
+## [4.0.0] - 2027-01-01
 
-The footer takes back the last unsaved change on a page and goes from one unsaved change to the next, commands in texts show
-as code, and the colour picker can be cancelled. A row a project writes into its list while the window saves that list stays
-in it. The settings action stays 1.1.0 and the host block is unchanged.
+The first stable release since 3.5.0; what the pre-releases 3.6.0 to 3.10.0 brought is in it. New: the footer takes back
+the last unsaved change on a page and goes from one unsaved change to the next, commands in texts show as code, the colour
+picker can be cancelled, and updates are offered as stable releases only unless a user wants pre-releases too. A row a
+project writes into its list while the window saves that list stays in it.
+
+No project has to follow: every published settings action runs with it (`MinHostStub` stays 0.1.0). The new settings
+action is 1.2.0; a project takes it with its own next update. In the host block only its `StubVersion` changed.
 
 ### Added
 
 - **Undo in the footer.** The button that resets the page takes back the last unsaved change on that page, one per click.
   Once none is left it resets the page, with the question it always asked; its tooltip says which of the two it does. One
   change is a text typed, a dropdown or a slider moved, one box of a `multi` field, one name, one cell or row of a list. A
-  page reset and everything a button's answer sets go back in one click, and what a field with `ask` had set goes back
-  with that field, also where the field itself is never saved (`transient`, a slider of presets). The project is not asked
-  about values that go back. The field that changed is brought into view and blinks, of a list the row. Other pages and
-  what is saved stay as they are.
+  page reset and everything a button's answer sets on that page go back in one click, and what a field with `ask` had
+  set goes back with that field, also where the field itself is never saved (`transient`, a slider of presets). The
+  project is not asked about values that go back. The field that changed is brought into view and blinks, of a list the
+  row. Other pages and what is saved stay as they are.
 - **From "3 unsaved changes" to the changes.** The number in the footer is a link now: a click opens the page and the tab
   of an unsaved change, brings it into view and lets it blink, and the next click goes to the next one. After
   the last it starts over. It begins on the page in front. A box of a `multi` field and a name added to a list are gone to
@@ -30,17 +34,26 @@ in it. The settings action stays 1.1.0 and the host block is unchanged.
 - **Commands in texts as code.** Text in backticks, `` `/streamerfriends link` ``, shows without them in the code font on
   a grey ground: in help texts and tooltips, in notes, on the Help and About pages and in the tour. Up to 24 characters
   stay on one line, longer code breaks at its spaces only. A backtick without a second one on its line stays as written,
-  and an address in backticks is no link. The search and a screen reader get the text without the backticks.
+  an address in backticks is no link, and labels and headings are left alone. The search and a screen reader get the
+  text without the backticks.
 - **Cancel in the colour picker.** *Cancel* or Esc puts back what the field held when the picker opened, also an empty
   field or a colour's name. Until now every way out kept the colour last clicked. *Done* and a click beside the picker
   still keep it.
 
 ### Changed
 
+- **Stable releases only is on by default.** The update dialog, the window's update pill, the update notice at the start
+  and the trigger *Update Available* name stable releases only, of UIFramework and of every extension. Who wants
+  pre-releases too switches *Stable releases only* off on any About page, which `UIFramework\loader.json` keeps as
+  `"stableOnly": false`. Until now off was kept by saying nothing, so it is on once for everybody. The window writes
+  that down when it opens, and the settings action 1.1.0 then follows as well; one before 1.1.0 goes on offering every
+  release. A window that needs a newer UIFramework still offers the pre-release it needs.
+- **Settings action 1.2.0.** It takes a `loader.json` that says nothing for stable releases only, also for the first
+  download of UIFramework.
 - **Reset page waits until nothing on the page is unsaved.** With unsaved changes the same button is the undo. A project
   that explains the button in its own tour (`resetPage`) may want to say so.
 - **Texts that already have backticks look different.** Two on one line were shown as typed until now and make code from
-  this version on. A project that marks its commands this way needs 3.11.0: an older window shows the backticks.
+  this version on. A project that marks its commands this way needs 4.0.0: an older window shows the backticks.
 - **One button for a colour instead of two.** The button with the palette beside the swatch is gone: it did what a click
   on the swatch does. The swatch is reached with Tab and opened with Enter or Space, and a screen reader names it. The
   text `colour.pick` has left the language files with it.

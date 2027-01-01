@@ -45,7 +45,7 @@ conventions cannot know.
 | `kind`         | no       | one of the kinds below; derived from `default` when missing                                 |
 | `page`         | no       | the page's id; the conventions or the window set it otherwise, the rest lands on `game`     |
 | `label`        | no       | shown above the field; known keys take it from the conventions                              |
-| `help`         | no       | one sentence, the field's tooltip (a tooltip has a fixed width and wraps); a line under the field once the user turns on *Help under fields* (customise bar, or the bulb of a locked window). A placeholder it names (`{name}`, `{/name}`, `%name%`) shows in a code font and the accent colour, in a note's text too; the text itself stays as written. What stands in backticks (`` `/command` ``) shows as code (from 3.11.0, see *Code in texts*) |
+| `help`         | no       | one sentence, the field's tooltip (a tooltip has a fixed width and wraps); a line under the field once the user turns on *Help under fields* (customise bar, or the bulb of a locked window). A placeholder it names (`{name}`, `{/name}`, `%name%`) shows in a code font and the accent colour, in a note's text too; the text itself stays as written. What stands in backticks (`` `/command` ``) shows as code (from 4.0.0, see *Code in texts*) |
 | `min`, `max`   | no       | for `int`, `long`, `double`, `duration`, `percent`: a number outside is saved as the nearest limit, and the field then shows that value; a `min` below 0 lets a whole-number field take a minus |
 | `step`         | no       | the step of a `slider` over a range                                                          |
 | `unit`         | no       | in brackets behind the label (`s`, `%`, `px`); a slider shows it after its value, and a `percent` always says `%` |
@@ -226,11 +226,11 @@ The project answers `test` with a line of text, or with a JSON object:
 ### Code in texts
 
 A command in a help text, a note, a line of the Help or the About page or a stop of the tour stands apart when it is
-written in backticks (from 3.11.0): ``"help": "Members add themselves with `/streamerfriends link`."`` shows
+written in backticks (from 4.0.0): ``"help": "Members add themselves with `/streamerfriends link`."`` shows
 `/streamerfriends link` in the code font on a grey ground, without the backticks. Up to 24 characters stay on one line;
 longer code breaks at its spaces only. A backtick without a second one on the same line stays as written, a placeholder or
-an address in backticks is code like the rest, and `{name}` outside them looks as before. An older window shows the
-backticks.
+an address in backticks is code like the rest, and `{name}` outside them looks as before. Labels, titles and headings stay
+as written, and an older window shows the backticks everywhere.
 
 ## The window
 
@@ -336,8 +336,8 @@ through the customise mode or a theme switch).
 - **Unsaved changes**: a tab that holds some has a dot beside its title, besides the count in the footer. That counts each
   changed field, but each box of a `multi` and each name of a `namelist` or `grouplist` for itself (from 3.10.0).
   The footer's button for the page (`resetPage`) takes the changes on the page in front back one by one, the last one
-  first, on whichever tab it is, and resets the page once none is left (from 3.11.0). A click on the count goes to the
-  unsaved changes one after the other, over all pages and tabs and round again (from 3.11.0).
+  first, on whichever tab it is, and resets the page once none is left (from 4.0.0). A click on the count goes to the
+  unsaved changes one after the other, over all pages and tabs and round again (from 4.0.0).
 - **Conditions** (`requires`, `showWhen`, `action:`, `followsAction`, `setsAction`) work across tabs as across
   pages: every tab is built with the page, only the ones not open are hidden.
 - **The search** finds a setting on any tab and opens its tab; the result says where (*Broadcaster › Online ›
@@ -790,7 +790,7 @@ same way. Never write a fresh default file in its place: the window's next save 
 backup of the user's list is gone.
 
 **Writing it while the window saves:** with `rowKey`, a row your project writes between the window's read and its swap
-stays (from 3.11.0). The window compares the file once more before the swap and merges again when it has changed; a file
+stays (from 4.0.0). The window compares the file once more before the swap and merges again when it has changed; a file
 that changes on all five tries is left as it is, and the window says that it could not save. From that look to the swap
 the file cannot be written into. A write that fails then is tried again as a read is.
 
@@ -814,9 +814,9 @@ notice; with an older host block or UIFramework it is the delivering project's a
   `UIFramework\loader.json`, or in the `uiframework.layout.json` of every project of the run; see
   [Loader.md](Loader.md)); and *import it again* for a project whose settings action is older than that release
   needs (`minHostStub`; the window notes the settings action's version when it opens). Each update says whether it
-  is a pre-release or a stable release. With *Stable releases only* on an About page (`"stableOnly": true` in
-  `UIFramework\loader.json`) the notice names each one's newest stable release and leaves out one that has none
-  newer than it runs.
+  is a pre-release or a stable release. The notice names each one's newest stable release and leaves out one that has
+  none newer than it runs, unless *Stable releases only* is off on the About page (`"stableOnly": false` in
+  `UIFramework\loader.json`; on by default from 4.0.0).
 - **When:** about 20 seconds after the first project starts, so every project that starts with Streamer.bot is in
   it, and once GitHub's answers are there (asked in the background at most twice a day, kept in
   `<Streamer.bot>\UIFramework\updates.json` for every project). Then nothing more until Streamer.bot starts again.
@@ -1042,7 +1042,7 @@ page lists them with a Fire button, as it does the project's own.
   Streamer.bot folder is in `settingsFile`.
 - **Update Available** needs `releases` in the window (without it the trigger is not declared), `UiUpdateNotice.Startup`
   in `Init()` and UIFramework.dll 3.9.0. It follows the notice's rules: the switch on the About page turns it off, and
-  *Stable releases only* counts stable releases alone. It tells of the project's own releases, not of UIFramework's.
+  *Stable releases only* (on by default from 4.0.0) counts stable releases alone. It tells of the project's own releases, not of UIFramework's.
 - A project that already fires one of these under a code of its own keeps it, or replaces it with this line and
   removes its `Trigger` and its `TriggerCodeEvent`. With the same code before `_on…` the ad break triggers keep the
   streamer's actions working.

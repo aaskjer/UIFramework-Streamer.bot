@@ -468,16 +468,19 @@ namespace UIFramework.Tests
         [Fact]
         public void AResetPageAndWhatItsFieldAskedForAreOneChange()
         {
+            var late = new ManualResetEventSlim();
             string Answer(string name, JObject settings)
             {
                 if (name != "preset") return null;
-                Thread.Sleep(200);
+                // After the reset: a quick answer comes in the middle of it, and the defaults go over what it set.
+                late.Wait(10000);
                 return (string)settings["preset"] == "hard" ? @"{ ""set"": { ""lives"": 1, ""time"": 30 } }" : @"{ ""set"": { ""lives"": 5 } }";
             }
             using (var w = Open(Answer, @"{ ""preset"": ""hard"", ""lives"": 4, ""time"": 30 }"))
             {
                 w.Go("two");
                 w.Answering(6 /* Yes */, () => w.Click(w.Button()));
+                late.Set();
                 Assert.True(w.Until(() => w.Box("lives") == "5"));
                 w.PageButton();
                 w.Wait(500);
@@ -530,6 +533,46 @@ namespace UIFramework.Tests
                 w.PageButton();
                 Assert.Equal("3", w.Box("lives"));
                 Assert.Equal(Text.T("tip.resetPage"), w.PageButtonSays());
+            }
+        }
+
+        [Fact]
+        public void APresetWhoseAnswerCameAfterAnotherChangeGoesBackInTheEnd()
+        {
+            var late = new ManualResetEventSlim();
+            string Answer(string name, JObject settings)
+            {
+                if (name != "level") return null;
+                late.Wait(10000);
+                return @"{ ""set"": { ""lives"": 20 } }";
+            }
+            using (var w = Open(Answer, more: @", { ""key"": ""level"", ""default"": 1, ""kind"": ""slider"", ""options"": [ ""1"", ""2"" ], ""transient"": true, ""ask"": true, ""page"": ""two"", ""label"": ""Level"" }"))
+            {
+                w.Go("two");
+                w.On(() => w.Parts.Sliders["level"].Value = 1);
+                w.Type("time", "61");
+                late.Set();
+                Assert.True(w.Until(() => w.Box("lives") == "20"));
+                w.PageButton();
+                Assert.Equal("3 61", w.Box("lives") + " " + w.Box("time"));
+                w.PageButton();
+                Assert.Equal("60", w.Box("time"));
+                Assert.Equal("1", w.On(() => w.Parts.Sliders["level"].StoredText));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void AFieldThatIsNeverSavedAndAsksNothingStaysWhereItIs()
+        {
+            // The dropdown that picks what the page is about: undoing an edit does not turn to another.
+            using (var w = Open(more: @", { ""key"": ""about"", ""default"": ""x"", ""kind"": ""options"", ""options"": [ ""x"", ""y"" ], ""transient"": true, ""page"": ""two"", ""label"": ""About"" }"))
+            {
+                w.Go("two");
+                w.Pick("about", "y");
+                w.Type("lives", "5");
+                w.PageButton();
+                Assert.Equal("3 y", w.Box("lives") + " " + w.Picked("about"));
             }
         }
 

@@ -180,7 +180,7 @@ namespace UIFramework.Tests
             }
         }
 
-        // ---- stable releases only (stub 1.1.0, latest.json from UIFramework 3.4.0) ----
+        // ---- stable releases only (stub 1.1.0, the default from 1.2.0; latest.json from UIFramework 3.4.0) ----
 
         private static string WithKind(string latest, bool prerelease, string stable = null)
         {
@@ -195,7 +195,7 @@ namespace UIFramework.Tests
         {
             using (var streamerbot = new ProbeStreamerbot("2.0.0"))
             {
-                File.WriteAllText(Path.Combine(streamerbot.Root, "UIFramework", "loader.json"), "{ }");
+                File.WriteAllText(Path.Combine(streamerbot.Root, "UIFramework", "loader.json"), @"{ ""stableOnly"": false }");
                 var probe = Probe(streamerbot, null, WithKind(Latest(streamerbot, "2.3.0"), true, Latest(streamerbot, "2.2.0")));
                 probe.Answers(2);                                                           // Cancel: not now
                 Assert.True(probe.Run());
@@ -206,13 +206,15 @@ namespace UIFramework.Tests
             }
         }
 
-        [Fact]
-        public void StableReleasesOnlyOfferTheNewestStableOne()
+        [Theory]
+        [InlineData("{ }")]                                                                 // the default
+        [InlineData("{ \"stableOnly\": true }")]
+        public void StableReleasesOnlyOfferTheNewestStableOne(string loaderJson)
         {
             using (var streamerbot = new ProbeStreamerbot("2.0.0"))
             {
                 string loader = Path.Combine(streamerbot.Root, "UIFramework", "loader.json");
-                File.WriteAllText(loader, @"{ ""stableOnly"": true }");
+                File.WriteAllText(loader, loaderJson);
                 var probe = Probe(streamerbot, null, WithKind(Latest(streamerbot, "2.3.0"), true, Latest(streamerbot, "2.2.0")));
                 probe.Answers(2);
                 Assert.True(probe.Run());
@@ -225,7 +227,7 @@ namespace UIFramework.Tests
                 probe.Latest(Latest(streamerbot, "2.3.0"));
                 Assert.True(probe.Run());
                 Assert.Single(probe.Asked);
-                Assert.Contains(probe.Log, line => line.Contains("stable releases only (stableOnly in UIFramework\\loader.json), and latest.json names no stable release."));
+                Assert.Contains(probe.Log, line => line.Contains("only stable releases are offered (\"stableOnly\": false in UIFramework\\loader.json changes that), and latest.json names none."));
                 Assert.Equal(2, probe.Shown);
                 Assert.Equal(0, probe.Fetched);
             }
@@ -236,7 +238,7 @@ namespace UIFramework.Tests
         {
             using (var streamerbot = new ProbeStreamerbot("2.0.0"))
             {
-                File.WriteAllText(Path.Combine(streamerbot.Root, "UIFramework", "loader.json"), @"{ ""autoUpdate"": false, ""stableOnly"": true }");
+                File.WriteAllText(Path.Combine(streamerbot.Root, "UIFramework", "loader.json"), @"{ ""autoUpdate"": false }");
                 // The stable release is new enough: it is the one offered.
                 var probe = Probe(streamerbot, "2.1.0", WithKind(Latest(streamerbot, "2.3.0"), true, Latest(streamerbot, "2.2.0")));
                 probe.Answers(IdNo);

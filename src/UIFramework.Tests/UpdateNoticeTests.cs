@@ -26,6 +26,8 @@ namespace UIFramework.Tests
             Directory.CreateDirectory(Path.Combine(_folder, "lib", "1.2.0"));
             File.WriteAllText(Path.Combine(_folder, "lib", "1.2.0", "UIFramework.dll"), "");
             UpdateNotices.Folder = _folder;
+            // Pre-releases too; the tests of the default take the file away.
+            File.WriteAllText(LoaderSettings.FilePath, "{ \"stableOnly\": false }");
             UpdateNotices.InBackground = false;
             UpdateNotices.Delay = TimeSpan.FromSeconds(20);
             UpdateNotices.Now = () => _now;
@@ -116,7 +118,7 @@ namespace UIFramework.Tests
                 ? "{ \"version\": \"1.3.0\", \"prerelease\": true, \"stable\": { \"version\": \"1.2.5\", \"minHostStub\": \"0.1.0\" } }"
                 : url.Contains("aaskjer/Hangman-Game") ? "[ { \"tag_name\": \"v13.2.0\", \"prerelease\": true }, { \"tag_name\": \"v13.0.0\", \"prerelease\": false } ]"
                 : "[ { \"tag_name\": \"v9.3.0\", \"prerelease\": true }, { \"tag_name\": \"v9.2.0\", \"prerelease\": false } ]";
-            Assert.True(LoaderSettings.SetStableOnly(true));
+            File.Delete(LoaderSettings.FilePath);                       // the default
             Hangman();
             _now = _now.AddSeconds(30);
             // Hangman's newest stable release is older than the one running: it is left out.
@@ -126,20 +128,23 @@ namespace UIFramework.Tests
         [Fact]
         public void The_switch_for_stable_releases_only_keeps_what_else_loader_json_holds()
         {
-            Assert.False(LoaderSettings.StableOnly);
+            File.Delete(LoaderSettings.FilePath);
+            Assert.True(LoaderSettings.StableOnly);                     // the default from 4.0.0 on
             File.WriteAllText(LoaderSettings.FilePath, "{ \"skipVersion\": \"1.3.0\" }");
-            Assert.True(LoaderSettings.SetStableOnly(true));
             Assert.True(LoaderSettings.StableOnly);
-            Assert.Equal("1.3.0", (string)JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["skipVersion"]);
             Assert.True(LoaderSettings.SetStableOnly(false));
             Assert.False(LoaderSettings.StableOnly);
-            Assert.Null(JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["stableOnly"]);
+            Assert.Equal("1.3.0", (string)JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["skipVersion"]);
+            Assert.False((bool)JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["stableOnly"]);
+            Assert.True(LoaderSettings.SetStableOnly(true));
+            Assert.True(LoaderSettings.StableOnly);
+            Assert.True((bool)JObject.Parse(File.ReadAllText(LoaderSettings.FilePath))["stableOnly"]);
 
             // One that cannot be read is not written over.
             File.WriteAllText(LoaderSettings.FilePath, "{ \"skipV");
-            Assert.False(LoaderSettings.SetStableOnly(true));
+            Assert.False(LoaderSettings.SetStableOnly(false));
             Assert.Equal("{ \"skipV", File.ReadAllText(LoaderSettings.FilePath));
-            Assert.False(LoaderSettings.StableOnly);
+            Assert.True(LoaderSettings.StableOnly);
         }
 
         [Fact]
@@ -306,7 +311,7 @@ namespace UIFramework.Tests
 
             _session = "run-2";
             File.Delete(Path.Combine(_folder, "hangman", LayoutFile.FileName));
-            Assert.True(LoaderSettings.SetStableOnly(true));           // the newest stable one is older than the one running
+            File.Delete(LoaderSettings.FilePath);                       // stable releases only: the newest one is older than the one running
             Hangman();
             Assert.Null(UpdateNotices.OwnUpdateJson("hangman"));
 

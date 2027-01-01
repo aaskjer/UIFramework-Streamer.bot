@@ -196,7 +196,11 @@ public sealed class Shell
     /// pool does not hand out.</summary>
     private void RunLoop(Action pump)
     {
-        Task<ReleaseTag> update = Task.Run(() => Web.LatestReleaseOf(_spec.GitHubRepo, _spec.Version, LoaderSettings.StableOnly, _log, _spec.LogPrefix));
+        Task<ReleaseTag> update = Task.Run(() =>
+        {
+            LoaderSettings.KeepStableOnly();
+            return Web.LatestReleaseOf(_spec.GitHubRepo, _spec.Version, LoaderSettings.StableOnly, _log, _spec.LogPrefix);
+        });
         var thread = new Thread(() =>
         {
             try
@@ -735,6 +739,7 @@ public sealed class Shell
             {
                 Border pill = Ui.Pill("", Theme.Surface, Theme.SubColor);
                 pill.ToolTip = pillSpec.Tooltip;
+                Ui.SayTip(pill, pillSpec.Tooltip);
                 headerPills.Add((pillSpec, pill));
                 pills.Children.Add(pill);
             }
@@ -747,7 +752,11 @@ public sealed class Shell
                     if (text == null)
                         continue;
                     if (pillSpec.ReadTooltip != null)
-                        pill.ToolTip = pillSpec.ReadTooltip(ctx);
+                    {
+                        string tip = pillSpec.ReadTooltip(ctx);
+                        pill.ToolTip = tip;
+                        Ui.SayTip(pill, tip);
+                    }
                     (Color Background, Color Foreground) colours = Ui.PillColours(style);
                     Ui.SetPill(pill, text, colours.Background, colours.Foreground);
                 }
@@ -916,7 +925,8 @@ public sealed class Shell
             var baseline = new Dictionary<object, string>();
             FieldBinding.Snapshot(pageHost, baseline);
             // The changes since, per page and in their order: what the footer's button takes back one by one.
-            var history = new FieldHistory(pages.Select(p => p.Page).ToList(), baseline);
+            var presets = new HashSet<string>(_spec.ResolvedSettings.Where(s => s.Transient && (s.Ask || s.Live) && s.Kind != "action").Select(s => s.Key), StringComparer.Ordinal);
+            var history = new FieldHistory(pages.Select(p => p.Page).ToList(), baseline, presets);
             ctx.Placing = (setting, set) =>
             {
                 if (setting.Kind == "action" && !setting.Auto)

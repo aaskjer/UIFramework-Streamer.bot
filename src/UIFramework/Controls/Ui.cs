@@ -910,12 +910,22 @@ public static class Ui
         }
     }
 
+    // What SayTip gave an element as its help.
+    private static readonly DependencyProperty SaidTipProperty = DependencyProperty.RegisterAttached("SaidTip", typeof(string), typeof(Ui));
+
     /// <summary>A screen reader reads an element's tooltip as its help: one with code in it without the backticks, and
-    /// without the characters that hold the code together once it has opened.</summary>
+    /// without the characters that hold the code together once it has opened. Called again when the tooltip is another; a
+    /// help text the element has of its own stays.</summary>
     internal static void SayTip(FrameworkElement element, string tip)
     {
-        if (CodeInText.IsMatch(tip ?? "") && string.IsNullOrEmpty(AutomationProperties.GetHelpText(element)))
-            AutomationProperties.SetHelpText(element, WithoutBackticks(tip));
+        if (AutomationProperties.GetHelpText(element) is { Length: > 0 } own && own != element.GetValue(SaidTipProperty) as string)
+            return;
+        string said = CodeInText.IsMatch(tip ?? "") ? WithoutBackticks(tip) : null;
+        element.SetValue(SaidTipProperty, said);
+        if (said != null)
+            AutomationProperties.SetHelpText(element, said);
+        else
+            element.ClearValue(AutomationProperties.HelpTextProperty);
     }
 
     private static bool Owns(DependencyObject node)
@@ -1000,13 +1010,16 @@ public static class Ui
     /// <summary>The Tag of a run that shows code.</summary>
     public const string CodeTag = "uiframework.code";
 
-    private const string CodePattern = @"`(?=[^`\r\n]*[^`\s])(?<code>[^`\r\n]+)`";
+    // One after a letter opens none: "List`1" is the name of a type in an error text.
+    private const string CodePattern = @"(?<![\w`])`(?=[^`\r\n]*[^`\s])(?<code>[^`\r\n]+)`";
     private static readonly System.Text.RegularExpressions.Regex CodeInText = new(CodePattern, System.Text.RegularExpressions.RegexOptions.Compiled);
 
     // Code up to this length stays on one line; anything longer may break at its spaces, or it would be cut in the
     // middle of a word in a narrow column.
     private const int CodeInOnePiece = 24;
-    private const char NoBreakSpace = '\u00A0', WordJoiner = '\u2060';
+    // The room at both ends of the code is a space a line may break at, held to the code by a joiner. With no-break spaces
+    // the word before the code and the code were one piece to WPF, which cut it wherever the line ended.
+    private const char NoBreakSpace = '\u00A0', WordJoiner = '\u2060', Room = '\u2005';
 
     private static Run CodeRun(string code)
     {
@@ -1017,7 +1030,7 @@ public static class Ui
             shown = shown.Replace(' ', NoBreakSpace);
         // Half transparent, so that it suits a page, a coloured box and a tooltip alike.
         Color ground = Theme.SubColor;
-        return new Run($"{NoBreakSpace}{shown}{NoBreakSpace}")
+        return new Run($"{Room}{WordJoiner}{shown}{WordJoiner}{Room}")
         {
             FontFamily = new FontFamily("Consolas"),
             Foreground = Theme.LabelFg,
@@ -1062,7 +1075,8 @@ public static class Ui
         return block;
     }
 
-    /// <summary>Names a block with code in it as it reads, without the characters that hold the code together.</summary>
+    /// <summary>Names a block with code in it as it reads, without the characters that hold the code together; takes the
+    /// name back from one that shows another text now, without any.</summary>
     internal static void NameCoded(TextBlock block)
     {
         bool coded = false;
@@ -1078,6 +1092,8 @@ public static class Ui
         string said = Said(block.Inlines);
         if (coded)
             AutomationProperties.SetName(block, said);
+        else
+            block.ClearValue(AutomationProperties.NameProperty);
     }
 
     /// <summary>A dropdown's look in the theme's colours: a flat box with a chevron, its entries in a popup under

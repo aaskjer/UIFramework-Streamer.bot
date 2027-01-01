@@ -11,9 +11,9 @@ namespace UIFramework;
 /// each box of a <c>multi</c> field and each name of a list for itself, a cell of a list or one row more or less. A
 /// page put back to its defaults and everything a button's answer sets are one step as well.</summary>
 /// <remarks>A step holds only fields that are still unsaved: what was saved, or reads again as it is saved, is no change
-/// to take back (<see cref="Settle"/>). So a page without unsaved changes has nothing to undo. A transient field is never
-/// unsaved; it goes back with the fields it set (a slider of presets), and a step of transient fields alone is none to
-/// take back.</remarks>
+/// to take back (<see cref="Settle"/>). So a page without unsaved changes has nothing to undo. A preset, a transient field
+/// that asks the project, is never unsaved itself: it goes back with the fields it set, and a step of presets alone is none
+/// to take back. Any other transient field is left alone.</remarks>
 internal sealed class FieldHistory
 {
     private sealed class Step
@@ -41,7 +41,8 @@ internal sealed class FieldHistory
 
     /// <param name="pages">The window's pages, in the order <see cref="CanUndo"/> and <see cref="Undo"/> count them.</param>
     /// <param name="baseline">What each field holds saved; the window keeps it current.</param>
-    internal FieldHistory(IReadOnlyList<UIElement> pages, Dictionary<object, string> baseline)
+    /// <param name="presets">The keys of the presets.</param>
+    internal FieldHistory(IReadOnlyList<UIElement> pages, Dictionary<object, string> baseline, ICollection<string> presets)
     {
         _baseline = baseline;
         _steps = new List<Step>[pages.Count];
@@ -51,7 +52,7 @@ internal sealed class FieldHistory
             _steps[i] = [];
             FieldBinding.VisitTree(pages[i], node =>
             {
-                if (FieldBinding.ControlValue(node, true) is not string value)
+                if (FieldBinding.ControlValue(node, true) is not string value || (FieldTag.Of(((FrameworkElement)node).Tag) is { Transient: true } tag && !presets.Contains(tag.Key)))
                     return;
                 _pageOf[node] = page;
                 _held[node] = value;
@@ -225,7 +226,7 @@ internal sealed class FieldHistory
         }
     }
 
-    // Transient fields alone are no unsaved change.
+    // Presets alone are no unsaved change.
     private static bool Unsaved(Step step) => step.Before.Any(b => FieldTag.Of(b.Field.Tag)?.Transient != true);
 
     /// <summary>Whether the page has a change to take back.</summary>
@@ -241,39 +242,53 @@ internal sealed class FieldHistory
     /// <summary>Takes back the page's last change and returns the fields that read otherwise now, each with what it held
     /// until then; none when there was nothing to take back. A field that cannot take its old value (an option the project
     /// no longer offers) is passed over, and the change before it goes instead. One that is held back
-    /// (<see cref="HeldBack"/>) stays the last change, for when it is free.</summary>
+    /// (<see cref="HeldBack"/>) stays the last change, for when it is free. With the last change of the page every preset
+    /// stands again where it stood before the first.</summary>
     internal List<(FrameworkElement Field, string Was)> Undo(int page)
     {
+        List<Step> steps = _steps[page];
         var undone = new List<(FrameworkElement Field, string Was)>();
-        while (undone.Count == 0 && CanUndo(page))
+        bool free = true;
+        while (free && undone.Count == 0 && CanUndo(page))
         {
-            Step step = _steps[page].Last();
-            _steps[page].Remove(step);
-            if (!Unsaved(step))
-                continue;
-            var held = step.Before.Select(b => (b.Field, Was: _held[b.Field])).ToList();
-            _heldBack = false;
-            PuttingBack = true;
-            try
-            {
-                Quietly(() =>
-                {
-                    foreach ((FrameworkElement field, string was) in step.Before)
-                        FieldBinding.Put(field, was);
-                });
-            }
-            finally
-            {
-                PuttingBack = false;
-            }
-            undone = held.Where(h => _held[h.Field] != h.Was).ToList();
-            if (!_heldBack)
-                continue;
-            step.Before.RemoveAll(b => undone.Any(u => ReferenceEquals(u.Field, b.Field)));
-            if (step.Before.Count > 0)
-                _steps[page].Add(step);
-            break;
+            bool unsaved = Unsaved(steps.Last());
+            List<(FrameworkElement Field, string Was)> changed = PutLastBack(steps, out free);
+            if (unsaved)
+                undone = changed;
         }
+        while (free && !CanUndo(page) && steps.Count > 0)
+            PutLastBack(steps, out free);
         return undone;
+    }
+
+    // Puts back what the last step changed and takes the step away, but for what is held back.
+    private List<(FrameworkElement Field, string Was)> PutLastBack(List<Step> steps, out bool free)
+    {
+        Step step = steps.Last();
+        steps.Remove(step);
+        var held = step.Before.Select(b => (b.Field, Was: _held[b.Field])).ToList();
+        _heldBack = false;
+        PuttingBack = true;
+        try
+        {
+            Quietly(() =>
+            {
+                foreach ((FrameworkElement field, string was) in step.Before)
+                    FieldBinding.Put(field, was);
+            });
+        }
+        finally
+        {
+            PuttingBack = false;
+        }
+        var changed = held.Where(h => _held[h.Field] != h.Was).ToList();
+        free = !_heldBack;
+        if (_heldBack)
+        {
+            step.Before.RemoveAll(b => changed.Any(c => ReferenceEquals(c.Field, b.Field)));
+            if (step.Before.Count > 0)
+                steps.Add(step);
+        }
+        return changed;
     }
 }

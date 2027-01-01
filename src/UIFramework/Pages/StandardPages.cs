@@ -372,7 +372,7 @@ public static class StandardPages
                 row.Margin = new Thickness(0, 10, 0, 0);
                 page.Children.Add(row);
                 if (trigger.Args.Count > 0)
-                    page.Children.Add(Ui.Note(Text.T("help.args", string.Join(", ", trigger.Args.Select(a => string.IsNullOrEmpty(a.Text) ? a.Name : $"{a.Name} ({a.Text})")))));
+                    page.Children.Add(Ui.Coded(Ui.Note(""), Text.T("help.args", string.Join(", ", trigger.Args.Select(a => string.IsNullOrEmpty(a.Text) ? a.Name : $"{a.Name} ({a.Text})")))));
                 Button fire = Ui.TextButton(Text.T("help.trigger.fire"), false);
                 fire.Tag = FireButtonTag;
                 fire.Margin = new Thickness(0, 6, 0, 0);
