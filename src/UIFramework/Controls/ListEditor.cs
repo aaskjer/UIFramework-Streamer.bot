@@ -43,6 +43,11 @@ public sealed class ListEditor : Border
     /// <summary>Raised when a row is typed in, added or removed, or the rows are replaced (<see cref="Set"/>).</summary>
     public event Action Changed;
 
+    /// <summary>The cell the last change was typed in, by its row (an object of its own) and its column; no row when
+    /// rows were added, removed or replaced. What tells typing on in a cell from another change.</summary>
+    internal (object Row, string Column) TypedIn => _table != null ? _table.TypedIn : _typed;
+    private (object Row, string Column) _typed;
+
     private readonly IDictionary<string, string> _without;
 
     /// <summary>The two columns of a list stored as pairs of text, so a value handed over as that text is read
@@ -281,6 +286,61 @@ public sealed class ListEditor : Border
         Notify();
     }
 
+    /// <summary>The rows as in <paramref name="value"/>, where only what differs is built anew: one cell taken back in a
+    /// long list leaves the other rows alone.</summary>
+    internal void PutBack(JArray value)
+    {
+        if (_table != null)
+        {
+            _table.PutBack(value);
+            Changed?.Invoke();
+            return;
+        }
+        (int at, int gone, List<JObject> come) = Difference(_items.Select(row => Filled(row) ? Item(row) : null).ToList(), value);
+        _loading = true;
+        _items.RemoveRange(at, gone);
+        _rows.Children.RemoveRange(at, gone);
+        foreach (JObject item in come)
+            AddRow(item, true, at++);
+        _loading = false;
+        Notify();
+    }
+
+    /// <summary>What leads from the rows shown (null for an empty one, which does not count) to the ones wanted: from
+    /// where on how many go, and which come in their place.</summary>
+    internal static (int At, int Gone, List<JObject> Come) Difference(List<JObject> shown, JArray wanted)
+    {
+        var rows = wanted.OfType<JObject>().ToList();
+        int first = 0, top = 0, last = shown.Count, bottom = rows.Count;
+        for (; first < last && (shown[first] == null || (top < bottom && JToken.DeepEquals(shown[first], rows[top]))); first++)
+            top += shown[first] == null ? 0 : 1;
+        for (; last > first && (shown[last - 1] == null || (bottom > top && JToken.DeepEquals(shown[last - 1], rows[bottom - 1]))); last--)
+            bottom -= shown[last - 1] == null ? 0 : 1;
+        // A row that was emptied: what it held comes in its place, not beside it.
+        while (last - first < bottom - top && first > 0 && shown[first - 1] == null)
+            first--;
+        return (first, last - first, rows.GetRange(top, bottom - top));
+    }
+
+    /// <summary>The first row that reads otherwise than in <paramref name="was"/>, to point at; where a row was taken out,
+    /// the one that stands there now. A table scrolls to it. Null when it does not show: none is left, or the search
+    /// leaves it out.</summary>
+    internal FrameworkElement ChangedRow(string was)
+    {
+        var before = (JArray)JsonText.Parse(was);
+        JArray now = Value;
+        int at = 0;
+        while (at < before.Count && at < now.Count && JToken.DeepEquals(before[at], now[at]))
+            at++;
+        at = Math.Min(at, now.Count - 1);
+        if (at < 0)
+            return null;
+        if (_table != null)
+            return _table.Show(at);
+        Row row = _items.Where(Filled).ElementAt(at);
+        return row.Element.Visibility == Visibility.Visible ? row.Element : null;
+    }
+
     /// <summary><see cref="Value"/> as compact JSON, to tell whether the rows changed.</summary>
     public string Serialized => Value.ToString(Formatting.None);
 
@@ -336,7 +396,7 @@ public sealed class ListEditor : Border
         }
     }
 
-    private Row AddRow(JObject item, bool loaded)
+    private Row AddRow(JObject item, bool loaded, int at = -1)
     {
         var row = new Row();
         if (loaded)
@@ -348,7 +408,7 @@ public sealed class ListEditor : Border
         var cells = new List<FrameworkElement> { row.Number };
         foreach (SettingColumn column in _columns)
         {
-            Control control = Cell(column, item[column.Key]);
+            Control control = Cell(column, item[column.Key], row);
             row.Cells[column.Key] = control;
             cells.Add(column.Kind == "emote" && control is TextBox emote ? WithPicture(column, emote) : control);
         }
@@ -373,8 +433,10 @@ public sealed class ListEditor : Border
             if (!row.Element.IsKeyboardFocusWithin && !_loading && _search.Text.Length > 0 && _items.Contains(row))
                 Filter();
         };
-        _items.Add(row);
-        _rows.Children.Add(row.Element);
+        if (at < 0)
+            at = _items.Count;
+        _items.Insert(at, row);
+        _rows.Children.Insert(at, row.Element);
         return row;
     }
 
@@ -393,8 +455,9 @@ public sealed class ListEditor : Border
         return dock;
     }
 
-    private Control Cell(SettingColumn column, JToken value)
+    private Control Cell(SettingColumn column, JToken value, Row row)
     {
+        void Typing() => Notify((row, column.Key));
         // An array the project keeps in a cell the user only reads: its elements, not its JSON.
         string text = column.ReadOnly && value is JArray array ? ListMerge.Shown(array) : FieldBinding.Invariant(value);
         switch (column.Kind)
@@ -405,8 +468,8 @@ public sealed class ListEditor : Border
                     if (column.ReadOnly)
                         check.IsEnabled = false;
                     AutomationProperties.SetName(check, column.Label ?? column.Key);
-                    check.Checked += (sender, e) => Notify();
-                    check.Unchecked += (sender, e) => Notify();
+                    check.Checked += (sender, e) => Typing();
+                    check.Unchecked += (sender, e) => Typing();
                     return check;
                 }
             case "text":
@@ -416,7 +479,7 @@ public sealed class ListEditor : Border
                     if (column.ReadOnly)
                         MakeReadOnly(box);
                     AutomationProperties.SetName(box, column.Label ?? column.Key);
-                    box.TextChanged += (sender, e) => Notify();
+                    box.TextChanged += (sender, e) => Typing();
                     return box;
                 }
             default:
@@ -447,7 +510,7 @@ public sealed class ListEditor : Border
                     AutomationProperties.SetName(box, column.Label ?? column.Key);
                     if (_without != null && _without.TryGetValue(column.Key, out string forbidden) && !column.ReadOnly)
                         Ui.Without(box, forbidden);
-                    box.TextChanged += (sender, e) => Notify();
+                    box.TextChanged += (sender, e) => Typing();
                     return box;
                 }
         }
@@ -522,10 +585,11 @@ public sealed class ListEditor : Border
         ListFooter.ShowCount(_count, _fixedRows, needle.Length > 0 ? shown : rows, rows, usable);
     }
 
-    private void Notify()
+    private void Notify((object Row, string Column) typed = default)
     {
         if (_loading)
             return;
+        _typed = typed;
         Renumber();
         Changed?.Invoke();
     }

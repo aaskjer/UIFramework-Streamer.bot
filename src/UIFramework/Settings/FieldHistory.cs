@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using Newtonsoft.Json.Linq;
 
 namespace UIFramework;
 
@@ -12,15 +11,17 @@ namespace UIFramework;
 /// each box of a <c>multi</c> field and each name of a list for itself, a cell of a list or one row more or less. A
 /// page put back to its defaults and everything a button's answer sets are one step as well.</summary>
 /// <remarks>A step holds only fields that are still unsaved: what was saved, or reads again as it is saved, is no change
-/// to take back (<see cref="Settle"/>). So a page without unsaved changes has no steps.</remarks>
+/// to take back (<see cref="Settle"/>). So a page without unsaved changes has nothing to undo. A transient field is never
+/// unsaved; it goes back with the fields it set (a slider of presets), and a step of transient fields alone is none to
+/// take back.</remarks>
 internal sealed class FieldHistory
 {
     private sealed class Step
     {
         // The field the user changed, which the next change of it goes on with; null where one act changed several.
         internal FrameworkElement Origin;
-        // In a list: the row and the column that was typed in.
-        internal string Cell;
+        // In a list: the cell that was typed in.
+        internal (object Row, string Column) Cell;
         // What each field held before, in the order they changed.
         internal readonly List<(FrameworkElement Field, string Was)> Before = [];
 
@@ -36,6 +37,7 @@ internal sealed class FieldHistory
     // While the answer of a panel that follows all fields sets some.
     private bool _follows;
     private bool _quiet;
+    private bool _heldBack;
 
     /// <param name="pages">The window's pages, in the order <see cref="CanUndo"/> and <see cref="Undo"/> count them.</param>
     /// <param name="baseline">What each field holds saved; the window keeps it current.</param>
@@ -49,7 +51,7 @@ internal sealed class FieldHistory
             _steps[i] = [];
             FieldBinding.VisitTree(pages[i], node =>
             {
-                if (FieldBinding.ControlValue(node) is not string value)
+                if (FieldBinding.ControlValue(node, true) is not string value)
                     return;
                 _pageOf[node] = page;
                 _held[node] = value;
@@ -62,11 +64,11 @@ internal sealed class FieldHistory
     {
         if (field == null || !_pageOf.TryGetValue(field, out int page))
             return;
-        string now = FieldBinding.ControlValue(field), was = _held[field];
+        string now = FieldBinding.ControlValue(field, true), was = _held[field];
         if (now == null || now == was)
             return;
         _held[field] = now;
-        if (_quiet || StepFor(field, page, was, now) is not Step step)
+        if (_quiet || StepFor(field, page, now) is not Step step)
             return;
         int at = step.IndexOf(field);
         if (at < 0)
@@ -80,7 +82,7 @@ internal sealed class FieldHistory
         }
     }
 
-    private Step StepFor(FrameworkElement field, int page, string was, string now)
+    private Step StepFor(FrameworkElement field, int page, string now)
     {
         List<Step> steps = _steps[page];
         Step last = steps.LastOrDefault();
@@ -95,8 +97,8 @@ internal sealed class FieldHistory
         // was taken back, and no earlier change would ever be reached.
         if (_act == null && _follows)
             return last;
-        string cell = field is ListEditor ? CellOf(was, now) : null;
-        if (_act == null && last != null && ReferenceEquals(last.Origin, field) && GoesOn(field, last, cell))
+        (object Row, string Column) cell = field is ListEditor list ? list.TypedIn : default;
+        if (_act == null && last != null && ReferenceEquals(last.Origin, field) && (GoesOn(field, last, cell) || Undoes(field, last, now)))
             return last;
         var step = new Step { Origin = _act == null ? field : null, Cell = cell };
         if (_act != null)
@@ -106,42 +108,17 @@ internal sealed class FieldHistory
     }
 
     // Whether a change belongs to the one before it in the same field. Boxes and names count one by one in the footer.
-    private static bool GoesOn(FrameworkElement field, Step last, string cell)
+    private static bool GoesOn(FrameworkElement field, Step last, (object Row, string Column) cell)
     {
         if (field is ListEditor)
-            return cell != null && cell == last.Cell;
+            return cell.Row != null && cell == last.Cell;
         var tag = FieldTag.Of(field.Tag);
         return tag != null && tag.Choices == null && !tag.Names;
     }
 
-    // The row and the column of the one cell two states of a list differ in, a row begun by typing included; null for
-    // anything else: a row added, taken out or moved, all of them replaced.
-    private static string CellOf(string was, string now)
-    {
-        var before = (JArray)JsonText.Parse(was);
-        var after = (JArray)JsonText.Parse(now);
-        if (after.Count != before.Count && after.Count != before.Count + 1)
-            return null;
-        string cell = null;
-        for (int i = 0; i < after.Count; i++)
-        {
-            JToken old = i < before.Count ? before[i] : null;
-            if (JToken.DeepEquals(old, after[i]))
-                continue;
-            if (cell != null || after[i] is not JObject row)
-                return null;
-            List<string> columns = old is JObject had
-                ? row.Properties().Select(p => p.Name).Union(had.Properties().Select(p => p.Name)).Where(name => !JToken.DeepEquals(row[name], had[name])).ToList()
-                : row.Properties().Where(p => !Blank(p.Value)).Select(p => p.Name).ToList();
-            if (columns.Count != 1)
-                return null;
-            cell = $"{i}/{columns[0]}";
-        }
-        return cell;
-    }
-
-    private static bool Blank(JToken value) =>
-        value.Type == JTokenType.Boolean ? !(bool)value : value is JValue && string.IsNullOrWhiteSpace(FieldBinding.Invariant(value));
+    // A box ticked and cleared again, a row added and taken out: no change, where a step of its own would bring it back.
+    private static bool Undoes(FrameworkElement field, Step last, string now) =>
+        last.Before.Count == 1 && ReferenceEquals(last.Before[0].Field, field) && last.Before[0].Was == now;
 
     /// <summary>What <paramref name="change"/> does to the fields is one step, on each page it reaches.</summary>
     internal void Together(Action change)
@@ -183,7 +160,7 @@ internal sealed class FieldHistory
         // What the answer sets elsewhere (on another page, or after a later change) is one step.
         Together(() =>
         {
-            if (own != null && ReferenceEquals(own.Origin, field))
+            if (own != null && (ReferenceEquals(own.Origin, field) || own.IndexOf(field) >= 0))
                 _act[page] = own;
             change();
         });
@@ -216,29 +193,86 @@ internal sealed class FieldHistory
             }
     }
 
-    /// <summary>Whether the page has a change to take back.</summary>
-    internal bool CanUndo(int page) => page >= 0 && page < _steps.Length && _steps[page].Count > 0;
-
-    /// <summary>Takes back the page's last change and returns the fields that read otherwise now; none when there was
-    /// nothing to take back. A field that cannot take its old value (an option the project no longer offers) is passed
-    /// over, and the change before it goes instead.</summary>
-    internal List<FrameworkElement> Undo(int page)
+    /// <summary>A save went through. A field that was set again meanwhile is still unsaved, and what it goes back to is what
+    /// is saved now.</summary>
+    internal void Saved()
     {
-        var undone = new List<FrameworkElement>();
+        Settle();
+        foreach (List<Step> steps in _steps)
+        {
+            steps.RemoveAll(step => !Unsaved(step));
+            foreach (FrameworkElement field in steps.SelectMany(step => step.Before).Select(b => b.Field).Distinct().ToList())
+                if (_baseline.TryGetValue(field, out string saved))
+                    StartFrom(field, saved);
+        }
+    }
+
+    /// <summary>What a field is unsaved against is <paramref name="saved"/> now: its first change goes back to that.</summary>
+    internal void StartFrom(FrameworkElement field, string saved)
+    {
+        if (!_pageOf.TryGetValue(field, out int page))
+            return;
+        var changes = _steps[page].Where(step => step.IndexOf(field) >= 0).ToList();
+        if (changes.Count == 0)
+            return;
+        int first = Math.Max(0, changes.FindLastIndex(step => step.Before[step.IndexOf(field)].Was == saved));
+        changes[first].Before[changes[first].IndexOf(field)] = (field, saved);
+        foreach (Step older in changes.Take(first))
+        {
+            older.Before.RemoveAt(older.IndexOf(field));
+            if (older.Before.Count == 0)
+                _steps[page].Remove(older);
+        }
+    }
+
+    // Transient fields alone are no unsaved change.
+    private static bool Unsaved(Step step) => step.Before.Any(b => FieldTag.Of(b.Field.Tag)?.Transient != true);
+
+    /// <summary>Whether the page has a change to take back.</summary>
+    internal bool CanUndo(int page) => page >= 0 && page < _steps.Length && _steps[page].Any(Unsaved);
+
+    /// <summary>Whether <see cref="Undo"/> is at work: the project is not asked about what it puts back, or the answer
+    /// would set the other fields anew.</summary>
+    internal bool PuttingBack { get; private set; }
+
+    /// <summary>A field went straight back to what it held: a list whose rows it names has unsaved changes.</summary>
+    internal void HeldBack() => _heldBack = true;
+
+    /// <summary>Takes back the page's last change and returns the fields that read otherwise now, each with what it held
+    /// until then; none when there was nothing to take back. A field that cannot take its old value (an option the project
+    /// no longer offers) is passed over, and the change before it goes instead. One that is held back
+    /// (<see cref="HeldBack"/>) stays the last change, for when it is free.</summary>
+    internal List<(FrameworkElement Field, string Was)> Undo(int page)
+    {
+        var undone = new List<(FrameworkElement Field, string Was)>();
         while (undone.Count == 0 && CanUndo(page))
         {
             Step step = _steps[page].Last();
             _steps[page].Remove(step);
-            var held = step.Before.Select(b => _held[b.Field]).ToList();
-            // The field that asks the project comes first, so what its answer sets is put back after it.
-            Quietly(() =>
+            if (!Unsaved(step))
+                continue;
+            var held = step.Before.Select(b => (b.Field, Was: _held[b.Field])).ToList();
+            _heldBack = false;
+            PuttingBack = true;
+            try
             {
-                foreach ((FrameworkElement field, string was) in step.Before)
-                    FieldBinding.Put(field, was);
-            });
-            for (int i = 0; i < step.Before.Count; i++)
-                if (_held[step.Before[i].Field] != held[i])
-                    undone.Add(step.Before[i].Field);
+                Quietly(() =>
+                {
+                    foreach ((FrameworkElement field, string was) in step.Before)
+                        FieldBinding.Put(field, was);
+                });
+            }
+            finally
+            {
+                PuttingBack = false;
+            }
+            undone = held.Where(h => _held[h.Field] != h.Was).ToList();
+            if (!_heldBack)
+                continue;
+            step.Before.RemoveAll(b => undone.Any(u => ReferenceEquals(u.Field, b.Field)));
+            if (step.Before.Count > 0)
+                _steps[page].Add(step);
+            break;
         }
         return undone;
     }

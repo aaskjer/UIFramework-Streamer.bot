@@ -19,12 +19,14 @@ in it. The settings action stays 1.1.0 and the host block is unchanged.
   Once none is left it resets the page, with the question it always asked; its tooltip says which of the two it does. One
   change is a text typed, a dropdown or a slider moved, one box of a `multi` field, one name, one cell or row of a list. A
   page reset and everything a button's answer sets go back in one click, and what a field with `ask` had set goes back
-  with that field. The field that changed is brought into view and blinks. Other pages and what is saved stay as they are.
+  with that field, also where the field itself is never saved (`transient`, a slider of presets). The project is not asked
+  about values that go back. The field that changed is brought into view and blinks, of a list the row. Other pages and
+  what is saved stay as they are.
 - **From "3 unsaved changes" to the changes.** The number in the footer is a link now: a click opens the page and the tab
   of an unsaved change, brings it into view and lets it blink, and the next click goes to the next one. After
   the last it starts over. It begins on the page in front. A box of a `multi` field and a name added to a list are gone to
-  one by one; for names taken out the field itself blinks, and for a field that a condition hides right now the part of
-  the page it belongs to. Tab reaches the link, Enter follows it.
+  one by one, a list shows the first row that changed. For names taken out the field itself blinks, and for a field that a
+  condition hides right now the part of the page it belongs to. Tab reaches the link, Enter follows it.
 - **Commands in texts as code.** Text in backticks, `` `/streamerfriends link` ``, shows without them in the code font on
   a grey ground: in help texts and tooltips, in notes, on the Help and About pages and in the tour. Up to 24 characters
   stay on one line, longer code breaks at its spaces only. A backtick without a second one on its line stays as written,

@@ -877,6 +877,10 @@ public sealed class Shell
             // The number of unsaved changes is a link that goes to them, one after the other.
             var unsavedText = new System.Windows.Documents.Run();
             var unsaved = new System.Windows.Documents.Hyperlink(unsavedText) { Cursor = Cursors.Hand };
+            // Where its last click went: the page, the field on it, the box or name in that and its value. Forgotten once
+            // nothing is unsaved.
+            (int Page, int Field, int Part) pointed = (-1, 0, 0);
+            string pointedValue = null;
             void SetStatus(string text, Color color, string why = null, bool link = false)
             {
                 bool news = status.IsLoaded && status.Text != text;
@@ -894,7 +898,8 @@ public sealed class Shell
                 }
                 else
                     status.Text = text;
-                status.ToolTip = why ?? text;
+                // With the text in front where it is a link: in a narrow window it may be cut.
+                status.ToolTip = link ? $"{text}\n{Text.T("tip.unsaved")}" : why ?? text;
                 if (news)
                     ScreenReader.Announce(status);
             }
@@ -919,6 +924,8 @@ public sealed class Shell
                 else
                     history.Following(setting.Auto ? null : parts.ControlOf(setting.Key), set);
             };
+            ctx.PuttingBack = () => history.PuttingBack;
+            ctx.HeldBack = history.HeldBack;
             // Numbers the window shows other than the file holds them (outside their limits, not a number): the next
             // save writes them too, so what the window shows is what the game reads.
             HashSet<string> repairs = FieldBinding.Repaired(settings, pageHost);
@@ -934,6 +941,8 @@ public sealed class Shell
             void ShowDots(int n)
             {
                 history.Settle();
+                if (n == 0)
+                    pointed = (-1, 0, 0);
                 drawPageButton?.Invoke();
                 foreach (PageTabs tabs in tabbed)
                     tabs.ShowChanges(panel => n > 0 && FieldBinding.CountChanged(panel, baseline) > 0);
@@ -950,7 +959,7 @@ public sealed class Shell
                 else if (n == 0)
                     SetStatus(Text.T("status.clean"), Theme.MutedColor);
                 else
-                    SetStatus(n == 1 ? Text.T("status.unsaved.one") : Text.T("status.unsaved.many", n), Theme.UnsavedText, Text.T("tip.unsaved"), true);
+                    SetStatus(n == 1 ? Text.T("status.unsaved.one") : Text.T("status.unsaved.many", n), Theme.UnsavedText, null, true);
                 DrawPills();
             }
             // While rows a project hands over go into their list, the footer waits: what it says is decided once
@@ -984,6 +993,23 @@ public sealed class Shell
             // the footer keeps what it says (the values taken over from the version before, "Saved"): the rows may
             // well arrive after that was written. It is written anew where the count moved, or where it still says
             // that the rows could not be read.
+            void Rebased(int before)
+            {
+                if (Changes() != before)
+                    ShowChanges();
+                else
+                {
+                    ShowDots(before);
+                    DrawPills();
+                }
+            }
+            ctx.LateRows = (editor, rows) =>
+            {
+                int before = Changes();
+                baseline[editor] = rows.ToString(Newtonsoft.Json.Formatting.None);
+                history.StartFrom(editor, baseline[editor]);
+                Rebased(before);
+            };
             ctx.Rebase = (editor, rows, unread) =>
             {
                 int before = Changes();
@@ -997,13 +1023,10 @@ public sealed class Shell
                     handing = false;
                 }
                 baseline[editor] = editor.Serialized;
-                if (unread || Changes() != before)
+                if (unread)
                     ShowChanges();
                 else
-                {
-                    ShowDots(before);
-                    DrawPills();
-                }
+                    Rebased(before);
             };
             // The old version's values, over the baseline as well and as an answer's `set` arrives: unsaved, for the
             // user to look at and save. Not in the customise mode, whose values are frozen, and no more once a
@@ -1062,6 +1085,7 @@ public sealed class Shell
                 }
                 repairs.Clear();
                 corrected.Clear();
+                history.Saved();
                 // What reached the fields while the game checked (an answer's `set`) was not written: it is still unsaved.
                 if (Changes() > 0)
                     ShowChanges();
@@ -1327,17 +1351,19 @@ public sealed class Shell
                     return whole;
                 return tag != null && (tag.Choices != null || tag.Names) && field.Parent is FrameworkElement around ? around : field;
             }
-            // Brings a changed field of the page in front into view and lets what shows the change blink, which may be more
-            // than that field. It may be on another tab, further down, or in a message that is not the one picked.
-            void PointAt(FrameworkElement field, params FrameworkElement[] shown)
+            // Brings the first of these changed fields of the page in front into view and lets what shows each change blink:
+            // of a list the row. It may be on another tab, further down, or in a message that is not the one picked.
+            void PointAt(params (FrameworkElement Field, FrameworkElement Shown, string Was)[] changes)
             {
                 UIElement page = pages[current].Page;
+                FrameworkElement field = changes[0].Field;
                 if (pages[current].Spec.Id == "messages" && Named<ComboBox>(page, "MessagePicker") is ComboBox messages
                     && messages.Items.OfType<ComboBoxItem>().FirstOrDefault(c => c.Tag as string == FieldTag.Of(field.Tag)?.Key) is ComboBoxItem message)
                     messages.SelectedItem = message;
                 PageTabs.Reveal(field);
                 window.Dispatcher.BeginInvoke(new Action(() =>
                 {
+                    FrameworkElement[] shown = changes.Select(change => (change.Field is ListEditor { IsVisible: true } list ? list.ChangedRow(change.Was) : null) ?? change.Shown).ToArray();
                     // One that a condition hides right now: what it would stand in shows where.
                     while (!shown[0].IsVisible && LogicalTreeHelper.GetParent(shown[0]) is FrameworkElement around && !ReferenceEquals(around, page))
                         shown[0] = around;
@@ -1345,34 +1371,36 @@ public sealed class Shell
                     pointer.At(shown);
                 }), DispatcherPriority.Loaded);
             }
-            // Where the last click on the number of unsaved changes went: the page, the field on it, the box or name in it.
-            (int Page, int Field, int Part) pointed = (-1, 0, 0);
-            // The next unsaved change after that one, in the order of the pages and what stands on them, and after the
-            // last the first again. On another page than that, the first from there on.
+            // The next unsaved change after the last one pointed at, in the order of the pages and what stands on them, and
+            // after the last the first again. On another page than that, the first from there on.
             unsaved.Click += (s, e) =>
             {
                 var open = pages.SelectMany((page, index) => FieldBinding.Changed(page.Page, baseline)
                     .SelectMany(change => Fields.ChangedParts(change.Field, change.Was, change.Now)
-                        .Select(part => (At: (Page: index, Field: change.Place, Part: part.Place), change.Field, part.Shown)))).ToList();
+                        .Select(part => (At: (Page: index, Field: change.Place, Part: part.Place), part.Value, Change: (change.Field, part.Shown, change.Was))))).ToList();
                 if (open.Count == 0)
                     return;
+                // A name keeps its turn where the ones before it have moved up, and one that is gone leaves it to the next.
+                int last = pointed.Page != current ? -1 : open.FindIndex(change => change.At.Page == pointed.Page && change.At.Field == pointed.Field && change.Value == pointedValue);
                 (int Page, int Field, int Part) from = pointed.Page == current ? pointed : (current, 0, 0);
-                int next = open.FindIndex(change => change.At.CompareTo(from) > 0);
-                (pointed, FrameworkElement field, FrameworkElement shown) = open[Math.Max(0, next)];
-                if (pointed.Page != current)
-                    ShowPage(pointed.Page);
-                PointAt(field, ReferenceEquals(shown, field) ? Whole(field) : shown);
+                int next = last >= 0 ? last + 1 : open.FindIndex(change => change.At.CompareTo(from) >= 0);
+                ((int Page, int Field, int Part) at, string value, (FrameworkElement Field, FrameworkElement Shown, string Was) to) = open[next < 0 || next == open.Count ? 0 : next];
+                (pointed, pointedValue) = (at, value);
+                if (at.Page != current)
+                    ShowPage(at.Page);
+                PointAt(ReferenceEquals(to.Shown, to.Field) ? (to.Field, Whole(to.Field), to.Was) : to);
             };
             btnResetPage.Click += (s, e) =>
             {
+                // A cell still being typed in is a change as well.
+                changes();
                 if (history.CanUndo(current))
                 {
-                    List<FrameworkElement> undone = history.Undo(current);
+                    List<(FrameworkElement Field, string Was)> undone = history.Undo(current);
                     ShowChanges();
                     // Several at once: what the open tab has of them first, so the page stays where it is.
-                    undone = undone.OrderBy(field => Whole(field).IsVisible ? 0 : 1).ToList();
                     if (undone.Count > 0)
-                        PointAt(undone[0], undone.Select(Whole).ToArray());
+                        PointAt(undone.Select(change => (change.Field, Shown: Whole(change.Field), change.Was)).OrderBy(change => change.Shown.IsVisible ? 0 : 1).ToArray());
                     return;
                 }
                 MessageBoxResult confirm = MessageBox.Show(Text.T("dialog.resetPage.text", pages[current].Spec.Title), Text.T("dialog.resetPage.title"), MessageBoxButton.YesNo, MessageBoxImage.Question);

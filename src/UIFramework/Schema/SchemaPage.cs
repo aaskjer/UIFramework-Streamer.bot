@@ -875,7 +875,9 @@ public static class SchemaPage
             ctx.AfterBuild.Add(() => FieldBinding.HookChangeTracking(source, () =>
             {
                 int mine = ++asked;
-                Ask(ctx, s, label, null, () => mine == asked);
+                // What the undo puts back is complete as it is: an answer would set the other fields anew.
+                if (!ctx.PuttingBack())
+                    Ask(ctx, s, label, null, () => mine == asked);
             }));
         }
 
@@ -1328,6 +1330,7 @@ public static class SchemaPage
                 if (editor.Serialized != before)
                 {
                     editor.LoadedRows = rows;
+                    ctx.LateRows(editor, rows);
                     return;
                 }
                 bool said = unread;
@@ -1354,6 +1357,7 @@ public static class SchemaPage
                     if (askedFor != null && !JToken.DeepEquals(now, askedFor) && Unsaved())
                     {
                         reverting = true;
+                        ctx.HeldBack();
                         try
                         {
                             LiveValues.Set(ctx.Parts, from, askedFor);

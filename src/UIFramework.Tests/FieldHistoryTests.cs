@@ -47,6 +47,14 @@ namespace UIFramework.Tests
                 { ""id"": ""tabbed"", ""title"": ""Tabbed"", ""tabs"": [ { ""id"": ""left"", ""title"": ""Left"" }, { ""id"": ""right"", ""title"": ""Right"" } ] },
                 PAGES{ ""id"": ""probe"", ""title"": ""Probe"", ""custom"": true } ] } }";
 
+        private const string Weights = @", { ""key"": ""weights"", ""default"": [ { ""name"": ""a"", ""weight"": 2 }, { ""name"": ""b"", ""weight"": 1 } ], ""kind"": ""list"", ""page"": ""two"", ""label"": ""Weights"", ""columns"": [ { ""key"": ""name"", ""kind"": ""string"" }, { ""key"": ""weight"", ""kind"": ""int"" } ] },
+                { ""key"": ""single"", ""default"": [ { ""v"": ""apple"" }, { ""v"": ""pear"" } ], ""kind"": ""list"", ""page"": ""two"", ""label"": ""Single"", ""columns"": [ { ""key"": ""v"", ""kind"": ""string"" } ] }";
+
+        private const string Quiz = @", { ""key"": ""quiz"", ""default"": [ { ""q"": ""one"", ""a"": ""1"" } ], ""kind"": ""list"", ""page"": ""two"", ""label"": ""Quiz"", ""columns"": [ { ""key"": ""q"", ""kind"": ""text"" }, { ""key"": ""a"", ""kind"": ""string"" } ] }";
+
+        private static string LongList(int rows) =>
+            new JObject { ["words"] = new JArray(Enumerable.Range(0, rows).Select(i => new JObject { ["word"] = "word " + i, ["hint"] = "hint " + i })) }.ToString();
+
         private Opened Open(Func<string, JObject, string> answer = null, string settings = null, string more = "", string pages = "", bool customizing = false)
         {
             string folder = Path.Combine(Path.GetTempPath(), "UIFramework.Tests", "history-" + Guid.NewGuid().ToString("N"));
@@ -153,30 +161,129 @@ namespace UIFramework.Tests
         [Fact]
         public void AListGoesBackCellByCellAndRowByRow()
         {
+            using (var w = Open(more: Weights))
+            {
+                string Rows() => w.On(() => w.Parts.Lists["weights"].Serialized);
+                w.Go("two");
+                string saved = Rows();
+                w.TypeIn("weights", 0, "A", "Al", "Ali");
+                string cell = Rows();
+                w.TypeIn("weights", 1, "25");
+                string other = Rows();
+                w.Press("weights", Text.T("list.add"));
+                w.TypeIn("weights", 4, "K", "Ka", "Kappa");                 // its weight is 0 meanwhile
+                string row = Rows();
+                w.RemoveRow("weights", 0);
+                Assert.Equal(Text.T("status.unsaved.one"), w.Status());
+
+                foreach (string before in new[] { row, other, cell, saved })
+                {
+                    w.PageButton();
+                    Assert.Equal(before, Rows());
+                }
+                Assert.Equal(Text.T("status.clean"), w.Status());
+                Assert.Equal(Text.T("tip.resetPage"), w.PageButtonSays());
+            }
+        }
+
+        [Fact]
+        public void ACellEmptiedAndTypedAnewIsOneChange()
+        {
+            using (var w = Open(more: Weights))
+            {
+                w.Go("two");
+                string saved = w.On(() => w.Parts.Lists["single"].Serialized);
+                w.TypeIn("single", 0, "appl", "a", "", "f", "fig");         // with nothing in it the row does not count
+                w.PageButton();
+                Assert.Equal(saved, w.On(() => w.Parts.Lists["single"].Serialized));
+                // Emptied only: what it held comes back in its place, and no empty row stays beside it.
+                w.TypeIn("single", 0, "");
+                w.PageButton();
+                Assert.Equal(new[] { "apple", "pear" }, w.Cells("single"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void ARowAddedAndTakenOutIsNoChange()
+        {
+            using (var w = Open(more: Weights))
+            {
+                w.Go("two");
+                w.TypeIn("single", 1, "plum");
+                w.Press("single", Text.T("list.add"));
+                w.TypeIn("single", 2, "fig");
+                w.RemoveRow("single", 2);
+                w.PageButton();
+                Assert.Equal(new[] { "apple", "pear" }, w.Cells("single"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void TheOtherRowsOfAListStayWhenOneGoesBack()
+        {
+            using (var w = Open(settings: LongList(60)))
+            {
+                List<TextBox> before = w.On(() => w.In<TextBox>(w.Parts.Lists["words"]));
+                w.TypeIn("words", 20, "typed");
+                w.PageButton();
+                List<TextBox> after = w.On(() => w.In<TextBox>(w.Parts.Lists["words"]));
+                Assert.Equal("word 10", w.On(() => after[w.FirstCell("words") + 20].Text));
+                // Built anew is the one row, its two cells: all of them took a second with a hundred rows.
+                Assert.Equal(2, after.Except(before).Count());
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void ATableGoesBackRowByRowAndShowsWhere()
+        {
+            using (var w = Open(more: Quiz, settings: @"{ ""quiz"": " + new JArray(Enumerable.Range(0, 80).Select(i => new JObject { ["q"] = "question " + i, ["a"] = "answer " + i })) + " }"))
+            {
+                w.Go("two");
+                DataGrid grid = w.On(() => w.In<DataGrid>(w.Parts.Lists["quiz"]).Single());
+                string saved = w.On(() => w.Parts.Lists["quiz"].Serialized);
+                w.TypeInTable("quiz", 60, 1, "typed");
+                w.On(() => w.Button().Focus());                             // leaves the cell, as a click on the button does
+                w.On(() => grid.ScrollIntoView(grid.Items[0]));
+                w.Settle();
+                w.Next();
+                Assert.Equal("typed", w.RowInTable("quiz"));
+                w.PageButton();
+                Assert.Equal(saved, w.On(() => w.Parts.Lists["quiz"].Serialized));
+                Assert.Equal("question 60", w.RowInTable("quiz"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void ACellStillBeingTypedInIsTheChangeTakenBack()
+        {
+            using (var w = Open(more: Quiz))
+            {
+                w.Go("two");
+                w.Type("lives", "5");
+                w.TypeInTable("quiz", 0, 1, "one, typed");
+                w.PageButton();                                             // pressed without the keyboard leaving the cell
+                Assert.Equal("one", w.On(() => (string)w.Parts.Lists["quiz"].Value[0]["q"]));
+                Assert.Equal("5", w.Box("lives"));
+                w.PageButton();
+                Assert.Equal("3", w.Box("lives"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void ABoxTickedAndClearedIsNoChange()
+        {
             using (var w = Open())
             {
-                string Rows() => w.On(() => w.Parts.Lists["words"].Serialized);
-                void Rewrite(string json) => w.On(() => w.Parts.Lists["words"].Set(JArray.Parse(json)));
-                Rewrite(@"[{""word"":""ab"",""hint"":""x""}]");
-                Rewrite(@"[{""word"":""abc"",""hint"":""x""}]");            // typed on in the same cell
-                string cell = Rows();
-                Rewrite(@"[{""word"":""abc"",""hint"":""xy""}]");
-                string other = Rows();
-                // A row begun by typing, and typed on.
-                Rewrite(@"[{""word"":""abc"",""hint"":""xy""},{""word"":""n"",""hint"":""""}]");
-                Rewrite(@"[{""word"":""abc"",""hint"":""xy""},{""word"":""new"",""hint"":""""}]");
-                string row = Rows();
-                Rewrite("[]");
-
-                Assert.Equal(Text.T("status.unsaved.one"), w.Status());
+                w.On(() => w.Parts.Boxes["stores"].Text = "steam,gog");
+                w.On(() => w.Parts.Boxes["stores"].Text = "steam,gog,epic");
+                w.On(() => w.Parts.Boxes["stores"].Text = "steam,gog");
                 w.PageButton();
-                Assert.Equal(row, Rows());
-                w.PageButton();
-                Assert.Equal(other, Rows());
-                w.PageButton();
-                Assert.Equal(cell, Rows());
-                w.PageButton();
-                Assert.Equal(@"[{""word"":""a"",""hint"":""x""}]", Rows());
+                Assert.Equal("steam", w.Box("stores"));
                 Assert.Equal(Text.T("status.clean"), w.Status());
             }
         }
@@ -330,22 +437,144 @@ namespace UIFramework.Tests
         [InlineData(600)]
         public void WhatAFieldAskedForGoesBackWithIt(int slow)
         {
-            // Easy is three lives; the user has set four by hand, which the answer to the undone preset must not replace.
+            // The user has other lives and another time than easy gives: what the project says to easy must not replace them.
+            int asked = 0;
             string Answer(string name, JObject settings)
             {
                 if (name != "preset") return null;
+                Interlocked.Increment(ref asked);
                 Thread.Sleep(slow);
-                return (string)settings["preset"] == "hard" ? @"{ ""set"": { ""lives"": 1, ""time"": 30 } }" : null;
+                return (string)settings["preset"] == "hard" ? @"{ ""set"": { ""lives"": 1 } }" : @"{ ""set"": { ""lives"": 3, ""time"": 60 } }";
             }
-            using (var w = Open(Answer, @"{ ""lives"": 4 }"))
+            using (var w = Open(Answer, @"{ ""lives"": 4, ""time"": 45 }"))
             {
                 w.Go("two");
                 w.Pick("preset", "hard");
-                Assert.True(w.Until(() => w.Box("lives") == "1" && w.Box("time") == "30"));
+                Assert.True(w.Until(() => w.Box("lives") == "1"));
                 w.PageButton();
-                Assert.Equal("easy", w.Picked("preset"));
-                Assert.Equal("4", w.Box("lives"));
+                w.Wait(slow + 300);
+                Assert.Equal("easy 4 45", w.Picked("preset") + " " + w.Box("lives") + " " + w.Box("time"));
+                Assert.Equal(1, asked);
+                Assert.Equal(Text.T("status.clean"), w.Status());
+                // Taken back before the answer is there: it has nothing to go with any more.
+                w.Pick("preset", "hard");
+                w.PageButton();
+                w.Wait(slow + 300);
+                Assert.Equal("easy 4 45", w.Picked("preset") + " " + w.Box("lives") + " " + w.Box("time"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void AResetPageAndWhatItsFieldAskedForAreOneChange()
+        {
+            string Answer(string name, JObject settings)
+            {
+                if (name != "preset") return null;
+                Thread.Sleep(200);
+                return (string)settings["preset"] == "hard" ? @"{ ""set"": { ""lives"": 1, ""time"": 30 } }" : @"{ ""set"": { ""lives"": 5 } }";
+            }
+            using (var w = Open(Answer, @"{ ""preset"": ""hard"", ""lives"": 4, ""time"": 30 }"))
+            {
+                w.Go("two");
+                w.Answering(6 /* Yes */, () => w.Click(w.Button()));
+                Assert.True(w.Until(() => w.Box("lives") == "5"));
+                w.PageButton();
+                w.Wait(500);
+                Assert.Equal("hard 4 30", w.Picked("preset") + " " + w.Box("lives") + " " + w.Box("time"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(150)]
+        public void ASliderOfPresetsThatIsNeverSavedGoesBackWithWhatItSet(int slow)
+        {
+            string Answer(string name, JObject settings)
+            {
+                if (name != "level") return null;
+                Thread.Sleep(slow);
+                return @"{ ""set"": { ""lives"": " + (string)settings["level"] + "0 } }";
+            }
+            using (var w = Open(Answer, more: @", { ""key"": ""level"", ""default"": 1, ""kind"": ""slider"", ""options"": [ ""1"", ""2"", ""3"", ""4"" ], ""transient"": true, ""ask"": true, ""page"": ""two"", ""label"": ""Level"" }"))
+            {
+                string Level() => w.On(() => w.Parts.Sliders["level"].StoredText);
+                w.Go("two");
+                w.Type("time", "61");
+                for (int stop = 1; stop <= 3; stop++)
+                {
+                    int to = stop;
+                    w.On(() => w.Parts.Sliders["level"].Value = to);
+                    Assert.True(w.Until(() => w.Box("lives") == (to + 1) + "0"));
+                }
+                w.PageButton();                                             // dragged over three stops: one change
+                w.Wait(slow + 300);
+                Assert.Equal("1 3 61", Level() + " " + w.Box("lives") + " " + w.Box("time"));
+                w.PageButton();
                 Assert.Equal("60", w.Box("time"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void ASliderThatIsNeverSavedIsNoChangeByItself()
+        {
+            using (var w = Open(more: @", { ""key"": ""level"", ""default"": 1, ""kind"": ""slider"", ""options"": [ ""1"", ""2"" ], ""transient"": true, ""ask"": true, ""page"": ""two"", ""label"": ""Level"" }"))
+            {
+                w.Go("two");
+                w.On(() => w.Parts.Sliders["level"].Value = 1);
+                Assert.Equal(Text.T("tip.resetPage"), w.PageButtonSays());
+                w.Type("lives", "5");
+                w.On(() => w.Parts.Sliders["level"].Value = 0);
+                w.PageButton();
+                Assert.Equal("3", w.Box("lives"));
+                Assert.Equal(Text.T("tip.resetPage"), w.PageButtonSays());
+            }
+        }
+
+        [Fact]
+        public void APanelThatMovesAFieldThatAsksGoesBackWithAllOfIt()
+        {
+            string Answer(string name, JObject settings) =>
+                name == "level" ? @"{ ""set"": { ""lives"": " + ((string)settings["level"] == "1" ? 3 : 1) + " } }"
+                : name == "now" ? @"{ ""set"": { ""level"": " + ((int)settings["time"] >= 60 ? 1 : 2) + " } }" : null;
+            using (var w = Open(Answer, @"{ ""lives"": 9 }", @", { ""key"": ""level"", ""default"": ""1"", ""kind"": ""slider"", ""options"": [ ""1"", ""2"" ], ""ask"": true, ""page"": ""two"", ""label"": ""Level"" },
+                { ""key"": ""now"", ""default"": """", ""kind"": ""action"", ""auto"": true, ""page"": ""two"", ""label"": ""Now"" }"))
+            {
+                w.Go("two");
+                w.Wait(700);
+                w.Type("time", "30");
+                Assert.True(w.Until(() => w.Box("lives") == "1"));
+                w.PageButton();
+                w.Wait(900);                                                // the panel asks again
+                Assert.Equal("1 9 60", w.On(() => w.Parts.Sliders["level"].StoredText) + " " + w.Box("lives") + " " + w.Box("time"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+                Assert.Equal(Text.T("tip.resetPage"), w.PageButtonSays());
+            }
+        }
+
+        [Fact]
+        public void WhatIsSetAgainWhileTheSaveRunsGoesBackToWhatWasSaved()
+        {
+            string Answer(string name, JObject settings)
+            {
+                if (name != "preset") return null;
+                if ((string)settings["preset"] == "easy") Thread.Sleep(500);
+                return @"{ ""set"": { ""lives"": " + ((string)settings["preset"] == "hard" ? 1 : 2) + " } }";
+            }
+            using (var w = Open(Answer, @"{ ""lives"": 4 }"))
+            {
+                w.Check = settings => { Thread.Sleep(1200); return null; };
+                w.Go("two");
+                w.Pick("preset", "hard");
+                Assert.True(w.Until(() => w.Box("lives") == "1"));
+                w.Pick("preset", "easy");                                   // its answer comes while the save is checked
+                w.Save();
+                Assert.True(w.Until(() => w.Box("lives") == "2"));
+                Assert.Equal(Text.T("status.unsaved.one"), w.Status());
+                w.PageButton();
+                Assert.Equal("1", w.Box("lives"));
                 Assert.Equal(Text.T("status.clean"), w.Status());
             }
         }
@@ -393,7 +622,162 @@ namespace UIFramework.Tests
             }
         }
 
+        private const string Notes = @", { ""key"": ""notes"", ""default"": [], ""kind"": ""list"", ""rowsFrom"": ""mode"", ""page"": ""two"", ""label"": ""Notes"", ""columns"": [ { ""key"": ""text"", ""kind"": ""string"" } ] }";
+
+        private static string OfMode(JObject settings) => new JObject { ["rows"] = new JArray(new JObject { ["text"] = "of " + (string)settings["mode"] }) }.ToString();
+
+        [Fact]
+        public void AFieldAListWithUnsavedRowsHoldsBackStaysTheLastChange()
+        {
+            using (var w = Open((name, settings) => name == ProjectRows.RowsRequest + "notes" ? OfMode(settings) : null, more: Notes))
+            {
+                bool Has(string row) => w.Until(() => w.Cells("notes").SequenceEqual(new[] { row }));
+                Assert.True(Has("of a"));
+                w.Type("name", "Bob");
+                w.Pick("mode", "b");
+                Assert.True(Has("of b"));
+                w.Go("two");
+                w.TypeIn("notes", 0, "edited");
+                w.Go("one");
+                w.PageButton();
+                Assert.Equal("b Bob", w.Picked("mode") + " " + w.Box("name"));      // not the change before it
+                Assert.Equal(Text.T("list.rows.saveFirst", "Notes"), w.Status());
+                Assert.Equal(Text.T("tip.undoPage"), w.PageButtonSays());
+                // Once the list is as it was, it goes.
+                w.Go("two");
+                w.PageButton();
+                w.Go("one");
+                w.PageButton();
+                Assert.Equal("a Bob", w.Picked("mode") + " " + w.Box("name"));
+                Assert.True(Has("of a"));
+                w.PageButton();
+                Assert.Equal("Ann", w.Box("name"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+            }
+        }
+
+        [Fact]
+        public void RowsThatComeWhileTheUserTypesAreWhatTheListGoesBackTo()
+        {
+            var late = new ManualResetEventSlim();
+            string Answer(string name, JObject settings)
+            {
+                if (name != ProjectRows.RowsRequest + "notes") return null;
+                late.Wait(10000);
+                return OfMode(settings);
+            }
+            using (var w = Open(Answer, more: Notes))
+            {
+                w.Go("two");
+                w.Press("notes", Text.T("list.add"));
+                w.TypeIn("notes", 0, "mine");
+                late.Set();
+                Assert.True(w.Until(() => w.On(() => w.Parts.Lists["notes"].LoadedRows?.Count == 1)));
+                Assert.Equal(new[] { "mine" }, w.Cells("notes"));
+                w.PageButton();
+                Assert.Equal(new[] { "of a" }, w.Cells("notes"));
+                Assert.Equal(Text.T("status.clean"), w.Status());
+                // And the field that names the rows is free.
+                w.Pick("mode", "b");
+                Assert.True(w.Until(() => w.Cells("notes").SequenceEqual(new[] { "of b" })));
+            }
+        }
+
         // ---- From the number of unsaved changes to the changes ------------------------------------------------
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(0.5)]
+        [InlineData(1.0)]
+        public void OfALongListTheRowComesIntoView(double from)
+        {
+            using (var w = Open(settings: LongList(60)))
+            {
+                ScrollViewer page = w.On(() => PageTabs.ScrollerOf((UIElement)w.Above(w.Parts.Lists["words"]).First(e => e is ScrollViewer)));
+                void Scroll() { w.On(() => page.ScrollToVerticalOffset(page.ScrollableHeight * from)); w.Settle(); }
+                // The one row with a ring, and whether all of it shows.
+                string Pointed() => w.On(() =>
+                {
+                    Grid row = w.Ringed().OfType<Grid>().Single();
+                    double top = row.TranslatePoint(new Point(0, 0), page).Y;
+                    return w.In<TextBox>(row)[0].Text + (top >= 0 && top + row.ActualHeight <= page.ViewportHeight ? "" : " out of view");
+                });
+                w.TypeIn("words", 6, "typed");
+                Scroll();
+                w.Next();
+                Assert.Equal("typed", Pointed());
+                Scroll();
+                w.PageButton();
+                Assert.Equal("word 3", Pointed());
+                // A row taken out: the one that stands there now.
+                w.RemoveRow("words", 4);
+                Scroll();
+                w.Next();
+                Assert.Equal("word 5", Pointed());
+            }
+        }
+
+        [Fact]
+        public void TheRoundStartsAnewOnceAllIsSaved()
+        {
+            using (var w = Open())
+            {
+                w.Go("two");
+                w.Type("lives", "5");
+                w.Type("time", "61");
+                Assert.Equal("lives on two", w.Next());
+                w.Save();
+                w.Type("lives", "6");
+                w.Type("time", "62");
+                Assert.Equal("lives on two", w.Next());
+            }
+        }
+
+        [Fact]
+        public void ANameTakenOutDuringTheRoundSkipsNone()
+        {
+            using (var w = Open(settings: @"{ ""mods"": ""ann"" }"))
+            {
+                w.On(() => w.Parts.Boxes["mods"].Text = "ann,bob,cleo,dan");
+                w.Type("lives", "5");
+                Assert.Equal("chip bob on one", w.Next());
+                Assert.Equal("chip cleo on one", w.Next());
+                w.On(() => w.Parts.Boxes["mods"].Text = "ann,cleo,dan");    // one before it
+                Assert.Equal("chip dan on one", w.Next());
+                Assert.Equal("lives on two", w.Next());
+                w.Go("one");
+                Assert.Equal("chip cleo on one", w.Next());
+                w.On(() => w.Parts.Boxes["mods"].Text = "ann,dan");         // the one itself
+                Assert.Equal("chip dan on one", w.Next());
+                Assert.Equal("lives on two", w.Next());
+            }
+        }
+
+        [Fact]
+        public void AValueWithoutABoxIsPointedAtAsWell()
+        {
+            using (var w = Open())
+            {
+                w.On(() => w.Parts.Boxes["stores"].Text = "steam,gog,other");
+                Assert.Equal(Text.T("status.unsaved.many", 2), w.Status());
+                Assert.Equal("box gog on one", w.Next());
+                Assert.Equal("stores on one", w.Next());
+                Assert.Equal("box gog on one", w.Next());
+            }
+        }
+
+        [Fact]
+        public void TheRingsGoByThemselves()
+        {
+            using (var w = Open())
+            {
+                w.Type("name", "Bob");
+                w.Type("bet", "11");
+                w.Next();
+                Assert.Equal("bet on one", w.Next());                       // the one before is gone at once
+                Assert.True(w.Until(() => w.Blinking().Count == 0));
+            }
+        }
 
         [Fact]
         public void TheNumberOfUnsavedChangesGoesFromOneToTheNextWithoutEnd()
@@ -406,7 +790,8 @@ namespace UIFramework.Tests
                 w.Type("bet", "25");
                 w.Type("name", "Bob");
                 Assert.Equal(Text.T("status.unsaved.many", 4), w.Status());
-                Assert.Equal(Text.T("tip.unsaved"), w.On(() => w.StatusLine().ToolTip as string));
+                // The number in front: in a narrow window the footer cuts it.
+                Assert.Equal(Text.T("status.unsaved.many", 4) + "\n" + Text.T("tip.unsaved"), w.On(() => w.StatusLine().ToolTip as string));
                 for (int round = 0; round < 3; round++)
                 {
                     Assert.Equal("name on one", w.Next());                  // as they stand on the pages, not as they were typed
@@ -517,6 +902,8 @@ namespace UIFramework.Tests
                 Settle();
             }
 
+            public Func<JObject, string> Check;
+            public override string Validate(JObject settings) => Check?.Invoke(settings);
             public override string Test(string name, JObject settings) => _answer?.Invoke(name, settings);
             public override FrameworkElement BuildPage(string pageId, PageContext context)
             {
@@ -531,6 +918,9 @@ namespace UIFramework.Tests
             public T On<T>(Func<T> body) => _probe.Dispatcher.Invoke(body);
             public void On(Action body) => _probe.Dispatcher.Invoke(body);
             public void Settle() => _probe.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            /// <summary>Lets what may still come arrive: nothing tells that nothing will.</summary>
+            public void Wait(int milliseconds) { Thread.Sleep(milliseconds); Settle(); }
+            public void Save() { On(() => Click(All<Button>().First(b => b.Content as string == Text.T("btn.save")))); Settle(); }
 
             public string Box(string key) => On(() => Parts.Boxes[key].Text);
             public void Type(string key, string text) => On(() => Parts.Boxes[key].Text = text);
@@ -538,6 +928,51 @@ namespace UIFramework.Tests
             public void Pick(string key, string value) => On(() => Parts.Combos[key].SelectedItem = Parts.Combos[key].Items.OfType<ComboBoxItem>().First(i => i.Tag?.ToString() == value));
 
             public List<T> All<T>() => All(Window.GetWindow(_probe)).OfType<T>().ToList();
+            public List<T> In<T>(object node) => All(node).OfType<T>().ToList();
+            public IEnumerable<DependencyObject> Above(DependencyObject node)
+            {
+                for (; node != null; node = LogicalTreeHelper.GetParent(node)) yield return node;
+            }
+
+            // ---- A list, typed in as the user does: its cells are counted row by row ----
+
+            /// <summary>Where its cells begin among its boxes: the first is the search.</summary>
+            public int FirstCell(string list) => In<TextBox>(Parts.Lists[list]).FindIndex(box => LogicalTreeHelper.GetParent(box) is Grid row && row.Children.OfType<Button>().Any());
+            public string[] Cells(string list) => On(() => In<TextBox>(Parts.Lists[list]).Skip(FirstCell(list)).Select(box => box.Text).ToArray());
+            public void TypeIn(string list, int cell, params string[] typed)
+            {
+                TextBox box = On(() => In<TextBox>(Parts.Lists[list])[FirstCell(list) + cell]);
+                foreach (string text in typed) On(() => box.Text = text);
+                Settle();
+            }
+            public void Press(string list, string button) { On(() => Click(In<Button>(Parts.Lists[list]).First(b => b.Content as string == button))); Settle(); }
+            public void RemoveRow(string list, int row) { On(() => Click(In<Button>(Parts.Lists[list]).Where(b => b.ToolTip as string == Text.T("list.removeRow")).ElementAt(row))); Settle(); }
+
+            /// <summary>Types into a cell of a table and leaves the keyboard in it.</summary>
+            public void TypeInTable(string list, int row, int column, string text)
+            {
+                DataGrid grid = On(() => In<DataGrid>(Parts.Lists[list]).Single());
+                On(() => grid.ScrollIntoView(grid.Items[row]));
+                Settle();
+                On(() =>
+                {
+                    grid.CurrentCell = new DataGridCellInfo(grid.Items[row], grid.Columns[column]);
+                    grid.Focus();
+                    grid.BeginEdit();
+                });
+                Settle();
+                On(() => ((TextBox)grid.Columns[column].GetCellContent(grid.Items[row])).Text = text);
+            }
+
+            /// <summary>The row of a table with a ring around it, by its question; it has to be in view.</summary>
+            public string RowInTable(string list) => On(() =>
+            {
+                DataGrid grid = In<DataGrid>(Parts.Lists[list]).Single();
+                DataGridRow row = Enumerable.Range(0, grid.Items.Count).Select(i => (DataGridRow)grid.ItemContainerGenerator.ContainerFromIndex(i)).Single(r => r != null && Rings(r));
+                double top = row.TranslatePoint(new Point(0, 0), grid).Y;
+                Assert.InRange(top, 0, grid.ActualHeight - row.ActualHeight);
+                return ((TextBlock)grid.Columns[1].GetCellContent(row)).Text;
+            });
             private static IEnumerable<object> All(object node)
             {
                 yield return node;
@@ -588,13 +1023,14 @@ namespace UIFramework.Tests
                 On(() => link.RaiseEvent(new RoutedEventArgs(Hyperlink.ClickEvent, link)));
                 Settle();
                 string page = On(() => _context.Spec.Pages.Single(p => p.Title == All<TextBlock>().First(t => t.FontSize == 15 && t.FontWeight == FontWeights.SemiBold && _context.Spec.Pages.Any(q => q.Title == t.Text)).Text).Id);
-                return Blinking().Single() + " on " + page;
+                return string.Join("+", Blinking()) + " on " + page;
             }
 
+            private static bool Rings(FrameworkElement e) => AdornerLayer.GetAdornerLayer(e)?.GetAdorners(e)?.Any(a => a.GetType().Name == "Ring") == true;
+            public List<FrameworkElement> Ringed() => All<FrameworkElement>().Where(Rings).ToList();
+
             /// <summary>What has a ring around it right now: a field by its key, a box or a name of one for itself.</summary>
-            public List<string> Blinking() => On(() => All<FrameworkElement>()
-                .Where(e => AdornerLayer.GetAdornerLayer(e)?.GetAdorners(e)?.Any(a => a.GetType().Name == "Ring") == true)
-                .Select(e =>
+            public List<string> Blinking() => On(() => Ringed().Select(e =>
                 {
                     Assert.True(e.IsVisible, "what blinks does not show");
                     return e is CheckBox box && box.Tag is string value ? "box " + value

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -41,7 +42,8 @@ internal sealed class Pointer
         }
     }
 
-    /// <summary>The ring around one element, a little wider than it. The mouse goes through it.</summary>
+    /// <summary>The ring around one element, a little wider than it; within a table's row, which has no room around it. The
+    /// mouse goes through it.</summary>
     internal sealed class Ring : Adorner
     {
         internal Ring(UIElement element) : base(element)
@@ -52,7 +54,13 @@ internal sealed class Pointer
         protected override void OnRender(DrawingContext dc)
         {
             var around = new Rect(AdornedElement.RenderSize);
-            around.Inflate(5, 4);
+            // Hidden while it blinks.
+            if (around.Width == 0 || around.Height == 0)
+                return;
+            if (AdornedElement is DataGridRow)
+                around.Inflate(-2, -2);
+            else
+                around.Inflate(5, 4);
             dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(28, Theme.Accent.R, Theme.Accent.G, Theme.Accent.B)),
                 new Pen(new SolidColorBrush(Theme.Accent), 2), around, 7, 7);
         }

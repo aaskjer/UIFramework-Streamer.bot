@@ -438,22 +438,25 @@ public static class FieldBinding
     }
 
     /// <summary>What a control holds, as text, for the change count; null for furniture and transient fields.</summary>
-    public static string ControlValue(object node)
+    public static string ControlValue(object node) => ControlValue(node, false);
+
+    /// <summary>The same, of a transient field as well where asked for.</summary>
+    internal static string ControlValue(object node, bool transientToo)
     {
-        if (node is CheckBox chk && chk.Tag is FieldTag ct)
-            return ct.Transient ? null : (chk.IsChecked ?? false).ToString();
-        if (node is TextBox txt && txt.Tag is FieldTag tt)
-            return tt.Transient ? null : txt.Text ?? "";
-        if (node is ComboBox cmb && cmb.Tag is FieldTag mt)
-            return mt.Transient ? null : cmb.SelectedItem is ComboBoxItem item && item.Tag != null ? ComboText(item) : "";
-        if (node is ListEditor list && list.Tag is FieldTag lt)
-            return lt.Transient ? null : list.Serialized;
-        if (node is OptionSlider slider && slider.Tag is FieldTag st)
-            return st.Transient ? null : slider.StoredText;
-        return null;
+        if (node is not FrameworkElement { Tag: FieldTag tag } || (tag.Transient && !transientToo))
+            return null;
+        if (node is CheckBox chk)
+            return (chk.IsChecked ?? false).ToString();
+        if (node is TextBox txt)
+            return txt.Text ?? "";
+        if (node is ComboBox cmb)
+            return cmb.SelectedItem is ComboBoxItem item && item.Tag != null ? ComboText(item) : "";
+        if (node is ListEditor list)
+            return list.Serialized;
+        return node is OptionSlider slider ? slider.StoredText : null;
     }
 
-    /// <summary>Gives a control back what <see cref="ControlValue"/> said it held. One that cannot take it (an option the
+    /// <summary>Gives a control back what <see cref="ControlValue(object)"/> said it held. One that cannot take it (an option the
     /// dropdown no longer has) keeps what it shows.</summary>
     internal static void Put(FrameworkElement control, string value)
     {
@@ -463,14 +466,17 @@ public static class FieldBinding
             txt.Text = value;
         else if (control is ComboBox cmb)
         {
-            if (cmb.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.Tag != null && ComboText(item) == value) is ComboBoxItem had)
+            // The project may have named its options anew meanwhile, in another case.
+            var options = cmb.Items.OfType<ComboBoxItem>().Where(item => item.Tag != null).ToList();
+            if ((options.FirstOrDefault(item => ComboText(item) == value)
+                ?? options.FirstOrDefault(item => string.Equals(ComboText(item), value, StringComparison.OrdinalIgnoreCase))) is ComboBoxItem had)
                 cmb.SelectedItem = had;
             // Nothing was picked.
             else if (value.Length == 0)
                 cmb.SelectedItem = null;
         }
         else if (control is ListEditor list)
-            list.Set((JArray)JsonText.Parse(value));
+            list.PutBack((JArray)JsonText.Parse(value));
         else if (control is OptionSlider slider)
             slider.PutBack(value);
     }
@@ -573,7 +579,7 @@ public static class FieldBinding
         return keys;
     }
 
-    /// <summary>Notes what each tagged control under the root holds (<see cref="ControlValue"/>): the baseline
+    /// <summary>Notes what each tagged control under the root holds (<see cref="ControlValue(object)"/>): the baseline
     /// <see cref="CountChanged"/> counts against.</summary>
     public static void Snapshot(UIElement root, Dictionary<object, string> into)
     {

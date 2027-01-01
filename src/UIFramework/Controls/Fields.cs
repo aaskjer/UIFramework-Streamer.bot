@@ -1224,26 +1224,26 @@ public sealed class Fields
     }
 
     /// <summary>What shows on the page that a field holds <paramref name="now"/> and no longer <paramref name="was"/>, each
-    /// with its place in the field: of a multi field every box ticked or cleared, of a list of names every name added. A
-    /// name taken out has left nothing to point at: the whole field stands for it, as for a field of any other
-    /// kind.</summary>
-    internal static List<(int Place, FrameworkElement Shown)> ChangedParts(FrameworkElement field, string was, string now)
+    /// with its place in the field and its value: of a multi field every box ticked or cleared, of a list of names every
+    /// name added. A name taken out has left nothing to point at: the whole field stands for it, without a value, as for a
+    /// field of any other kind.</summary>
+    internal static List<(int Place, string Value, FrameworkElement Shown)> ChangedParts(FrameworkElement field, string was, string now)
     {
         var tag = FieldTag.Of(field.Tag);
         if (tag == null || (tag.Choices == null && !tag.Names) || field.Parent is not Panel around || around.Children.OfType<WrapPanel>().FirstOrDefault() is not WrapPanel wrap)
-            return [(0, field)];
+            return [(0, null, field)];
         List<string> gone = FieldBinding.MultiValues(tag.Choices, was), added = FieldBinding.MultiValues(tag.Choices, now);
         var kept = gone.Intersect(added, StringComparer.OrdinalIgnoreCase).ToList();
         gone.RemoveAll(value => ContainsName(kept, value));
         added.RemoveAll(value => ContainsName(kept, value));
         // The chips stand in the order of the names, each box has its value.
         List<string> names = tag.Names ? SplitNames(now) : wrap.Children.OfType<CheckBox>().Select(box => (string)box.Tag).ToList();
-        var parts = new List<(int Place, FrameworkElement Shown)>();
+        var parts = new List<(int Place, string Value, FrameworkElement Shown)>();
         for (int i = 0; i < names.Count && i < wrap.Children.Count; i++)
             if (ContainsName(added, names[i]) || ContainsName(gone, names[i]))
-                parts.Add((i, (FrameworkElement)wrap.Children[i]));
-        if (parts.Count == 0 || gone.Any(value => !ContainsName(names, value)))
-            parts.Add((names.Count, field));
+                parts.Add((i, names[i], (FrameworkElement)wrap.Children[i]));
+        if (parts.Count == 0 || gone.Concat(added).Any(value => !ContainsName(names, value)))
+            parts.Add((names.Count, null, field));
         return parts;
     }
 

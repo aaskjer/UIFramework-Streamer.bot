@@ -40,6 +40,9 @@ public sealed class ListTable
     private bool _loading;
     private Func<JObject, bool> _rowFilter;
 
+    /// <summary>The cell the last change was typed in (<see cref="ListEditor.TypedIn"/>).</summary>
+    internal (object Row, string Column) TypedIn { get; private set; }
+
     /// <summary>The table with its search box and buttons, to put on the page.</summary>
     public readonly FrameworkElement Element;
 
@@ -55,8 +58,8 @@ public sealed class ListTable
         /// <summary>The list's filter does not show it.</summary>
         public bool Out;
         private readonly List<SettingColumn> _columns;
-        private readonly Action _changed;
-        public Record(JObject data, List<SettingColumn> columns, Action changed)
+        private readonly Action<Record, string> _changed;
+        public Record(JObject data, List<SettingColumn> columns, Action<Record, string> changed)
         {
             Data = data;
             _columns = columns;
@@ -96,7 +99,7 @@ public sealed class ListTable
                     return;
                 Data[key] = typed;
                 Refresh();
-                _changed();
+                _changed(this, key);
             }
         }
 
@@ -458,12 +461,41 @@ public sealed class ListTable
                 Add((JObject)item.DeepClone(), true);
         Renumber();
         _loading = false;
+        TypedIn = default;
     }
 
-    private Record Add(JObject data, bool loaded)
+    /// <summary>The rows as in <paramref name="value"/>, only those that differ replaced, dropping the edit of a cell. Not a
+    /// change the user made, as with <see cref="Set"/>.</summary>
+    internal void PutBack(JArray value)
     {
-        var record = new Record(data, _columns, Changed) { Out = loaded && _rowFilter != null && !_rowFilter(data) };
-        _records.Add(record);
+        _loading = true;
+        CancelEdit();
+        (int at, int gone, List<JObject> come) = ListEditor.Difference(_records.Select(r => Counts(r) ? r.Data : null).ToList(), value);
+        for (; gone > 0; gone--)
+            _records.RemoveAt(at);
+        foreach (JObject item in come)
+            Add((JObject)item.DeepClone(), true, at++);
+        Renumber();
+        _loading = false;
+        TypedIn = default;
+    }
+
+    /// <summary>Scrolls to a row, by its place among those that count, and returns it as it is shown; null when the filter
+    /// or the search leaves it out.</summary>
+    internal FrameworkElement Show(int at)
+    {
+        Record record = _records.Where(Counts).ElementAt(at);
+        if (!_view.Contains(record))
+            return null;
+        _grid.ScrollIntoView(record);
+        _grid.UpdateLayout();
+        return _grid.ItemContainerGenerator.ContainerFromItem(record) as FrameworkElement;
+    }
+
+    private Record Add(JObject data, bool loaded, int at = -1)
+    {
+        var record = new Record(data, _columns, (row, column) => Changed((row, column))) { Out = loaded && _rowFilter != null && !_rowFilter(data) };
+        _records.Insert(at < 0 ? _records.Count : at, record);
         return record;
     }
 
@@ -533,10 +565,11 @@ public sealed class ListTable
         _empty.Visibility = _empty.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void Changed()
+    private void Changed((object Row, string Column) typed = default)
     {
         if (_loading)
             return;
+        TypedIn = typed;
         Count();
         _notify();
     }
