@@ -1,13 +1,13 @@
 {
-  "version": "3.10.0",
-  "url": "https://github.com/aaskjer/UIFramework-Streamer.bot/releases/download/v3.10.0/UIFramework.dll",
-  "sha256": "19212a3af669074f7dc31c8c23703b7dd7797f9db9261f271a695d075463d96e",
+  "version": "4.0.0",
+  "url": "https://github.com/aaskjer/UIFramework-Streamer.bot/releases/download/v4.0.0/UIFramework.dll",
+  "sha256": "e0b1fc852f3c7d277893bc26ab6140d68f1b1412f5602e0f063173fb5cfb36c3",
   "minHostStub": "0.1.0",
-  "prerelease": true,
+  "prerelease": false,
   "stable": {
-    "version": "3.5.0",
-    "url": "https://github.com/aaskjer/UIFramework-Streamer.bot/releases/download/v3.5.0/UIFramework.dll",
-    "sha256": "c0dd6c00597b96f14f9a431a6aad46f6a4f6d6a16196fb9ebd2b655b616f5d89",
+    "version": "4.0.0",
+    "url": "https://github.com/aaskjer/UIFramework-Streamer.bot/releases/download/v4.0.0/UIFramework.dll",
+    "sha256": "e0b1fc852f3c7d277893bc26ab6140d68f1b1412f5602e0f063173fb5cfb36c3",
     "minHostStub": "0.1.0"
   },
   "note": "Read by the loader in every host's settings action. Written by .github/workflows/release.yml on a tag vX.Y.Z."
