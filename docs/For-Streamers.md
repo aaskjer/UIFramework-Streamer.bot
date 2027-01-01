@@ -77,7 +77,7 @@ An extension can lock its window; then there is no pen, and no export and import
 | The same, and *ran but did not answer with its settings* | The extension's code did not compile, or its sub-action is off. Import it again; if that does not help, report it to the extension's maker, with the lines from Streamer.bot's *Log* tab. |
 | *The download failed* | The dialog says why. Try again in a moment, or put the DLL into the folder that opens. |
 | UIFramework *needs a newer settings action* | The extension is older than the UIFramework on your PC. Update the extension. |
-| Nothing at all | The settings action did not run. Look at its trigger and at Streamer.bot's *Log* tab. |
+| Nothing at all | The settings action did not run. Look at its trigger and at Streamer.bot's *logs* folder. |
 
 Trouble with what an extension does goes to its maker; the About page has the link. Trouble with the window itself goes
 into an [issue](https://github.com/aaskjer/UIFramework-Streamer.bot/issues) here, with the UIFramework version the log
