@@ -31,8 +31,59 @@ dotnet build UIFramework.slnx
 dotnet test
 ```
 
-`src/UIFramework.Preview/bin/Debug/net48/UIFramework.Preview.exe` opens a sample window without Streamer.bot; the
-Development section of the [README](README.md) lists its switches and what lives in which folder.
+## The preview
+
+`src/UIFramework.Preview/bin/Debug/net48/UIFramework.Preview.exe` opens a sample window without Streamer.bot, or with
+`-schema hosts/<name>/schema.json` the window a project declares. `-theme dark` or `light` sets the theme, and
+`-customize` opens the window in the customise mode. `-shots <folder>` renders every page to PNG,
+`-windowshots <folder>` the whole window per page at the page's full height (`-pages`, `-names`), each tab of a page
+with tabs under its own name (`broadcaster-online.png`); `-settle 3000`
+waits that long for emote pictures, and `-pick 1` picks the first row of every grid. With `-windowshots`, `-tour`
+photographs every stop of the tour, `-problems` the panel behind the red **i** and `-search <text>` the search bar.
+
+## What is where
+
+```
+src/UIFramework           the DLL (.NET Framework 4.8, WPF)
+src/UIFramework.Tests     xUnit; HostBlock/ stands in for Streamer.bot, so stub/HostSchema.cs and stub/Stub.cs
+                          compile into the tests
+src/UIFramework.Preview   opens the window without Streamer.bot
+stub/                     Stub.cs, the generic settings action (loader + bridge); HostSchema.cs, the host block a
+                          project pastes in; HostReader.cs, what the other actions of a project with several carry
+                          instead, to read the settings
+examples/DemoGame/        the smallest game with a window: DemoGame.cs, DemoGame.sb (the import), schema.json,
+                          a README
+examples/Tabs/            a window with tabs and preview buttons, as its host block writes it (schema.json)
+hosts/<name>/             for each of the eight games: schema.json, what it answers, with the window (read by the
+                          tests and the screenshots), and HostBlock.cs, the game's table and window in the current host
+                          block, without the block's comments (a game takes it over with its next release);
+                          hosts/gamecheck, hosts/obsnotes and hosts/suto have the schema.json alone
+conventions/              keys.json, lang/<code>.json and emotes/, embedded into the DLL
+assets/logo/              the logo, the wordmark and the mark in several sizes (its README says which file is for
+                          what); the two logo PNGs are embedded into the DLL for the About page
+tools/                    update-host-block.ps1     refresh the block in a project's action, keeping its table
+                                                    (-Reader: the host reader of an action that only reads;
+                                                    -NoComments: without the template's comments)
+                          strip-comments.ps1        C# without its comments: the settings action for a project
+                          copy-host-block.ps1       a game's block into its other action and into hosts/<name>/
+                          check-stub.ps1            compile the stub and the demo the Streamer.bot way; needs a
+                                                    Streamer.bot install (-StreamerBotPath) and the RoslynHost a
+                                                    game project builds (-RoslynHostTools)
+                          build-import.ps1          keep an export's code on the files
+                          conventions-doc.ps1       the tables in docs/Conventions.md
+                          update-twitch-emotes.ps1  Twitch's global emotes for conventions/emotes
+                          docs-shots.ps1            the screenshots in docs/images, rendered again
+                          count-community.ps1       the number on the README's community extensions badge
+lib/v3/latest.json        what the loader reads: version, download url, sha256 and minHostStub, the oldest
+                          settings action the release works with (lib/v1, lib/v2: the lines before 3.0.0)
+docs/                     For-Streamers, Getting-Started, Customize, Schema, Conventions, Loader; images/ the
+                          screenshots
+.github/workflows/        ci.yml (build, tests, docs/Conventions.md, the host blocks and the demo's import checked on
+                          every push to main and every pull request),
+                          release.yml (a tag vX.Y.Z publishes the release and writes latest.json),
+                          community.yml (counts the community extensions for the badge once a week)
+.github/ISSUE_TEMPLATE/   translation.yml, the "Fix a translation" form
+```
 
 ## Code style
 
@@ -78,6 +129,11 @@ Versions, the sections in [CHANGELOG.md](CHANGELOG.md) and the tags are the main
 `<Version>` in `UIFramework.csproj`, the changelog and `lib/v*/latest.json` alone; the release workflow writes the
 last one. Say in the pull request what a user of the window or of the host block will notice, so that it can go
 into the changelog.
+
+A tag `vX.Y.Z` with its section in [CHANGELOG.md](CHANGELOG.md) publishes the DLL and updates the `latest.json`
+the settings actions read: `lib/v1/` for 1.x.y, `lib/v2/` for 2.x.y, `lib/v3/` for everything from 3.0.0 on, where
+a release's `minHostStub` says which settings action may take it. Only a round version (`3.0.0`) is published as a
+stable release, every other one as a pre-release; the maintainer can mark one stable afterwards, as 3.5.0 was.
 
 ## Licence
 

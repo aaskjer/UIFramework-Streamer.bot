@@ -28,8 +28,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/aaskjer/UIFramework-Streamer.bot/releases"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/aaskjer/UIFramework-Streamer.bot/releases"><b>Releases</b></a> &nbsp;·&nbsp;
+  <a href="docs/For-Streamers.md"><b>For Streamers</b></a> &nbsp;·&nbsp;
   <a href="docs/Getting-Started.md"><b>Getting Started</b></a> &nbsp;·&nbsp;
+  <a href="docs/Customize.md"><b>Customize</b></a> &nbsp;·&nbsp;
   <a href="docs/Schema.md"><b>Schema</b></a> &nbsp;·&nbsp;
   <a href="docs/Conventions.md"><b>Conventions</b></a> &nbsp;·&nbsp;
   <a href="examples/DemoGame"><b>Demo Game</b></a> &nbsp;·&nbsp;
@@ -51,6 +53,12 @@ one look for every project that uses it, and pages built from data the project d
 its settings in a table, one line each; the framework draws the window, checks what is typed, saves the file and
 asks your action whenever a button needs an answer. Nothing to install: the settings action downloads the DLL on
 first use, checked against its published SHA-256, and offers new releases when the window opens.
+
+| You want to | Start here |
+|---|---|
+| use an extension that opens its settings in this window | [For streamers](docs/For-Streamers.md): the download it asks for, updates, what you can turn off |
+| give your own extension such a window | [Getting started](docs/Getting-Started.md): a demo to paste in, then your own project |
+| correct a text, report a bug or change UIFramework | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## ✨ Highlights
 
@@ -124,22 +132,24 @@ do not count.
 
 ## 🚀 Use it in your own project
 
-Two files and nothing to install. [docs/Getting-Started.md](docs/Getting-Started.md) sets up the demo game step
-by step, each step with the ready file to paste, then shows how to make it your own;
-[examples/DemoGame](examples/DemoGame) is the result.
+1. **Try the demo.** [Getting started](docs/Getting-Started.md) puts a small dice game with a settings window into your
+   Streamer.bot. It is two files to paste, with nothing to change in them; [examples/DemoGame](examples/DemoGame) has
+   it as an import too.
+2. **Make it your own.** Your settings go into a table, one line each, with your window declared above it. The window
+   then opens with pages, validation, a customise mode, export/import and self-updates.
+   [Make it your own](docs/Getting-Started.md#make-it-your-own) goes through what to change.
+3. **Share it.** [Before you share it](docs/Getting-Started.md#before-you-share-it) lists what an export needs to work
+   on other PCs.
 
-1. Paste the host block from `stub/HostSchema.cs` into your extension's action, right below its usings (it needs
-   none of its own), and fill in its table (one line per setting) and its window (title, pages, help).
-2. Call `UiHost.Handle(args, CPH, ...)` first thing in `Execute()`; it answers the settings window.
-3. Make a second action from `stub/Stub.cs`, put the first action's name into `GameActionName` (and its id into
-   `GameActionId`, so a rename does not lose it) and give it a
-   trigger. The window opens with pages, validation, a customise mode, export/import and self-updates.
+For a project you already have, the host block from `stub/HostSchema.cs` goes into its action, right below the usings,
+and `UiHost.Handle(args, CPH, ...)` becomes the first call in `Execute()`. `stub/Stub.cs` is the second action, which
+opens the window: put the first one's name into `GameActionName`.
+[The steps](docs/Getting-Started.md#a-project-you-already-have) are in Getting started as well.
 
-[docs/Getting-Started.md](docs/Getting-Started.md#what-your-users-get-on-their-machine) also says what your users
-get on their machine: the first download, the update question and how to turn it off.
 [docs/Schema.md](docs/Schema.md) lists every kind of setting and every part of the window declaration,
-[docs/Loader.md](docs/Loader.md) how the stub fetches and updates the DLL, [docs/Customize.md](docs/Customize.md)
-what users can change, [docs/Conventions.md](docs/Conventions.md) the keys and texts every window knows.
+[docs/Loader.md](docs/Loader.md) how the settings action fetches and updates the DLL,
+[docs/Customize.md](docs/Customize.md) what users can change, [docs/Conventions.md](docs/Conventions.md) the keys and
+texts every window knows.
 
 ## 🧩 How it fits together
 
@@ -153,64 +163,9 @@ what users can change, [docs/Conventions.md](docs/Conventions.md) the keys and t
 
 ## 🛠️ Development
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says where fixes, translations and ideas go and what a pull request has to
-pass; a security problem goes through [SECURITY.md](SECURITY.md).
-
-`dotnet build UIFramework.slnx` builds the DLL, the tests and the preview; `dotnet test` runs the tests. CI builds
-with the .NET SDK 10.0.x.
-`src/UIFramework.Preview/bin/Debug/net48/UIFramework.Preview.exe` opens a Blackjack-shaped sample window, or with
-`-schema hosts/<game>/schema.json` the window a game declares. `-theme dark` or `light` sets the theme, and
-`-customize` opens the window in the customise mode. `-shots <folder>` renders every page to PNG,
-`-windowshots <folder>` the whole window per page at the page's full height (`-pages`, `-names`), each tab of a page
-with tabs under its own name (`broadcaster-online.png`); `-settle 3000`
-waits that long for emote pictures, and `-pick 1` picks the first row of every grid. With `-windowshots`, `-tour`
-photographs every stop of the tour, `-problems` the panel behind the red **i** and `-search <text>` the search bar.
-
-A tag `vX.Y.Z` with its section in [CHANGELOG.md](CHANGELOG.md) publishes the DLL and updates the `latest.json`
-the settings actions read: `lib/v1/` for 1.x.y, `lib/v2/` for 2.x.y, `lib/v3/` for everything from 3.0.0 on, where
-a release's `minHostStub` says which settings action may take it. Only a round version (`3.0.0`) is published as a
-stable release, every other one as a pre-release; the maintainer can mark one stable afterwards, as 3.5.0 was.
-
-```
-src/UIFramework           the DLL (.NET Framework 4.8, WPF)
-src/UIFramework.Tests     xUnit; HostBlock/ stands in for Streamer.bot, so stub/HostSchema.cs and stub/Stub.cs
-                          compile into the tests
-src/UIFramework.Preview   opens the window without Streamer.bot
-stub/                     Stub.cs, the generic settings action (loader + bridge); HostSchema.cs, the host block a
-                          project pastes in; HostReader.cs, what the other actions of a project with several carry
-                          instead, to read the settings
-examples/DemoGame/        the smallest game with a window: DemoGame.cs, DemoGame.sb (the import), schema.json,
-                          a README
-examples/Tabs/            a window with tabs and preview buttons, as its host block writes it (schema.json)
-hosts/<name>/             for each of the eight games: schema.json, what it answers, with the window (read by the
-                          tests and the screenshots), and HostBlock.cs, the game's table and window in the current host
-                          block, without the block's comments (a game takes it over with its next release);
-                          hosts/gamecheck, hosts/obsnotes and hosts/suto have the schema.json alone
-conventions/              keys.json, lang/<code>.json and emotes/, embedded into the DLL
-assets/logo/              the logo, the wordmark and the mark in several sizes (its README says which file is for
-                          what); the two logo PNGs are embedded into the DLL for the About page
-tools/                    update-host-block.ps1     refresh the block in a project's action, keeping its table
-                                                    (-Reader: the host reader of an action that only reads;
-                                                    -NoComments: without the template's comments)
-                          strip-comments.ps1        C# without its comments: the settings action for a project
-                          copy-host-block.ps1       a game's block into its other action and into hosts/<name>/
-                          check-stub.ps1            compile the stub and the demo the Streamer.bot way; needs a
-                                                    Streamer.bot install (-StreamerBotPath) and the RoslynHost a
-                                                    game project builds (-RoslynHostTools)
-                          build-import.ps1          keep an export's code on the files
-                          conventions-doc.ps1       the tables in docs/Conventions.md
-                          update-twitch-emotes.ps1  Twitch's global emotes for conventions/emotes
-                          docs-shots.ps1            the screenshots in docs/images, rendered again
-                          count-community.ps1       the number on the README's community extensions badge
-lib/v3/latest.json        what the loader reads: version, download url, sha256 and minHostStub, the oldest
-                          settings action the release works with (lib/v1, lib/v2: the lines before 3.0.0)
-docs/                     Getting-Started, Schema, Conventions, Loader, Customize; images/ the screenshots
-.github/workflows/        ci.yml (build, tests, docs/Conventions.md, the host blocks and the demo's import checked on
-                          every push to main and every pull request),
-                          release.yml (a tag vX.Y.Z publishes the release and writes latest.json),
-                          community.yml (counts the community extensions for the badge once a week)
-.github/ISSUE_TEMPLATE/   translation.yml, the "Fix a translation" form
-```
+[CONTRIBUTING.md](CONTRIBUTING.md) says where fixes, translations and ideas go, how to build and preview the window,
+what lives in which folder, what a pull request has to pass and how a release is made. A security problem goes through
+[SECURITY.md](SECURITY.md).
 
 ---
 

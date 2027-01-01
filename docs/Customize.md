@@ -15,6 +15,28 @@ fields and the window's size and place stay the user's.
 <p align="center"><img src="images/customize-dark.png" width="420" alt="Blackjack's Table page in the customise mode"></p>
 <p align="center"><sub>The customise mode: every section in a frame, a handle on every field, the bar with accent colour, language, the window's size and the layout buttons.</sub></p>
 
+## At a glance
+
+Click the pen at the bottom left, then:
+
+| To | Do this |
+|----|---------|
+| move a field or a section | Drag it by its handle `⋮⋮`. Dropped on a page in the list at the left, it moves to that page. |
+| put two side by side | Drop one on the left or right edge of the other. |
+| swap two | Drop one on the other with Ctrl held. |
+| rename a field, a section or a page | Double-click it, or press F2. |
+| hide a field or a page, or show it again | Right-click it, *Hide* or *Show*. In the mode, hidden things stay in view, half-transparent. |
+| sort the pages | Drag them in the list at the left. |
+| give a page another icon | Right-click it, *Change icon*. |
+| keep a section at the top or the bottom of its page | Right-click its heading, *Pin to the top* or *Pin to the bottom*. |
+| read the help without pointing at a field | Turn on *Help under fields* in the bar at the top. |
+| change the colour, the language or the window's size | They are in the same bar. |
+| take back the last change | Ctrl+Z, or the arrow in the bar. |
+| go back to how it came | *Reset layout* in the bar; for one thing alone, right-click it, *Reset this field*, *section* or *page*. |
+| finish | *Done*. |
+
+The rest of this page has every detail: what goes where, and what the files hold.
+
 ## In the mode
 
 - **Fields** have a handle `⋮⋮`. The page shows them as the window places them, side by side where they share a
