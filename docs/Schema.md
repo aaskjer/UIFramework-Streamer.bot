@@ -789,6 +789,11 @@ look again every 40 ms, five times at most; still missing, read the `.bak`. A fi
 same way. Never write a fresh default file in its place: the window's next save keeps that as the `.bak`, and the
 backup of the user's list is gone.
 
+**Writing it while the window saves:** with `rowKey`, a row your project writes between the window's read and its swap
+stays (from 3.11.0). The window compares the file once more before the swap and merges again when it has changed; a file
+that changes on all five tries is left as it is, and the window says that it could not save. From that look to the swap
+the file cannot be written into. A write that fails then is tried again as a read is.
+
 ## Update notice
 
 Streamers who do not open the settings every day still hear of updates: once per Streamer.bot start, one notice

@@ -81,8 +81,8 @@ namespace UIFramework.Tests
 
             // The project has the file open while the window swaps its new one in, so the swap fails. The window has
             // read the file by then; before it tries again, the project lets go and writes a row a chat command added.
-            // That happens in the pause between the tries, not on a thread of its own: timed against the pause, the
-            // row could land between the next try's read and its swap, and be written over.
+            // That happens in the pause between the tries, not on a thread of its own, so every run is the same. A row
+            // written between a try's read and its swap: ListSaveGapTests.
             var holder = new FileStream(listPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             bool projectWrote = false;
             Action<string> beforeRetry = SettingsStore.BeforeRetry;
