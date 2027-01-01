@@ -518,6 +518,9 @@ namespace UIFramework.Tests
                 {
                     w.On(() => w.Show("Status"));
                     Assert.True(Until(() => w.On(() => w.Shows("Action id")), 5000));
+                    // Laid out as well: an answer that comes at once is there before the page is drawn, and a button that
+                    // is not on the screen yet has nowhere to open its word.
+                    w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                     var copy = w.On(() => w.Buttons().Single(b => b.ToolTip as string == Text.T("panel.copy")));
                     w.On(() => copy.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, copy)));
                     Assert.Equal(new[] { "4f1c-22aa" }, copied);

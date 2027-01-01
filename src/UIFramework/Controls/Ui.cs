@@ -983,10 +983,12 @@ public static class Ui
     private static TextBlock WithHelpText(TextBlock block, string text)
     {
         if (PlaceholderInText.IsMatch(text ?? ""))
+        {
             AddHelpText(block.Inlines, text);
+            NameCoded(block);
+        }
         else
             block.Text = text;
-        NameCoded(block);
         return block;
     }
 
@@ -1050,15 +1052,17 @@ public static class Ui
         {
             block.Inlines.Clear();
             AddCoded(block.Inlines, text, plain => new Run(plain));
+            NameCoded(block);
         }
         else
+        {
             block.Text = text;
-        NameCoded(block);
+            block.ClearValue(AutomationProperties.NameProperty);
+        }
         return block;
     }
 
-    /// <summary>Names a block with code in it as it reads, without the characters that hold the code together; takes the
-    /// name back from one without.</summary>
+    /// <summary>Names a block with code in it as it reads, without the characters that hold the code together.</summary>
     internal static void NameCoded(TextBlock block)
     {
         bool coded = false;
@@ -1074,8 +1078,6 @@ public static class Ui
         string said = Said(block.Inlines);
         if (coded)
             AutomationProperties.SetName(block, said);
-        else
-            block.ClearValue(AutomationProperties.NameProperty);
     }
 
     /// <summary>A dropdown's look in the theme's colours: a flat box with a chevron, its entries in a popup under
