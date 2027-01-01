@@ -1,8 +1,9 @@
 # Keeps a Streamer.bot export (.sb) on the current scripts: every Execute Code sub-action of a named action gets
 # the file named for it (UTF-8 without BOM, CRLF, the way an export holds a script), and the export's meta version
-# follows CurrentVersion in the game's file. Everything else stays as Streamer.bot wrote it: actions, triggers,
-# commands, ids, references. A new action, trigger or command is made in Streamer.bot and exported again; that
-# export becomes the new template.
+# follows CurrentVersion in the game's file. References to Windows' own DLLs get their full path, so the import
+# compiles wherever Streamer.bot is installed. Everything else stays as Streamer.bot wrote it: actions, triggers,
+# commands, ids. A new action, trigger or command is made in Streamer.bot and exported again; that export becomes
+# the new template.
 #
 # Without parameters it keeps examples\DemoGame\DemoGame.sb on DemoGame.cs and stub\Stub.cs; a project of your own
 # names its export and its map:
@@ -130,6 +131,18 @@ if ($VersionFrom) {
             $changes += "  ver  meta $($meta.Groups[2].Value) -> $wantMeta"
         }
     } else { Write-Host "  note no CurrentVersion in $(Split-Path -Leaf $VersionFrom); the export's version stays" -ForegroundColor DarkYellow }
+}
+
+# 3. The references. Streamer.bot 1.0.7 exports Windows' DLLs relative to its own folder (..\Windows\Microsoft.NET\...),
+# and the importing one counts from its own folder, which leads nowhere on most PCs. A reference it does not find is
+# dropped, and the action fails to compile on the streamer's PC. A full path holds everywhere.
+$climbs = [regex] '"(?:\.\.\\\\)+((?:[^"\\]|\\.)*\.dll)"'
+foreach ($reference in @($climbs.Matches($json) | Sort-Object Value -Unique)) {
+    $rest = $reference.Groups[1].Value
+    $shown = $reference.Value.Trim('"').Replace('\\', '\')
+    if ($rest -notmatch '^Windows\\') { Write-Host "  FAIL reference $shown leads out of the Streamer.bot folder; no other PC has it there" -ForegroundColor Red; $failed++; continue }
+    $json = $json.Replace($reference.Value, '"C:\\' + $rest + '"')
+    $changes += "  ref  $shown -> C:\$($rest.Replace('\\', '\'))"
 }
 
 # The Markdown file's import string, held on the export's text.

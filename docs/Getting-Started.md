@@ -5,6 +5,20 @@ window with pages, a Try button, a chat preview and a customise mode sets it up.
 paste, and nothing in them needs changing. Turning the demo into your own project comes after that, in
 [Make it your own](#make-it-your-own).
 
+**You need** Windows and Streamer.bot 1.0.0 or newer. For an answer to `!roll`, Streamer.bot also has to be connected
+to your Twitch, YouTube or Kick account; the settings window opens without one.
+
+Four words come up again and again:
+
+| Word | What it is |
+|------|------------|
+| **your action** | the action with your project's own code; here the demo's game |
+| **host block** | the part of UIFramework you paste into your action. Your settings and your window are declared in it. The file is [`stub/HostSchema.cs`](../stub/HostSchema.cs) |
+| **settings action** | a second action, which opens the window. Its code is the same in every project, apart from the name of your action. The file is [`stub/Stub.cs`](../stub/Stub.cs), so other pages also call it the *stub* |
+| **loader** | the part of the settings action that downloads `UIFramework.dll`, the file that draws the window, and keeps it up to date |
+
+The demo, step by step:
+
 | Step | In Streamer.bot | File to paste |
 |------|-----------------|---------------|
 | [1](#step-1-the-game-action-demo-game) | Action **Demo Game** | [`examples/DemoGame/DemoGame.cs`](../examples/DemoGame/DemoGame.cs) |
@@ -16,7 +30,8 @@ paste, and nothing in them needs changing. Turning the demo into your own projec
 > **In a hurry?** Use *Import* in Streamer.bot and drop in
 > [`examples/DemoGame/DemoGame.sb`](../examples/DemoGame/DemoGame.sb): that is steps 1 to 3 in one go. The
 > settings action is called **.Demo GUI** there, the command **Run DemoGame**. The command arrives switched off,
-> so tick *Enabled* on it in *Commands*, then go on with [step 4](#step-4-open-the-window).
+> so tick *Enabled* on it in *Commands*, then go on with [step 4](#step-4-open-the-window). The import is for trying
+> the demo out; a project of your own starts with [actions of its own](#make-it-your-own).
 
 **How to copy a file:** open its *raw* link (in each step below) and press <kbd>Ctrl</kbd>+<kbd>A</kbd>,
 <kbd>Ctrl</kbd>+<kbd>C</kbd>. On a file's GitHub page, the *Copy raw file* button at the top right does the same.
@@ -57,16 +72,16 @@ File: [`stub/Stub.cs`](../stub/Stub.cs) ·
    Change nothing: its line `private const string GameActionName = "Demo Game";` already names the action from
    step 1.
 3. *Compile*, then *Save and Compile*. Nothing to add under *References*.
-4. Give it a trigger that only you use, since it opens a window on your PC: a hotkey, a Stream Deck button, or a
-   command (as in step 2) that only the broadcaster may run.
+4. Give it a trigger. Under *Triggers*: right-click, *Add* → *Core* → *Test*. It fires only when you fire it in
+   Streamer.bot, which suits an action that opens a window on your PC. A hotkey, a Stream Deck button or a command (as
+   in step 2) that only the broadcaster may run works as well.
 
 ## Step 4: open the window
 
-Fire the trigger from step 3. Without a hotkey or a deck at hand, right-click the trigger under *Triggers* and
-pick *Test Trigger*.
+Right-click the *Test* trigger from step 3 and pick *Test Trigger*.
 
 - **The first time,** a question comes up: download `UIFramework.dll` into `<Streamer.bot>\UIFramework\lib\<version>\`?
-  *Yes*. The file is checked against its published SHA-256 before it is used.
+  *Yes*. It is the newest stable release, and it is checked against its published SHA-256 before it is used.
 - **The window opens with a tour** that rings one part after the other and says what it does: the pages, a
   setting, the *Roll* button that tries a roll without sending anything to chat, the *Messages* page with its
   placeholder chips and chat preview, saving, resetting, the theme and the customise mode. *Next* goes on, Esc
@@ -97,6 +112,7 @@ user variable `points`.
 | You see | It is |
 |---------|-------|
 | Compile errors such as `The name 'UiHost' does not exist in the current context` | Only part of the file was pasted. Paste the whole `DemoGame.cs` (step 1). |
+| Compile errors after the import | Streamer.bot is older than 1.0.0. If it is not, paste the two files by hand (steps 1 and 3). |
 | A dialog *The settings window cannot open*, saying there is no action named 'Demo Game' | The game action is not named exactly `Demo Game` (step 1). |
 | The same dialog: *The action 'Demo Game' did not run. Is it enabled?* | The game action is disabled. |
 | The same dialog: *The action 'Demo Game' ran but did not answer with its settings* | Its sub-action did not compile, or is switched off. The dialog says what to look for in Streamer.bot's *Log* tab. |
@@ -105,7 +121,11 @@ user variable `points`.
 
 ## Make it your own
 
-The demo becomes your own project in `DemoGame.cs` (save it under your project's name) and one line of `Stub.cs`:
+Begin with new actions and a new command, made as in steps 1 to 3 and named after your project. Do not build on the
+imported demo: an import keeps the ids of its actions, so your project would carry the demo's, and for a streamer who
+has both, importing one could overwrite the other.
+
+What changes is in `DemoGame.cs` (save it under your project's name) and in one line of `Stub.cs`:
 
 1. **Names.** In `CPHInline`: `ActionName` (your action's name; the log lines carry it), `SettingsFile`,
    `CurrentVersion`, and the short host id `"demo"` in the `UiHost.Handle` and `UiUpdateNotice.Startup` calls. In
@@ -114,11 +134,12 @@ The demo becomes your own project in `DemoGame.cs` (save it under your project's
    | Name | Where | What it is for |
    |------|-------|----------------|
    | `GameActionName` | the settings action (`Stub.cs`), its one line to fill in | the action the settings action runs to ask your project; it must be that action's exact name in Streamer.bot. Also the prefix of the settings' log lines, `[<name>/Settings]` |
-   | `GameActionId` | the settings action (`Stub.cs`), the line below it; optional | your action's id in Streamer.bot (a GUID; every run gets it as the argument `actionId`, and an export carries it). With it the settings action finds your action by the id and runs it by the id, so the settings still open after a streamer renamed the action; an import keeps the id. Left empty, or where no action has that id (an action made by hand), the action is found by `GameActionName`, and the log says so once (stub 0.3.3). Several ids, with commas between them, where more than one action answers the window: the first that is there and switched on is asked |
+   | `GameActionId` | the settings action (`Stub.cs`), the line below it; optional | your action's id in Streamer.bot (right-click the action, *Copy Action Id*). With it the settings still open after a streamer renamed your action; an import keeps the id. Left empty, or where no action has that id, the action is found by `GameActionName`, and the log says so once. Several ids, with commas between them, where more than one action answers the window: the first that is there and switched on is asked |
    | `ActionName` | your action, passed to `UiHost.Handle` and `UiUpdateNotice.Startup` | the prefix of your action's own log lines, `[<name>]`. `null` in `UiHost.Handle` takes the name Streamer.bot gives the run |
    | the host id (`"demo"`) | `UiHost.Handle`, `UiUpdateNotice.Startup` | a short name for the framework's files and the update notice; it never shows |
    | `SettingsFile` | your action | where the settings live, relative to the Streamer.bot folder; the layout file sits beside it |
    | `CurrentVersion` | your action | your project's version: the About page shows it, the update check compares it |
+   | the triggers' name and code | `.StandardTriggers("Demo", "demo")` in the window, `UiTriggers.Register(CPH, "Demo Game")` in `Init()` | the triggers your project offers a streamer's own actions (*Demo: Settings Saved*) and the category they are listed under. Left as they are, they are the demo's, and an action waiting for one runs for both |
    | the window's title | `new UiWindow("Demo Game", …)` | the window's title bar and the About page's heading |
    | `logPrefix` | `new UiWindow(…, logPrefix: "[Demo]")`, optional | another prefix for the settings' log lines than `[<GameActionName>/Settings]` |
 2. **Settings,** in the `Table` near the top of the host block: one line per setting your action reads. The
@@ -152,41 +173,43 @@ The demo becomes your own project in `DemoGame.cs` (save it under your project's
        .About(credits: new[] { Credit("Made by", "you") }, description: "One command, one die.");
    ```
 
-   `releases` is your GitHub repository. It gives the About page its links, the window its check for a new
-   version of your project, and your project a place in the update notice once per Streamer.bot start (`Init()`,
-   see [Schema.md](Schema.md#update-notice)). `Cooldowns` is how the cooldown settings reach the command: after
-   every save, the settings action sets its global and per-user cooldown from those two keys. Without it they are
-   just numbers in the file. Name the command by its text (`"!roll"`), its name, or its id (right-click the
-   command in Streamer.bot to copy it). For a project you ship, the id is the safer choice: an export and import
-   keep it, and it still holds when a streamer renames the command. `About` puts what the project does under its
-   version and the credits in a table, one `Credit(label, text)` a row; `[text](https://…)` in either is a link.
+   `releases` is your GitHub repository. It gives the About page its links, the window its check for a new version of
+   your project, and your project a place in the [update notice](Schema.md#update-notice) once per Streamer.bot start.
+   `Init()` starts that notice, and runs at the start only with *Precompile on Application Start* ticked on your
+   action's Execute Code sub-action (right-click it). `Cooldowns` is how the cooldown settings reach the command: after
+   every save, the settings action sets its global and per-user cooldown from those two keys. Without it they are just
+   numbers in the file. Name the command by its text (`"!roll"`), its name, or its id (right-click the command in
+   Streamer.bot to copy it). For a project you ship, the id is the safer choice: an export and import keep it, and it
+   still holds when a streamer renames the command. `About` puts what the project does under its version and the credits
+   in a table, one `Credit(label, text)` a row; `[text](https://…)` in either is a link. The demo's `Tour`, `Samples`
+   and `Answer` name its own settings (`sides`, `tryRoll`): change them along with the table, or leave them out.
 4. **Your code,** in `CPHInline`: read the settings with `UiSettings.Load(SettingsFile, CPH.LogWarn)`, then
-   `s.Int("sides")`, `s.Bool("useBot")`, `s.String("msgRoll")`. A damaged file gives the backup of the last save,
-   and the log says so.
+   `s.Int("sides")`, `s.Bool("useBot")`, `s.String("msgRoll")`. A damaged file gives the backup of the last save, and
+   the log says so.
 
-### A game you already have
+### A project you already have
 
 1. Paste the host block from [`stub/HostSchema.cs`](../stub/HostSchema.cs)
    ([raw](https://raw.githubusercontent.com/aaskjer/UIFramework-Streamer.bot/main/stub/HostSchema.cs)), from
    `// --- UIFramework host block` to `// --- end UIFramework host block ---`, into your action **right below
-   its `using` lines**, as in `DemoGame.cs` and every game on UIFramework. It needs no usings of its own and no
-   reference beyond Newtonsoft.Json, which every action has, so anywhere after the usings works as well (at the
-   end, or inside the `CPHInline` class). It is not an action of its own: pasted alone into an Execute Code, it
-   does nothing.
+   its `using` lines**, as in `DemoGame.cs`. It needs no usings of its own and no reference beyond Newtonsoft.Json,
+   which every action has, so anywhere after the usings works as well (at the end, or inside the `CPHInline` class).
+   It is not an action of its own: pasted alone into an Execute Code, it does nothing.
 2. Fill in its `Window` (`// __WINDOW__`) and `Table` (`// __TABLE__`) as above.
 3. Three constants in `CPHInline`, then, first thing in `Execute()`, the call that answers the window:
 
    ```csharp
-   private const string ActionName = "My Game";                          // your game action's name
-   private const string SettingsFile = "Chat Games/My Game/settings.json"; // relative to the Streamer.bot folder
+   private const string ActionName = "My Project";                   // your action's name
+   private const string SettingsFile = "My Project/settings.json";   // relative to the Streamer.bot folder
    private const string CurrentVersion = "v1.0.0";
 
    public bool Execute()
    {
-       if (UiHost.Handle(args, CPH, ActionName, "mygame", CurrentVersion, SettingsFile))
+       if (UiHost.Handle(args, CPH, ActionName, "myproject", CurrentVersion, SettingsFile))
            return true;
        var s = UiSettings.Load(SettingsFile, CPH.LogWarn);
-       // ... the game, reading s.Int("..."), s.Bool("..."), s.String("...")
+       // ... your code, reading s.Int("..."), s.Bool("..."), s.String("...")
+       return true;
    }
    ```
 
@@ -195,7 +218,7 @@ The demo becomes your own project in `DemoGame.cs` (save it under your project's
    ```csharp
    public void Init()
    {
-       UiUpdateNotice.Startup(CPH, ActionName, "mygame", CurrentVersion, SettingsFile);
+       UiUpdateNotice.Startup(CPH, ActionName, "myproject", CurrentVersion, SettingsFile);
    }
    ```
 
@@ -203,9 +226,31 @@ The demo becomes your own project in `DemoGame.cs` (save it under your project's
 5. The settings action as in [step 3](#step-3-the-settings-action-demo-game-settings), with your action's name in
    `GameActionName`.
 
+## Before you share it
+
+1. **Ids.** Put your action's id into `GameActionId`, and name the command in `Cooldowns` by its id instead of its
+   text. An import keeps both, and they still hold after a streamer renames the action or the command.
+2. **Version.** `CurrentVersion` is the version you release, and the tag of the GitHub release is the same
+   (`v1.0.0`). The update check compares the two; `releases` in the window says in which repository.
+3. **Update notice.** *Precompile on Application Start* is ticked on your action's Execute Code sub-action. The export
+   carries it.
+4. **Export.** Right-click each of the two actions, *Add to Export*, then *Export* in the toolbar at the top. The
+   command goes along with its action. An export from Streamer.bot 1.1.0 or newer cannot be imported into 1.0.x
+   ([Streamer.bot's docs](https://docs.streamer.bot/guide/core/import-export)).
+5. **References.** Streamer.bot 1.0.7 writes the paths to Windows' own DLLs into an export as seen from your
+   Streamer.bot folder. On most other PCs they lead nowhere, and your code does not compile there.
+   [SBRefFix](https://github.com/aaskjer/SBRefFix) repairs the export.
+6. **A test.** Import it into a second Streamer.bot in another folder, `D:\` or the desktop for instance, open the
+   settings and save. That is what your users will see, the download included.
+7. **Your README.** Link [For streamers](For-Streamers.md): it explains the download, the update question and how to
+   turn it off.
+
+With this repository on your PC, `tools\build-import.ps1` does step 5 as well, and brings the scripts in the export up
+to date with your files; the comment at its top shows the call.
+
 ## Good to know
 
-### The game action and the window
+### Your action and the window
 
 **Keep the code your action's last sub-action**, with nothing before it that acts. The window runs the whole
 action for each of its requests, and a sub-action after the code still runs once `Handle` has answered and the
@@ -225,7 +270,7 @@ if (UiHost.Handle(args, CPH, ActionName, "demo", CurrentVersion, SettingsFile,
 `CPH.RunAction(..., true)` and waits; a request it has given up on is skipped, not run late. One that has started
 gets 30 seconds more, after which the window stops waiting and goes on without its answer. A handler that takes
 long on purpose (an import) calls `UiHost.StillWorking()` every few seconds, and each call gives it 30 seconds
-from then (stub 0.3.2 and on). The window stays usable meanwhile: a Try button is greyed until its answer is
+from then. The window stays usable meanwhile: a Try button is greyed until its answer is
 there, and the check before a save keeps the input away. An answer that never came reads "the extension did not
 answer", not "done". So inside `test`, `validate`, `saved`, `table` and `emotes`:
 
@@ -236,8 +281,7 @@ answer", not "done". So inside `test`, `validate`, `saved`, `table` and `emotes`
 - Keep it short: no `CPH.Wait`, no web requests. Work that takes long goes into `saved` with `RunAction(..., false)`
   or into your action's own run.
 - An action you run from there runs as usual: the host block clears the window's arguments (`uiframework.request`
-  and the others) before your handler runs. A host block older than UIFramework 1.2.0 does not;
-  [Loader.md](Loader.md) has the line to add then.
+  and the others) before your handler runs.
 
 ### Settings that were Set Arguments
 
@@ -253,7 +297,7 @@ var s = UiSettings.Load(SettingsFile, CPH.LogWarn).With(args);
 A Set Argument named like a setting, or like one of its old keys (`aliases`), then wins over the file, and the
 window shows that setting with a *Set Argument* pill and the argument's name instead of a field. Whoever only
 pastes the new code keeps their values, and a value can still differ per action (a dry run for one of three).
-[Schema.md](Schema.md#the-games-side) says how a value is read and which arguments count.
+[Schema.md](Schema.md#the-projects-side) says how a value is read and which arguments count.
 
 An import replaces an action together with its sub-actions, so a Set Argument the user changed is back at its
 shipped value after every update. A value that should last belongs in the settings file, which no import touches;
@@ -334,48 +378,34 @@ settings apply. The demo pays a win into that variable with `CPH.GetTwitchUserVa
 
 ### What your users get on their machine
 
-This is what to tell a streamer who imports your extension, or link them here:
+[For streamers](For-Streamers.md) is the page for them, and the one to link in your README: the first download,
+updates, stable and pre-releases, what to do when the window does not open.
 
-- **First open:** the settings action asks whether to download `UIFramework.dll` from this repository's
-  release into `<Streamer.bot>\UIFramework\lib\<version>\` (for example `lib\1.2.0\UIFramework.dll`). The file is
-  checked against its published SHA-256 before it is used. *No* opens the `lib` folder so they can put the DLL
-  there themselves, in a folder named after its version; *Cancel* leaves everything as it is.
-- **Updates:** when a newer framework release is out, the window asks before it downloads anything. *No* skips
-  that version for every extension, and the update notice at the start no longer names it. *Cancel* (or closing
-  the dialog) means "not now" and shows the version as a pill in the window's header until it is taken.
-- **Stable releases only:** the update dialog, the window's update pill and the update notice at the start name only
-  stable releases (by default from 4.0.0). Who wants pre-releases too switches *Stable releases only* off on any About
-  page (`"stableOnly": false` in `<Streamer.bot>\UIFramework\loader.json`); that holds for every extension, and each
-  release is then named with its kind. A window that needs a newer UIFramework still offers the pre-release it needs.
-- **Turning the update check off:** `{ "autoUpdate": false }` in `<Streamer.bot>\UIFramework\loader.json` turns it
-  off for every extension, and the update notice at the start then leaves UIFramework's releases out. For one
-  extension alone, `"autoUpdate": false` goes into its `uiframework.layout.json`, in the folder `UIFramework` next
-  to its settings file (`settingsFile`, relative to the Streamer.bot folder). The window then opens with the DLL it
-  has and asks nothing.
-- **Without the window:** your action needs the DLL for two things only, the update notice at the start and the
-  live check (`UiLive`), and does without both when it is not there. With the settings action disabled, your
-  project keeps working with its settings file, which can still be edited by hand.
-
-[Loader.md](Loader.md) has the details: where `latest.json` comes from, the hash on every load, what happens
-offline.
+Your action needs the DLL for two things only, the update notice at the start and the live check (`UiLive`), and does
+without both when it is not there. With the settings action disabled, your project keeps working with its settings
+file, which can still be edited by hand. [Loader.md](Loader.md) has the details: where `latest.json` comes from, the
+hash on every load, what happens offline.
 
 ### Keeping up
 
-The host block is the same in every project. When a new framework release changes it, run
+The host block is the same in every project. When a new framework release changes it, a script swaps it in your file.
+It comes with this repository: clone it, or take *Code* → *Download ZIP* on GitHub and unpack it. In PowerShell, in
+the repository's folder:
 
 ```powershell
-tools\update-host-block.ps1 -File "C:\...\YourGame.cs"
+powershell -ExecutionPolicy Bypass -File tools\update-host-block.ps1 -File "C:\...\YourProject.cs"
 ```
 
-which swaps the block and keeps your Window and Table. Before it writes, it saves a copy of the file as `.bak`.
-It refuses, and writes nothing, when the old block holds lines of yours outside the Window and the Table, which
-the swap would drop, or when the Table's end cannot be told for sure. `-Force` writes anyway; `-Check` only tells
+Windows does not run scripts by default; `-ExecutionPolicy Bypass` allows it for this one call. The script swaps the
+block and keeps your Window and Table. Before it writes, it saves a copy of the file as `.bak`. It refuses, and writes
+nothing, when the old block holds lines of yours outside the Window and the Table, which the swap would drop, or when
+the Table's end cannot be told for sure. `-Force` writes anyway; `-Check` only tells
 whether the block is current. The settings action never changes per project; replace it with the new
 `stub/Stub.cs` when a release says so.
 
 The comments in the block and in the settings action explain the framework, not your project. To leave them out
 of your scripts, add `-NoComments` once: the block comes without them, your Window and Table keep theirs, and
 every later run leaves the block that way. For the settings action,
-`tools\strip-comments.ps1 -File stub\Stub.cs -Out "C:\...\YourSettings.cs"` writes the copy without comments;
-`GameActionName` and `GameActionId` go into it as before. The comments stay readable in `stub/` and in the
-example game.
+`tools\strip-comments.ps1 -File stub\Stub.cs -Out "C:\...\YourSettings.cs"` (called the same way) writes the copy
+without comments; `GameActionName` and `GameActionId` go into it as before. The comments stay readable in `stub/` and
+in the example game.

@@ -215,23 +215,6 @@ at all, and what an older stub needs stays in the DLL until then.
 
 Up to 2.x a major version was a line: a project on a v1 or v2 stub goes on reading that line's file and keeps its
 last release until it ships the new stub, unless another project has installed a newer DLL that names no newer
-settings action (see *Safety*). 2.0.0 removed nothing: it is the line for
-stub 0.3.2, and `MinHostStub` stays 0.1.0. 2.7.0 brings 0.3.5 (it tells the window about the actions it
-watches and enables or disables one for it), and again no project has to follow. 2.9.0 brings 0.4.0 (the layout file
-in the folder `UIFramework` next to the settings file); a project on an older stub keeps its files where they were. 2.1.0 took out what no published project used (the CHANGELOG lists it)
-and stays in the v2 line: a project that still declares one of those things gets its window, with a line behind
-the red **i**, so no settings action has to be kept away from it. 2.2.0 only adds (the kind `country`, a header
-pill of several states, a hint in an empty field) and leaves the settings action at 0.3.3. So does 2.3.0 (a list
-stored as pairs of text, a list the project keeps itself, Streamer.bot's log as a page). 2.6.0 changes the
-settings action itself, to 0.3.4 (it asks the first of several actions), and asks no project to follow:
-`MinHostStub` stays 0.1.0. 2.12.0 (tabs inside a page, a preview button) adds to the host block only; its preview
-travels as a `test` request, so the settings action stays at 0.4.0. 2.13.0 (a note that folds) is the DLL alone, and so are 2.13.1 and 2.13.2.
-3.0.0 brought stub 1.0.0 and raised `MinHostStub` to 1.0.0, dropping what the DLL kept for older settings
-actions. 3.0.1 took that back: `MinHostStub` is 0.1.0 again, the DLL serves every published settings action, and a
-project on an older stub runs on 3.x and 4.x once another project has installed it, until its developer ships the new
-stub. What stays gone since 3.0.0: what the settings action kept for an older partner (a host block from before
-1.0.0, a UIFramework before 1.9.0), in the DLL two readers of older files and what had no effect (the CHANGELOG
-lists it). 3.0.1 also ends the lines (above). 3.0.4 brings stub 1.0.1 (a dialog it waits on no longer keeps
-Streamer.bot's process alive after Streamer.bot closed) and asks no project to follow: `MinHostStub` stays 0.1.0.
-Neither do 3.4.0 with stub 1.1.0 (the dialog names a release's kind, stable releases only) and 4.0.0 with stub 1.2.0
-(stable releases only by default).
+settings action (see *Safety*). Every release from 2.0.0 on names stub 0.1.0, all but 3.0.0, so the newest DLL serves
+every published settings action. What each version of the settings action brought, and what the DLL dropped along the
+way, is in the [CHANGELOG](../CHANGELOG.md).

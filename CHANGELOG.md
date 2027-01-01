@@ -7,6 +7,29 @@ pre-release that has proven itself can be marked stable afterwards, as 3.5.0 was
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [Unreleased]
+
+The docs start where a newcomer does, and the demo's import compiles wherever Streamer.bot is installed. The DLL, the
+settings action and the host block are unchanged.
+
+### Fixed
+
+- **The demo's import compiles wherever Streamer.bot is installed.** Streamer.bot 1.0.7 had written the paths to Windows' DLLs
+  relative to its own folder, and they only led somewhere with Streamer.bot directly under `C:\`. `tools/build-import.ps1`
+  now writes them in full, for a project's own export too, and `-Check` names an import that still has the short ones.
+
+### Docs
+
+- `docs/For-Streamers.md` is new: the first download, updates, stable and pre-releases, and what to do when the window does not
+  open. It is the page to link for the users of a project.
+- `docs/Getting-Started.md`: what you need, the four words every page uses, *Before you share it*, the demo's trigger names
+  among what to change, and how to get and run the scripts under *Keeping up*. The sample for a project you already have
+  compiles as printed.
+- `README.md` says where to start for streamers, project authors and contributors. Building, the preview, the folders and
+  the releases are in `CONTRIBUTING.md` now.
+- `docs/Customize.md` starts with a table of what to do for what. `docs/Loader.md` leaves the history of the settings action
+  to this file.
+
 ## [4.0.0] - 2027-01-01
 
 The first stable release since 3.5.0; what the pre-releases 3.6.0 to 3.10.0 brought is in it. New: the footer takes back

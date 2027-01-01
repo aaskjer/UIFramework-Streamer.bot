@@ -17,7 +17,7 @@ Raw files for tools and translators:
 `https://raw.githubusercontent.com/aaskjer/UIFramework-Streamer.bot/main/conventions/keys.json`, and likewise
 `conventions/lang/<code>.json` for every file in `conventions/lang/`.
 
-## Using them in a game
+## Using them in a project
 
 A project that declares a known key names only what differs: `S("useBot")` becomes the bot-account switch of the
 Messages page (in a window without messages, a switch on the General page), with its label, help and default from
