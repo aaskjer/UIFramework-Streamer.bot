@@ -245,6 +245,9 @@ public sealed class Setting
     /// <summary>The condition of the field's section (<c>.Section(name, showWhen)</c> of the window), filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>
     public string SectionShowWhen;
+    /// <summary>Whether a condition of its own shows and hides the field, which the user's Hide has no say in then. The
+    /// Messages page offers every message, whatever its condition.</summary>
+    internal bool ShowsByItself => !string.IsNullOrWhiteSpace(ShowWhen) && !(Kind == "template" && Page == "messages");
     /// <summary>For an action: the host gets the values as they stand in the window, unsaved ones included. On
     /// any other field: the host is asked (<c>Test(key, live settings)</c>) whenever the field changes, and its
     /// answer's <c>set</c> fills in other fields, a preset slider.</summary>

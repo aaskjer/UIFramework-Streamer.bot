@@ -11,7 +11,8 @@ using Xunit;
 
 namespace UIFramework.Tests
 {
-    /// <summary>The customise mode draws a field its condition hides right now like a hidden one, and says why.</summary>
+    /// <summary>The customise mode draws a field its condition hides right now like a hidden one, and the condition has the last word
+    /// on it.</summary>
     public class HiddenByConditionTests : IDisposable
     {
         private readonly List<string> _folders = new List<string>();
@@ -46,13 +47,15 @@ namespace UIFramework.Tests
             { ""key"": ""own"", ""default"": """", ""page"": ""p"", ""showWhen"": ""on"" },
             { ""key"": ""note"", ""kind"": ""note"", ""help"": ""Only then."", ""page"": ""p"", ""showWhen"": ""on"" },
             { ""key"": ""gog"", ""default"": """", ""page"": ""p"", ""showWhen"": ""stores=gog"" }, { ""key"": ""steam"", ""default"": """", ""page"": ""p"", ""showWhen"": ""stores=steam"" },
-            { ""key"": ""both"", ""default"": """", ""page"": ""p"", ""section"": ""S"", ""showWhen"": ""stores=steam"" },
+            { ""key"": ""both"", ""default"": """", ""page"": ""p"", ""section"": ""S"", ""showWhen"": ""stores=steam"" }, { ""key"": ""inS"", ""default"": """", ""page"": ""p"", ""section"": ""S"" },
+            { ""key"": ""old"", ""default"": """", ""page"": ""p"", ""showWhen"": ""on"", ""hidden"": true },
             { ""key"": ""posterOn"", ""default"": false, ""page"": ""p"", ""setsAction"": ""poster"" }, { ""key"": ""while"", ""default"": """", ""page"": ""p"", ""showWhen"": ""posterOn"" },
             { ""key"": ""posted"", ""default"": """", ""page"": ""p"", ""showWhen"": ""action:poster"" },
             { ""key"": ""msg"", ""kind"": ""template"", ""default"": ""Hi"", ""page"": ""messages"", ""showWhen"": ""on"" },
+            { ""key"": ""elsewhere"", ""kind"": ""template"", ""default"": ""Hi"", ""showWhen"": ""on"" },
             { ""key"": ""debug"", ""default"": """", ""page"": ""about"", ""showWhen"": ""on"" }, { ""key"": ""name"", ""default"": """", ""page"": ""about"" } ],
             ""window"": { ""title"": ""Demo"", ""actions"": [ { ""name"": ""poster"", ""id"": ""3f6c1a52-8b0e-4d47-9a61-c2e5d7f04b18"" } ], ""sections"": [ { ""name"": ""S"", ""showWhen"": ""on"" } ],
-              ""pages"": [ { ""id"": ""p"", ""title"": ""P"" }, ""messages"", ""about"" ] } }";
+              ""pages"": [ { ""id"": ""p"", ""title"": ""P"" }, { ""id"": ""q"", ""title"": ""Q"", ""fields"": [ ""elsewhere"" ] }, ""messages"", ""about"" ] } }";
 
         private WindowSpec Window(out PageContext ctx, out Schema schema, string layout = null, bool customizing = true)
         {
@@ -100,33 +103,38 @@ namespace UIFramework.Tests
 
         private static readonly DependencyProperty Faded = (DependencyProperty)typeof(Ui).GetField("FadedProperty", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
 
-        private static string Why => Text.T("cust.hidden.condition", Text.T("cust.hide"));
+        private static string Why => Text.T("cust.hidden.condition");
 
-        /// <summary>"hidden" and why, or nothing at all, as the frame, its word and its menu say it.</summary>
-        private static void Shows(Border frame, bool gone, string why = null)
+        /// <summary>Hidden or not, as the frame, its word and its menu say it. Where a condition of its own does it, the menu
+        /// has nothing to hide.</summary>
+        private static void Shows(Border frame, bool gone, bool byItself = false)
         {
             Assert.Equal(gone ? 0.5 : 1.0, frame.Opacity);
             Assert.Equal(gone, (bool)frame.GetValue(Faded));
             Assert.Equal(gone ? Text.T("cust.hidden") : "", Word(frame).Text);
-            Assert.Equal(why, Word(frame).ToolTip as string);
-            Assert.Equal(why, (MenuEntry(frame, "cust.hide") ?? MenuEntry(frame, "cust.show")).ToolTip as string);
+            MenuItem entry = MenuEntry(frame, "cust.hide") ?? MenuEntry(frame, "cust.show");
+            Assert.Equal(!byItself, entry.IsEnabled);
+            Assert.Equal(byItself ? Why : null, entry.ToolTip as string);
+            if (byItself)
+                Assert.Equal(Why, Word(frame).ToolTip as string);
         }
 
         [Fact]
-        public void A_field_whose_condition_does_not_hold_looks_hidden_and_says_why() => Sta(() =>
+        public void A_field_whose_condition_does_not_hold_looks_hidden() => Sta(() =>
         {
             WindowSpec spec = Window(out PageContext ctx, out _);
             FrameworkElement page = Page(spec, ctx);
             Shows(Frame(page, "free"), false);
-            Shows(Frame(page, "own"), true, Why);
-            Shows(Frame(page, "note"), true, Why);
+            Shows(Frame(page, "own"), true, true);
+            Shows(Frame(page, "note"), true, true);
             // What is ticked in a multi field counts as in the normal window, and a section's condition beside the field's own.
-            Shows(Frame(page, "gog"), true, Why);
-            Shows(Frame(page, "steam"), false);
-            Shows(Frame(page, "both"), true, Why);
-            // Show could not bring it back: the menu hides it for good.
-            Assert.NotNull(MenuEntry(Frame(page, "own"), "cust.hide"));
-            Assert.Null(MenuEntry(Frame(page, "own"), "cust.show"));
+            Shows(Frame(page, "gog"), true, true);
+            Shows(Frame(page, "steam"), false, true);
+            Shows(Frame(page, "both"), true, true);
+            // By its section alone: it can still be hidden for good.
+            Shows(Frame(page, "inS"), true);
+            Assert.NotNull(MenuEntry(Frame(page, "inS"), "cust.hide"));
+            Assert.Equal(Why, Word(Frame(page, "inS")).ToolTip);
         });
 
         [Fact]
@@ -138,8 +146,62 @@ namespace UIFramework.Tests
             {
                 ctx.Parts.Switches["on"].IsChecked = on;
                 foreach (string key in new[] { "own", "note", "both" })
-                    Shows(Frame(page, key), !on, on ? null : Why);
+                    Shows(Frame(page, key), !on, true);
+                Shows(Frame(page, "inS"), !on);
             }
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Hidden_by_hand_it_still_comes_with_its_condition(bool customizing) => Sta(() =>
+        {
+            WindowSpec spec = Window(out PageContext ctx, out _, ByHand, customizing);
+            FrameworkElement page = Page(spec, ctx);
+            foreach (bool on in new[] { false, true, false })
+            {
+                ctx.Parts.Switches["on"].IsChecked = on;
+                if (customizing)
+                    Shows(Frame(page, "own"), !on, true);
+                else
+                    Assert.Equal(on ? Visibility.Visible : Visibility.Collapsed, ctx.Parts.Elements["own"].Visibility);
+                // Nothing of its own brings these back: no condition, its section's, or the extension hides it.
+                foreach (string key in new[] { "free", "inS", "old" })
+                    if (customizing)
+                    {
+                        Shows(Frame(page, key), true);
+                        Assert.NotNull(MenuEntry(Frame(page, key), "cust.show"));
+                    }
+                    else
+                        Assert.False(ctx.Parts.Elements.ContainsKey(key));
+            }
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void A_message_on_another_page_is_a_field_like_any_other(bool customizing) => Sta(() =>
+        {
+            WindowSpec spec = Window(out PageContext ctx, out _, @"{ ""fields"": { ""elsewhere"": { ""hidden"": true }, ""msg"": { ""hidden"": true } } }", customizing);
+            FrameworkElement page = Page(spec, ctx, "q");
+            if (customizing)
+                Shows(Frame(page, "elsewhere"), true, true);
+            else
+                Assert.Equal(Visibility.Collapsed, ctx.Parts.Elements["elsewhere"].Visibility);
+            // One on the Messages page stays hidden.
+            Assert.DoesNotContain(spec.Messages, m => m.Key == "msg");
+        });
+
+        private const string ByHand = @"{ ""fields"": { ""own"": { ""hidden"": true }, ""free"": { ""hidden"": true }, ""inS"": { ""hidden"": true } } }";
+
+        [Fact]
+        public void One_the_extension_hides_can_be_shown_and_hidden_again() => Sta(() =>
+        {
+            WindowSpec spec = Window(out PageContext ctx, out _, @"{ ""fields"": { ""old"": { ""hidden"": false } } }");
+            FrameworkElement page = Page(spec, ctx);
+            ctx.Parts.Switches["on"].IsChecked = true;
+            Shows(Frame(page, "old"), false);
+            Assert.NotNull(MenuEntry(Frame(page, "old"), "cust.hide"));
         });
 
         [Fact]
@@ -158,23 +220,8 @@ namespace UIFramework.Tests
                 // By the action itself, and by the switch that sets it.
                 Assert.Equal(state == "on", ctx.Parts.Switches["posterOn"].IsChecked);
                 foreach (string key in new[] { "posted", "while" })
-                    Shows(Frame(page, key), state != "on", state == "on" ? null : Why);
+                    Shows(Frame(page, key), state != "on", true);
             }
-        });
-
-        [Fact]
-        public void One_the_user_hid_says_hidden_alone_and_can_be_shown() => Sta(() =>
-        {
-            WindowSpec spec = Window(out PageContext ctx, out _, @"{ ""fields"": { ""own"": { ""hidden"": true }, ""free"": { ""hidden"": true } } }");
-            FrameworkElement page = Page(spec, ctx);
-            foreach (string key in new[] { "own", "free" })
-            {
-                Shows(Frame(page, key), true);
-                Assert.NotNull(MenuEntry(Frame(page, key), "cust.show"));
-            }
-            // The condition does not fade it in again.
-            ctx.Parts.Switches["on"].IsChecked = true;
-            Shows(Frame(page, "own"), true);
         });
 
         [Fact]
@@ -189,7 +236,7 @@ namespace UIFramework.Tests
             spec.Layout = null;
             Entry.Prepare(spec, schema);
             ctx = Entry.ContextFor(spec, new JObject(), new WindowParts(), new QuietLog(), null);
-            Shows(Frame(Page(spec, ctx), "own"), true, Why);
+            Shows(Frame(Page(spec, ctx), "own"), true, true);
             var keys = spec.ResolvedSettings.Where(s => s.Page == "p").OrderBy(s => s.Order).Select(s => s.Key).ToList();
             Assert.True(keys.IndexOf("own") < keys.IndexOf("free"));
         });

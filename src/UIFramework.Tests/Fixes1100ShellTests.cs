@@ -331,7 +331,9 @@ namespace UIFramework.Tests
             public static string TextOf(IntPtr dialog)
             {
                 var text = new StringBuilder(2048);
-                GetDlgItemText(dialog, 0xFFFF, text, text.Capacity);   // a message box's text is its static with id -1
+                // The box is there a moment before the text in it.
+                for (var watch = Stopwatch.StartNew(); text.Length == 0 && watch.ElapsedMilliseconds < 2000; Thread.Sleep(10))
+                    GetDlgItemText(dialog, 0xFFFF, text, text.Capacity);   // a message box's text is its static with id -1
                 return text.ToString();
             }
 

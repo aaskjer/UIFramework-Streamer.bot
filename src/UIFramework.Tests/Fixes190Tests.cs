@@ -490,7 +490,7 @@ namespace UIFramework.Tests
             Assert.True(label.ActualHeight > 30, "the label did not wrap (" + label.ActualHeight + " high)");
             // The Twitch-only pill still finds the label's text.
             Fields.TwitchOnly(toggle);
-            var row = Assert.IsType<Grid>(toggle.Content);
+            var row = Assert.IsAssignableFrom<Panel>(toggle.Content);
             Assert.StartsWith("Den Chat", Assert.IsType<TextBlock>(row.Children[0]).Text);
         });
 

@@ -176,7 +176,7 @@ namespace UIFramework.Tests
             var row = (FieldRow)Ui.Row(toggle, Switch("Popular new demos"));
             Lay(row, 520);
             Assert.Equal(1, row.LineCount);
-            var pill = ((Grid)toggle.Content).Children.OfType<Border>().Single();
+            var pill = ((Panel)toggle.Content).Children.OfType<Border>().Single();
             Assert.True(pill.ActualWidth >= pill.DesiredSize.Width - pill.Margin.Left - pill.Margin.Right - 0.5);
             Assert.True(pill.TranslatePoint(new Point(pill.ActualWidth, 0), row).X <= 256.5);
         });
@@ -203,7 +203,7 @@ namespace UIFramework.Tests
             cells = Cells();
             var mine = Together(cells);
             Lay(mine, 700);
-            TextBlock label = ((Grid)((CheckBox)cells[1]).Content).Children.OfType<TextBlock>().Single();
+            TextBlock label = ((Panel)((CheckBox)cells[1]).Content).Children.OfType<TextBlock>().Single();
             double oneLine = label.ActualHeight;
             Lay(mine, 580);
             Assert.Equal(1, mine.LineCount);
@@ -246,7 +246,7 @@ namespace UIFramework.Tests
                 var toggle = Switch(text);
                 if (twitch)
                     Fields.TwitchOnly(toggle);
-                TextBlock label = toggle.Content as TextBlock ?? ((Grid)toggle.Content).Children.OfType<TextBlock>().Single();
+                TextBlock label = toggle.Content as TextBlock ?? ((Panel)toggle.Content).Children.OfType<TextBlock>().Single();
                 var row = Together(Field(60), toggle, Field(308));
                 Lay(row, 1200);
                 double line = label.ActualHeight;

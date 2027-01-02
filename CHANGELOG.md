@@ -7,6 +7,31 @@ pre-release can be marked stable afterwards, as 3.5.0 and 4.0.1 were. `lib/v3/la
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [4.1.0] - 2027-01-02
+
+Rows of a table can be removed with a right-click, and a switch stays where it is when its label wraps. The settings action and the
+host block are unchanged.
+
+### Added
+
+- **The rows of a list shown as a table have a right-click menu with *Remove row*.** The button of that name, under the table and grey until
+  a row was picked, was easy to miss. The menu removes the row it opens on, or all picked ones where that is one of them; in a cell
+  being typed in it has *Cut*, *Copy* and *Paste* too, as before. Like the button and Delete, it is an unsaved change that undo takes
+  back. Lists with `fixedRows` and read-only tables do not have it. An extension changes nothing for it.
+
+### Changed
+
+- **A field with a condition of its own (`showWhen`, or the `shows` of a dropdown) comes with it, hidden by hand or not.** *Hide* took it
+  away for good, a warning that shows only when it is needed, too. In the customise mode *Hide* is greyed out for such a field; one
+  hidden before shows again once its condition holds. Messages, a field the extension hides, and one only its section has a
+  condition for stay hidden as before.
+
+### Fixed
+
+- **A switch stays where it is when its label wraps.** It stood in the middle of its label, so it went down with every further line, and
+  two on one line were not level. It is level with the first line of its label now, the pill *Twitch only* too, and the text alone
+  goes on below. So are the boxes of a `multi` field.
+
 ## [4.0.3] - 2027-01-02
 
 Fields put together on one line stay there, and the customise mode shows what a condition hides. The settings action and the host

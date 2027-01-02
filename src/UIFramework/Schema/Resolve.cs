@@ -179,6 +179,9 @@ public static class Resolve
         }
         CheckGlobals(spec, settings);
         Shows(spec, settings);
+        // What its own condition shows, the user's Hide does not hold back. One the project hides stays so.
+        void ShowByItself(Setting setting) => setting.Hidden &= !setting.ShowsByItself || hiddenByGame.Contains(setting.Key);
+        settings.ForEach(ShowByItself);
         spec.ResolvedSettings.Clear();
         spec.ResolvedSettings.AddRange(settings);
         Check(spec, settings, declaredSections);
@@ -267,6 +270,8 @@ public static class Resolve
             claimed.Add(setting.Key);
             // Where it sits now, for the customise mode's menu and everything else that asks.
             setting.Page = page.Id;
+            // A message on another page than Messages is a field like any other.
+            ShowByItself(setting);
             mine.Add(setting);
         }
 

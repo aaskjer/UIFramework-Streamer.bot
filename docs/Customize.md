@@ -175,8 +175,9 @@ The rest of this page has every detail: what goes where, and what the files hold
   the note `hidden`, a hidden page in the rail. Fields the extension hides by itself are among them and can be
   shown the same way. A hidden field keeps its value in the settings file, and its place on a line once a field there was
   moved: in the normal window that place is empty. A field that its `showWhen` or its section's hides right now looks the
-  same; the tooltip of the word says that a condition does it. It comes and goes with its condition, so its menu has *Hide*, which hides
-  it for good, and no *Show*. It can be moved and renamed like any other field. The layout file says nothing about it.
+  same, and the normal window shows it by itself once the condition holds. Where the condition is the field's own (`showWhen`, or the
+  `shows` of a dropdown), *Hide* in its menu is greyed out, and a `hidden: true` in the layout file does not count. Hidden for good
+  can still be a message on the Messages page, a field whose section alone has a condition, and one the extension hides.
 - **The bar at the top** holds, in one row, the accent colour, the language, five icon buttons named by their
   tooltips, and *Done*. The accent colour tints the blue buttons, switches that are on, the active page in the
   rail, links and the bar itself. It holds for this extension's windows, since it is kept in the extension's
@@ -334,7 +335,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `fields.<key>.half`            | `true`: the field takes half the width of its line, with nothing beside it; two such fields one after the other share a line, one with `"row": ""` has its line alone. `false`: a number with no other number beside it, half the width by itself, takes the whole line. Not taken while the field shares a row with others |
 | `fields.<key>.column`          | the place on its line the field stands in, counted from 0; with `"half": true`, 1 puts it on the right. Left out: where the fields before it leave it |
 | `fields.<key>.columns`         | how many places that line has, empty ones included, from 2 to 12; the fields of one `row` need the same number to share the line. Left out: two for a field of half the width, else as many as the line has fields |
-| `fields.<key>.hidden`          | `true`: the field is gone, its value stays in the settings file; `false`: a field the extension hides is shown |
+| `fields.<key>.hidden`          | `true`: the field is gone, its value stays in the settings file; not for a field that a condition of its own shows (`showWhen`, or a dropdown's `shows`), messages aside. `false`: a field the extension hides is shown |
 
 A value of the wrong type (`"order": "2"`, `"theme": "dark"`) is read as not set. A file that is not JSON at all
 is copied to `uiframework.layout.json.broken`, named in the log, and the window starts from the defaults. A file
