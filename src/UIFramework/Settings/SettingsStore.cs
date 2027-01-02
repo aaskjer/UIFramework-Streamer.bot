@@ -242,7 +242,7 @@ public sealed class SettingsStore
     {
         var fresh = (JObject)(current ?? []).DeepClone();
         foreach (Setting setting in settings)
-            if (!setting.Hidden && !setting.Transient && !setting.ReadOnly && !KeptByReset(setting) && setting.Global == null && defaults.Property(setting.Key) != null && (shown == null || shown.Contains(setting.Key)))
+            if (!setting.Hidden && setting.ByHand != true && !setting.Transient && !setting.ReadOnly && !KeptByReset(setting) && setting.Global == null && defaults.Property(setting.Key) != null && (shown == null || shown.Contains(setting.Key)))
                 fresh[setting.Key] = defaults[setting.Key].DeepClone();
         return fresh;
     }

@@ -99,21 +99,24 @@ public static class Customize
             ToolTip = setting.Key
         };
         // A field the normal window does not show is faded as a whole, with the disabled controls in it, and a word says so.
-        void ShowHidden(bool hidden)
+        bool hidden = setting.Hidden, byCondition = false;
+        MenuItem hide = null;
+        void ShowHidden()
         {
+            if (hide != null)
+                hide.Header = Text.T(hidden ? "cust.show" : "cust.hide");
             tag.Text = hidden ? Text.T("cust.hidden") : "";
             box.Opacity = hidden ? Ui.DisabledOpacity : 1.0;
             box.SetValue(Ui.FadedProperty, hidden);
         }
-        ShowHidden(setting.Hidden);
-        // The normal window offers every message, whatever its condition.
-        string condition = setting.Hidden || IsMessage(setting) ? null : SchemaPage.ShownWhile(setting);
-        if (condition != null)
-        {
-            SchemaPage.KnowChoices(ctx);
-            tag.ToolTip = Text.T("cust.hidden.condition");
-            ctx.AfterBuild.Add(() => Requirement.Wire(ctx.Fields, ctx.Parts, condition, on => ShowHidden(!on)));
-        }
+        ShowHidden();
+        if (setting.Condition is string condition)
+            HiddenState.Follow(ctx, setting, condition, (now, away) =>
+            {
+                hidden = setting.Hidden || now;
+                byCondition = away;
+                ShowHidden();
+            });
         System.Windows.Automation.AutomationProperties.SetName(box, string.IsNullOrWhiteSpace(setting.Label) ? setting.Key : setting.Label);
 
         // Also by a double click and by F2.
@@ -216,18 +219,11 @@ public static class Customize
             MenuItem rename = Item(Text.T("cust.rename"), Rename);
             rename.InputGestureText = "F2";
             menu.Items.Add(rename);
-            MenuItem hide = Item(setting.Hidden ? Text.T("cust.show") : Text.T("cust.hide"), () =>
+            hide = Item(Text.T(hidden ? "cust.show" : "cust.hide"), () =>
             {
-                ctx.Layout.SetField(setting.Key, "hidden", HiddenOverride(!setting.Hidden, HiddenByGame(ctx.Spec, setting.Key)));
+                HiddenState.Set(ctx.Layout, setting.Key, !hidden, HiddenByGame(ctx.Spec, setting.Key), byCondition);
                 Commit(ctx, pageId);
             });
-            // Nothing to hide by hand where the field's own condition does it, unless the extension hides it besides.
-            if (setting.ShowsByItself && !HiddenByGame(ctx.Spec, setting.Key))
-            {
-                hide.IsEnabled = false;
-                hide.ToolTip = Text.T("cust.hidden.condition");
-                ToolTipService.SetShowOnDisabled(hide, true);
-            }
             menu.Items.Add(hide);
             // Half the width of its line with nothing beside it; two such fields one after the other share a line. A
             // field in a row with others has the row's width. A number with no other number beside it is half the width

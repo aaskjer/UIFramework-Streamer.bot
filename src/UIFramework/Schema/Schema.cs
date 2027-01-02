@@ -245,9 +245,12 @@ public sealed class Setting
     /// <summary>The condition of the field's section (<c>.Section(name, showWhen)</c> of the window), filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>
     public string SectionShowWhen;
-    /// <summary>Whether a condition of its own shows and hides the field, which the user's Hide has no say in then. The
-    /// Messages page offers every message, whatever its condition.</summary>
-    internal bool ShowsByItself => !string.IsNullOrWhiteSpace(ShowWhen) && !(Kind == "template" && Page == "messages");
+    /// <summary>The condition that shows and hides the field, its own and its section's in one; null where it has neither.
+    /// The Messages page offers every message, whatever its condition.</summary>
+    internal string Condition => Kind == "template" && Page == "messages" ? null : SchemaPage.ShownWhile(this);
+    /// <summary>On a field with a <see cref="Condition"/>: hidden (true) or shown (false) by the user, against what the
+    /// condition says; null where they leave it to the condition.</summary>
+    internal bool? ByHand;
     /// <summary>For an action: the host gets the values as they stand in the window, unsaved ones included. On
     /// any other field: the host is asked (<c>Test(key, live settings)</c>) whenever the field changes, and its
     /// answer's <c>set</c> fills in other fields, a preset slider.</summary>
@@ -283,6 +286,10 @@ public sealed class Setting
     /// <summary>The section the field sits in, by the name the game declared it (or the user's layout gave it),
     /// untranslated; filled in by Resolve. <see cref="Section"/> is what the window shows.</summary>
     public string SectionId;
+    /// <summary>What tells its section from others, whatever they are called: the name the extension declares it by, also
+    /// where the layout file has the heading instead; the heading for one it does not declare. Filled in by
+    /// <see cref="Resolve"/>.</summary>
+    internal string SectionKey;
     /// <summary>The line of sections the user put this field's section on (<c>sections.&lt;page&gt;.&lt;id&gt;.row</c>
     /// in the layout file): sections naming the same row, one after the other, stand side by side. Filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>

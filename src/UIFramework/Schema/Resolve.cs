@@ -142,7 +142,7 @@ public static class Resolve
                 foreach (string option in setting.OptionHelp?.Keys.ToList() ?? [])
                     setting.OptionHelp[option] = lang.Text(setting.OptionHelp[option]);
             }
-            asDeclared.Add((setting.Key, setting.Page, setting.Order, setting.Section, setting.Hidden));
+            asDeclared.Add((setting.Key, setting.Page, setting.Order, declaredSection, setting.Hidden));
             declaredOrder[setting.Key] = setting.Order;
             if (setting.Hidden)
                 hiddenByGame.Add(setting.Key);
@@ -177,11 +177,30 @@ public static class Resolve
             setting.SectionShowWhen = sectionName != null && spec.SectionConditions.TryGetValue(sectionName, out string sectionCondition) ? sectionCondition : null;
             settings.Add(setting);
         }
+        // What a section is known by, told by the name it has in the schema or the layout file.
+        string KeyOf(string id)
+        {
+            if (id == null || declaredSections.Contains(id))
+                return id;
+            string heading = lang.Section(id);
+            return declaredSections.FirstOrDefault(d => (lang.Translates ? lang.Section(d) : d) == heading) ?? heading;
+        }
+        foreach (Setting setting in settings)
+            setting.SectionKey = KeyOf(setting.SectionId);
         CheckGlobals(spec, settings);
         Shows(spec, settings);
-        // What its own condition shows, the user's Hide does not hold back. One the project hides stays so.
-        void ShowByItself(Setting setting) => setting.Hidden &= !setting.ShowsByItself || hiddenByGame.Contains(setting.Key);
-        settings.ForEach(ShowByItself);
+        // A field with a condition is on its page either way: the condition and the user's Hide and Show switch it there
+        // (HiddenState). One the project hides is not, until the user shows it.
+        void FollowCondition(Setting setting)
+        {
+            if (setting.Condition == null)
+                return;
+            LayoutField mine = UserField(setting.Key);
+            bool byProject = hiddenByGame.Contains(setting.Key);
+            setting.ByHand = mine?.Hidden == true && !byProject ? true : mine?.Shown == true ? false : null;
+            setting.Hidden &= byProject;
+        }
+        settings.ForEach(FollowCondition);
         spec.ResolvedSettings.Clear();
         spec.ResolvedSettings.AddRange(settings);
         Check(spec, settings, declaredSections);
@@ -271,7 +290,7 @@ public static class Resolve
             // Where it sits now, for the customise mode's menu and everything else that asks.
             setting.Page = page.Id;
             // A message on another page than Messages is a field like any other.
-            ShowByItself(setting);
+            FollowCondition(setting);
             mine.Add(setting);
         }
 
@@ -417,7 +436,7 @@ public static class Resolve
         foreach ((Setting setting, (string Key, string Page, int Order, string Section, bool Hidden) home) in settings.Zip(asDeclared, (s, d) => (s, d)))
         {
             string homePage = claimedByWindow.TryGetValue(setting.Key, out string claimedBy) ? claimedBy : home.Page;
-            if (setting.Page != homePage || setting.Section != home.Section || TabOf(setting.Key, homePage) != DeclaredTabOf(setting.Key, homePage))
+            if (setting.Page != homePage || setting.SectionKey != home.Section || TabOf(setting.Key, homePage) != DeclaredTabOf(setting.Key, homePage))
                 movedByUser.Add(setting.Key);
         }
         // The line a field's section shares with others: the user's row, else the one the project declares; "" in the
@@ -523,7 +542,7 @@ public static class Resolve
                     .Distinct(StringComparer.Ordinal).ToList();
                 Func<int, int> placeOf = renumbered.TryGetValue((pageId, tab), out Func<int, int> moved) ? moved : order => order;
                 foreach (Setting stub in Pinned(spec, layout, lang, pageId, tab, onPage.Where(s => TabOf(s.Key, pageId) == tab), homes, s => RowOf(s, tab), customizing ? null : hiddenByGame,
-                    sections, placeOf))
+                    sections, placeOf, KeyOf))
                 {
                     spec.ResolvedSettings.Add(stub);
                     if (!pageFields.TryGetValue(pageId, out List<Setting> shown))
@@ -727,10 +746,11 @@ public static class Resolve
     /// it; and those in a section the user added right behind that one. Nothing changes on a tab with neither. <paramref name="hiddenByProject"/>: the fields the project hides, null in
     /// the customise mode. Returns what stands for the pinned sections there that have no field to show, which stay all the
     /// same, and for those the user added. <paramref name="sections"/>: those the file has an entry for there.
-    /// <paramref name="placeOf"/>: what the place the file gives a section is among the fields as they are numbered now.</summary>
+    /// <paramref name="placeOf"/>: what the place the file gives a section is among the fields as they are numbered now.
+    /// <paramref name="keyOf"/>: what a section is known by (<see cref="Setting.SectionKey"/>).</summary>
     private static List<Setting> Pinned(WindowSpec spec, LayoutFile layout, Lang lang, string pageId, string tab, IEnumerable<Setting> fields,
         List<(string Page, string Tab, string Section, int Order)> homes, Func<Setting, string> rowOf, HashSet<string> hiddenByProject,
-        List<string> sections, Func<int, int> placeOf)
+        List<string> sections, Func<int, int> placeOf, Func<string, string> keyOf)
     {
         var here = fields.OrderBy(s => s.Order).ToList();
         foreach (Setting field in here)
@@ -767,6 +787,7 @@ public static class Resolve
         {
             LayoutSection its = Its(id);
             setting.SectionId = id;
+            setting.SectionKey = keyOf(id);
             setting.SectionAdded = added.Contains(id);
             setting.SectionFramed = setting.SectionAdded && its.Frame;
             setting.SectionPin = PinOf(id);
@@ -1716,7 +1737,7 @@ public static class Resolve
                 if (!placed.Contains(setting.Key))
                 {
                     // Moved by hand in the file, without an order: to the end of the section it was given.
-                    int last = setting.Section == null ? -1 : order.FindLastIndex(s => s.Section == setting.Section);
+                    int last = setting.SectionKey == null ? -1 : order.FindLastIndex(s => s.SectionKey == setting.SectionKey);
                     order.Insert(!byUser ? PlaceOf(setting, order, before, rowOf) : last >= 0 ? last + 1 : order.Count, setting);
                 }
                 if (!byUser)
@@ -1728,7 +1749,7 @@ public static class Resolve
                 if (!placed.Contains(order[i].Key))
                     continue;
                 int first = i;
-                while (first > 0 && order[i].Section != null && order[first - 1].Section == order[i].Section && !placed.Contains(order[first - 1].Key))
+                while (first > 0 && order[i].SectionKey != null && order[first - 1].SectionKey == order[i].SectionKey && !placed.Contains(order[first - 1].Key))
                     first--;
                 sorted.Add((order[i].Order, number + first));
             }
@@ -1749,9 +1770,9 @@ public static class Resolve
         var showsIn = new Dictionary<Setting, string>();
         string section = null;
         foreach (Setting field in order)
-            showsIn[field] = section = field.Section ?? section;
+            showsIn[field] = section = field.SectionKey ?? section;
 
-        Setting above = before.LastOrDefault(s => setting.Section == null || showsIn[s] == setting.Section);
+        Setting above = before.LastOrDefault(s => setting.SectionKey == null || showsIn[s] == setting.SectionKey);
         if (above != null)
         {
             int at = order.IndexOf(above) + 1;
@@ -1761,27 +1782,27 @@ public static class Resolve
                     at++;
             return at;
         }
-        if (setting.Section == null)
+        if (setting.SectionKey == null)
             return 0;
-        int top = order.FindIndex(s => s.Section == setting.Section);
+        int top = order.FindIndex(s => s.SectionKey == setting.SectionKey);
         if (top >= 0)
             return top;
 
         // A new section. Fields without a heading at the top of the tab stay without one.
         if (before.Count == 0)
         {
-            int headed = order.FindIndex(s => s.Section != null);
+            int headed = order.FindIndex(s => s.SectionKey != null);
             return headed >= 0 ? headed : order.Count;
         }
         Setting last = before[before.Count - 1];
         section = showsIn[last];
-        string row = section == null ? null : rowOf(order.First(s => s.Section == section));
+        string row = section == null ? null : rowOf(order.First(s => s.SectionKey == section));
         // Behind the whole section, and behind those beside it when the new one is not on their line.
         bool passesLine = !string.IsNullOrEmpty(row) && rowOf(setting) != row;
         int end = order.IndexOf(last) + 1;
-        while (end < order.Count && (order[end].Section == null || order[end].Section == section || (passesLine && rowOf(order[end]) == row)))
+        while (end < order.Count && (order[end].SectionKey == null || order[end].SectionKey == section || (passesLine && rowOf(order[end]) == row)))
         {
-            section = order[end].Section ?? section;
+            section = order[end].SectionKey ?? section;
             end++;
         }
         return end;

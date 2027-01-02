@@ -7,6 +7,28 @@ pre-release can be marked stable afterwards, as 3.5.0 and 4.0.1 were. `lib/v3/la
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [4.1.1] - 2027-01-02
+
+A condition and the user's *Hide* and *Show* switch the same thing, and sections with the same heading stay apart. The settings action
+and the host block are unchanged.
+
+### Changed
+
+- **A condition and the user's *Hide* and *Show* switch the same thing.** A field with a condition (`showWhen`, its own or its section's, or
+  the `shows` of a dropdown) is hidden and shown by it just as by hand, and its menu has *Hide* or *Show* like any other, where 4.1.0 had
+  *Hide* greyed out. What the user picks counts until the condition says the same itself with the saved settings, so a warning
+  hidden by hand is back when it is needed the next time. *Show* brings a field the condition hides, and in the layout file that is `shown`. A reset
+  leaves the value of a field hidden by hand alone again, and the tour leaves its stop out.
+
+### Fixed
+
+- **Two sections with the same heading stay two.** Where the user named one section as the next one is called, or a translation had one
+  heading for both, they were drawn as one, and the line the second shares with others (`row`) was lost. Sections are told apart by
+  the name the extension declares now. An extension is no longer told that a section is split where only such a name made it look so,
+  and the note about one that is names it as declared.
+- **A button with an answer box stands at the fields of its row.** An action with `panel` on a `row`, or on a line the user put
+  together, was at the height of the labels. Its answer goes under the whole line as before.
+
 ## [4.1.0] - 2027-01-02
 
 Rows of a table can be removed with a right-click, and a switch stays where it is when its label wraps. The settings action and the

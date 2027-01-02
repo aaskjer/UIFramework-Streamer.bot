@@ -36,6 +36,10 @@ public sealed class WindowParts
     /// <summary>Every setting's whole field as its page shows it (label, control, help), for the tour to point at.</summary>
     public readonly Dictionary<string, System.Windows.FrameworkElement> Elements = new(StringComparer.Ordinal);
 
+    /// <summary>For every field the user hides or shows against its condition: ends that where the condition says the same
+    /// by now, and tells whether it did (<see cref="HiddenState"/>).</summary>
+    internal readonly List<Func<bool>> ByHand = [];
+
     /// <summary>The actions of Streamer.bot the window watches; null where nothing is watched (a page built alone).</summary>
     public ActionWatch Actions;
     private readonly List<Action> _actionListeners = [];

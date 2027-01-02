@@ -432,6 +432,7 @@ public sealed class LayoutFile
             Order = Int(e, "order"),
             Row = Str(e, "row"),
             Hidden = Bool(e, "hidden"),
+            Shown = Bool(e, "shown"),
             Half = Bool(e, "half") == true,
             FullWidth = Bool(e, "half") == false,
             Column = Int(e, "column"),
@@ -722,6 +723,8 @@ public sealed class LayoutField
     public int? Order;
     /// <summary>True hides the field, false shows one the extension hides; null leaves it as declared.</summary>
     public bool? Hidden;
+    /// <summary>The user shows the field while its condition hides it. It counts until the condition shows it too.</summary>
+    public bool? Shown;
     /// <summary>The field takes half the width of its line, with nothing beside it.</summary>
     public bool Half;
     /// <summary>A number with no other number beside it takes the whole width of its line, not half of it
