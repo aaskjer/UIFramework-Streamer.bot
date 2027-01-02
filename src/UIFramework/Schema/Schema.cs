@@ -299,6 +299,15 @@ public sealed class Setting
     /// (<c>fields.&lt;key&gt;.half: false</c>), where it would take half of it. Filled in by <see cref="Resolve"/>; not
     /// part of the schema.</summary>
     public bool FullWidth;
+    /// <summary>The place the user gave the field on its line: the cell it stands in, counted from 0, and how many cells
+    /// the line has, those left empty included. <see cref="Cells"/> is null where it stands where the fields before it
+    /// leave it. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    internal int Cell;
+    /// <summary>See <see cref="Cell"/>.</summary>
+    internal int? Cells;
+    /// <summary>The row the extension declares for the field, whatever the user's layout makes of it. Filled in by
+    /// <see cref="Resolve"/>; not part of the schema.</summary>
+    internal string DeclaredRow;
     /// <summary>Whether the field's section keeps its fields in the customise mode: the user's layout
     /// (<c>sections.&lt;page&gt;.&lt;id&gt;.keepFields</c>), else the window's declaration (<c>keepFields</c>). Filled in by
     /// <see cref="Resolve"/>; not part of the schema.</summary>
@@ -312,8 +321,17 @@ public sealed class Setting
     /// <summary>For a pinned section: the column of its line it stands in, how many columns that line has and how many
     /// sections may stand above it in its column. The column also for one of half the width by itself. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     internal int? SectionColumn, SectionColumns, SectionDepth;
-    /// <summary>No setting, but the place of a section without fields that a pin keeps on its page. Filled in by
-    /// <see cref="Resolve"/>.</summary>
+    /// <summary>The field's section is one the user added (<c>sections.&lt;page&gt;.&lt;id&gt;.added</c>): it takes whole
+    /// sections too. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    internal bool SectionAdded;
+    /// <summary>The section the field's section stands in, one the user added (<c>sections.&lt;page&gt;.&lt;id&gt;.in</c>);
+    /// null where it stands on the page itself. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    internal string SectionIn;
+    /// <summary>The sections around the field's section that keep what is in them in the customise mode, one to a line from
+    /// the inside out; null where none does. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    internal string SectionKeptIn;
+    /// <summary>No setting, but the place of a section without fields that a pin keeps on its page, or of one the user
+    /// added, whether it has fields or not. Filled in by <see cref="Resolve"/>.</summary>
     internal bool Stub;
     /// <summary>The field stands under no heading, whatever comes before it: the user's layout says so (<c>"section":
     /// ""</c>), or a pinned section stands above it. Filled in by <see cref="Resolve"/>.</summary>

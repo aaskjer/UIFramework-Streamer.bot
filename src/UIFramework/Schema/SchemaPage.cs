@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -9,6 +10,15 @@ using System.Windows.Media;
 using Newtonsoft.Json.Linq;
 
 namespace UIFramework;
+
+/// <summary>Where a field is drawn in its section (<see cref="SchemaPage.Spots"/>).</summary>
+internal sealed class FieldSpot
+{
+    /// <summary>The kind of its line, as <see cref="SchemaPage.LineOf"/> has it.</summary>
+    public string Kind;
+    /// <summary>The line of the section and the cell there, both counted from 0, and how many cells the line has.</summary>
+    public int Line, Cell, Cells;
+}
 
 /// <summary>A section of a page as it is drawn: its heading and the fields under it.</summary>
 public sealed class SectionRun
@@ -35,8 +45,19 @@ public sealed class SectionRun
     public int? At;
     /// <summary>How its heading is written (<see cref="LabelStyle"/>).</summary>
     public string Style;
+    /// <summary>Whether the user added it in the customise mode: it stays without a field, and takes whole sections
+    /// (<see cref="In"/>) besides fields.</summary>
+    public bool Added;
+    /// <summary>The section it stands in, by that one's <see cref="Id"/>; null for one on the page itself. The sections
+    /// in another one have lines of their own there, as those of a tab have.</summary>
+    public string In;
+    /// <summary>How many of its width fit across the page: its line's columns, times those of the sections it stands
+    /// in.</summary>
+    public int Parts = 1;
     /// <summary>Whether it is pinned and stays where it is. The sections beside it are free to go.</summary>
     public bool Held => Pin != null;
+    /// <summary>Whether two sections stand on lines of the same kind: on one tab, and in the same section or in none.</summary>
+    internal bool SharesSpace(SectionRun other) => Tab == other.Tab && In == other.In;
     /// <summary>Which line of sections it is on, counted from 0, and how many columns that line has: one for each
     /// section there, but those under another; as many as it had when a section on it was pinned, empty ones
     /// included, and two where one of half the width stands by itself.</summary>
@@ -101,12 +122,13 @@ public static class SchemaPage
         var panels = new List<ScrollViewer>();
         foreach (List<Setting> group in groups)
         {
+            string tab = tabs.Count == 0 ? null : tabs[panels.Count].Id;
             StackPanel page = Ui.PageStack();
             ScrollViewer scroll = Ui.Scroll(page);
             if (ctx.Customizing)
             {
                 FillCustomizing(ctx, page, group, pageId);
-                Customize.AcceptDrops(ctx, scroll, page, pageId);
+                Customize.AcceptDrops(ctx, scroll, page, pageId, null, tab);
             }
             else
                 Fill(ctx, page, group);
@@ -189,17 +211,21 @@ public static class SchemaPage
     /// <summary>The sections of a page as it draws them, from its fields in their order: a new one wherever a field
     /// names another section than the one in hand, the fields before the first heading as one without a title.
     /// Sections whose rows (<see cref="Setting.SectionRow"/>) are the same, one after the other, share a line. On a
-    /// page with tabs each tab's fields make sections of their own, tab after tab, as each tab draws them.</summary>
+    /// page with tabs each tab's fields make sections of their own, tab after tab, as each tab draws them. The sections
+    /// that stand in another one come after those of the page; <see cref="Reading"/> has them in the order they are
+    /// read in.</summary>
     public static List<SectionRun> Runs(IEnumerable<Setting> ordered)
     {
         var runs = new List<SectionRun>();
-        foreach (IGrouping<string, Setting> tab in ordered.GroupBy(s => s.TabId))
+        foreach (IGrouping<string, Setting> space in ordered.GroupBy(s => s.TabId).SelectMany(tab => tab.GroupBy(s => s.SectionIn).OrderBy(g => g.Key == null ? 0 : 1)))
         {
             string section = null;
             SectionRun run = null;
-            foreach (Setting setting in tab)
+            foreach (Setting setting in space)
             {
-                if (run == null || (setting.Section != null && setting.Section != section) || (setting.Headless && run.Id != null))
+                // One the user added may show the same heading as the one before it, and is another section all the same.
+                if (run == null || (setting.Section != null && (setting.Section != section || ((setting.SectionAdded || run.Added) && setting.SectionId != run.Id)))
+                    || (setting.Headless && run.Id != null))
                 {
                     bool headed = setting.Section != null;
                     section = headed || setting.Headless ? setting.Section : section;
@@ -210,6 +236,8 @@ public static class SchemaPage
                         Row = headed ? setting.SectionRow : null,
                         Under = headed && setting.SectionUnder,
                         Tab = setting.TabId,
+                        Added = headed && setting.SectionAdded,
+                        In = setting.SectionIn,
                         KeepsFields = headed && setting.SectionKeepsFields,
                         Pin = headed ? setting.SectionPin : null,
                         At = headed ? setting.SectionAt : null,
@@ -228,7 +256,7 @@ public static class SchemaPage
         var lines = new List<List<SectionRun>>();
         for (int i = 0; i < runs.Count; i++)
         {
-            if (i == 0 || string.IsNullOrEmpty(runs[i].Row) || runs[i].Row != runs[i - 1].Row || runs[i].Tab != runs[i - 1].Tab)
+            if (i == 0 || string.IsNullOrEmpty(runs[i].Row) || runs[i].Row != runs[i - 1].Row || !runs[i].SharesSpace(runs[i - 1]))
             {
                 runs[i].Under = false;
                 lines.Add([]);
@@ -274,8 +302,25 @@ public static class SchemaPage
                 run.Shared = shared;
             }
         }
+        foreach (SectionRun run in runs)
+        {
+            run.Parts = run.Columns;
+            for (SectionRun holder = HolderOf(runs, run); holder != null; holder = HolderOf(runs, holder))
+                run.Parts *= holder.Columns;
+        }
         return runs;
     }
+
+    /// <summary>The section another one stands in, or null for one on the page itself.</summary>
+    internal static SectionRun HolderOf(IEnumerable<SectionRun> runs, SectionRun run) =>
+        run.In == null ? null : runs.FirstOrDefault(r => r.Added && r.Id == run.In && r.Tab == run.Tab);
+
+    /// <summary>A section with all that stand in it, in the order they are read in.</summary>
+    internal static IEnumerable<SectionRun> Whole(List<SectionRun> runs, SectionRun run) =>
+        new[] { run }.Concat(!run.Added ? [] : runs.Where(r => r.In == run.Id && r.Tab == run.Tab).SelectMany(r => Whole(runs, r)));
+
+    /// <summary>The sections in the order they are read in: each with those that stand in it right behind it.</summary>
+    internal static IEnumerable<SectionRun> Reading(List<SectionRun> runs) => runs.Where(r => r.In == null).SelectMany(r => Whole(runs, r));
 
     /// <summary>The columns of a line of sections, those one under the other together.</summary>
     private static List<List<SectionRun>> ColumnsOf(List<SectionRun> line)
@@ -345,10 +390,13 @@ public static class SchemaPage
     /// <summary>The kind of line a field sits on and how many fields of that kind one line takes, in a section on a
     /// line of <paramref name="columns"/> columns: half the width (<see cref="Setting.Half"/>), two to a line, or
     /// alone on a line of its own (<c>""</c> in the layout's row); a row, all that name it, one after the other,
-    /// whatever their kind; numbers three, switches two, fewer beside other sections; anything else alone. The field
+    /// whatever their kind; numbers three, switches two, fewer beside other sections; anything else alone. One the user
+    /// gave a place on its line shares it only with those of its row that have as many places. The field
     /// by itself: <see cref="LinesOf"/> also gives a number with no other number beside it half the width.</summary>
     public static (string Kind, int Most) LineOf(Setting setting, int columns)
     {
+        if (setting.Cells is int cells)
+            return ($"{CellsKind}{cells} {(SharesRow(setting.Row) ? setting.Row : $"~{setting.Key}")}", cells);
         if (SharesRow(setting.Row))
             return ($"row {setting.Row}", int.MaxValue);
         if (setting.Half)
@@ -369,7 +417,7 @@ public static class SchemaPage
         var result = new List<(string Kind, int Most)>(lines);
         for (int i = 0; i < fields.Count; i++)
         {
-            if (fields[i].Half || !StandsAlone(fields, lines, i, columns))
+            if (fields[i].Half || fields[i].Cells != null || !StandsAlone(fields, lines, i, columns))
                 continue;
             if (!fields[i].FullWidth)
                 result[i] = (HalfKind(fields[i]), 2);
@@ -402,15 +450,50 @@ public static class SchemaPage
     /// <summary>Whether a kind of <see cref="LineOf"/> is half the width.</summary>
     public static bool IsHalf(string kind) => kind == "half" || (kind?.StartsWith("half ", StringComparison.Ordinal) ?? false);
 
-    private static void Fill(PageContext ctx, StackPanel page, List<Setting> settings,
-        Func<Setting, FrameworkElement, FrameworkElement> wrap = null, string pageId = null)
+    /// <summary>The most places a line has.</summary>
+    internal const int MostCells = 12;
+
+    private const string CellsKind = "cells ";
+
+    /// <summary>Whether a kind of <see cref="LineOf"/> is a line whose fields have the places the user gave them.</summary>
+    internal static bool HasCells(string kind) => kind?.StartsWith(CellsKind, StringComparison.Ordinal) ?? false;
+
+    /// <summary>Where the fields of one section are drawn, in the order given: the line, counted from 0, the cell there and
+    /// how many cells the line has, empty ones included.</summary>
+    internal static List<FieldSpot> Spots(IList<Setting> fields, int columns)
     {
+        List<(string Kind, int Most)> kinds = LinesOf(fields, columns);
+        var spots = new List<FieldSpot>();
+        for (int from = 0, line = 0, end; from < fields.Count; from = end, line++)
+        {
+            (string kind, int most) = kinds[from];
+            end = from + 1;
+            while (kind != "single" && end < fields.Count && kinds[end].Kind == kind && end - from < most)
+                end++;
+            bool placed = HasCells(kind);
+            int cells = placed || kind == "number" || IsHalf(kind) ? most : end - from;
+            // Two in one cell, as written by hand: the later one goes to the first that is free.
+            var taken = new HashSet<int>();
+            for (int i = from; i < end; i++)
+            {
+                int cell = placed ? fields[i].Cell : i - from;
+                if (!taken.Add(cell))
+                    taken.Add(cell = Enumerable.Range(0, cells).First(c => !taken.Contains(c)));
+                spots.Add(new FieldSpot { Kind = kind, Line = line, Cell = cell, Cells = cells });
+            }
+        }
+        return spots;
+    }
+
+    /// <summary>Draws the sections of a page with their fields; <paramref name="holder"/>: those that stand in that one,
+    /// into its own panel. Returns what it drew for the fields.</summary>
+    private static List<FrameworkElement> Fill(PageContext ctx, StackPanel page, List<Setting> settings,
+        Func<Setting, FrameworkElement, FrameworkElement> wrap = null, string pageId = null, SectionRun holder = null)
+    {
+        var all = new List<FrameworkElement>();
         // Where the fields of the section in hand go: the page, or the section's own panel when it stands beside
         // others, and in the customise mode, where that panel is what a dragged section is dropped on.
         Panel into = page;
-        var row = new List<FrameworkElement>();
-        string rowKind = null;
-        int rowMax = 1;
         FrameworkElement heading = null;
         var sectionFields = new List<FrameworkElement>();
 
@@ -426,25 +509,39 @@ public static class SchemaPage
             into.Children.Add(line);
         }
 
-        void Flush()
+        // Draws one line of fields, each in its cell.
+        void DrawLine(List<(Setting Field, FrameworkElement Element, FieldSpot Spot)> fields)
         {
-            if (row.Count == 0)
-                return;
+            string kind = fields[0].Spot.Kind;
+            int count = fields[0].Spot.Cells;
+            bool named = kind.StartsWith("row ", StringComparison.Ordinal);
+            if (named || (HasCells(kind) && fields.Count > 1))
+                fields.ForEach(f => InRow(f.Element));
             // The last number of a longer run keeps its share of the width, as the numbers above it have, and a
             // field of half the width its half.
-            if (row.Count == 1 && rowKind != "bool" && rowKind != "number" && !IsHalf(rowKind))
-                Add(row[0]);
+            if (count == 1 && kind != "bool" && kind != "number")
+                Add(fields[0].Element);
             else
             {
-                var cells = row.ToList();
-                while (cells.Count < rowMax && (rowKind == "number" || IsHalf(rowKind)))
-                    cells.Add(new TextBlock());
-                // In a named row a button takes the room it needs, and an answer box goes under the whole row.
+                var cells = new FrameworkElement[count];
+                foreach ((Setting _, FrameworkElement element, FieldSpot spot) in fields)
+                    cells[spot.Cell] = element;
+                for (int i = 0; i < count; i++)
+                {
+                    if (cells[i] != null)
+                        continue;
+                    cells[i] = wrap != null ? Customize.EmptyCell(ctx, pageId, fields[0].Field.Key, i) : new TextBlock();
+                    // A line with all its fields hidden takes no room.
+                    if (wrap == null)
+                        VisibilityWatch.ShowWhileAnyVisible(cells[i], fields.Select(f => f.Element));
+                }
+                // In a named row a button takes the room it needs, and an answer box goes under the whole row, as it does
+                // where the fields have the places the user gave them.
                 var answers = new List<FrameworkElement>();
                 var lines = new List<FrameworkElement>();
                 double[] weights = cells.Select(c => 1.0).ToArray();
-                if (rowKind != null && rowKind.StartsWith("row ", StringComparison.Ordinal))
-                    for (int i = 0; i < cells.Count; i++)
+                if (named || (HasCells(kind) && fields.Count > 1))
+                    for (int i = 0; i < count; i++)
                     {
                         // A field with its help line under it is looked at through that wrapper.
                         FrameworkElement cell = Core(cells[i]);
@@ -458,6 +555,8 @@ public static class SchemaPage
                             holder.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding("Visibility") { Source = cells[i] });
                             answers.Add(holder);
                         }
+                        if (!named)
+                            continue;
                         if (cell is Button || (cell is StackPanel only && only.Children.Count == 1 && only.Children[0] is Button))
                         {
                             weights[i] = 0;
@@ -472,14 +571,12 @@ public static class SchemaPage
                             }
                         }
                     }
-                Add(Ui.Row(weights, cells.ToArray(), c => Ui.ControlOf(Core(c))));
+                Add(Ui.Row(weights, cells, c => Ui.ControlOf(Core(c))));
                 foreach (FrameworkElement line in lines)
                     AddUnder(line);
                 foreach (FrameworkElement box in answers)
                     AddUnder(box);
             }
-            row.Clear();
-            rowKind = null;
         }
 
         // A heading whose every field is hidden (showWhen) hides with them.
@@ -515,7 +612,8 @@ public static class SchemaPage
             beside.Clear();
         }
 
-        List<SectionRun> runs = Runs(settings.Where(s => wrap != null || !s.Hidden).OrderBy(s => s.Order));
+        List<SectionRun> everywhere = Runs(settings.Where(s => wrap != null || !s.Hidden).OrderBy(s => s.Order));
+        var runs = everywhere.Where(r => r.In == holder?.Id && (holder == null || r.Tab == holder.Tab)).ToList();
         var bottomLines = new HashSet<int>(runs.Where(r => PinOf(r.Shared) == PinnedSection.Bottom).Select(r => r.Line));
         foreach (SectionRun run in runs)
         {
@@ -523,12 +621,14 @@ public static class SchemaPage
             {
                 EndLine();
                 sectionLine = run.Line;
-                top = page.Children.Count == 0;
+                // In another section, the first below that one's heading.
+                top = page.Children.Count == (holder == null ? 0 : 1);
                 if (bottomLines.Contains(run.Line) && page is PagePanel stack && stack.BottomFrom < 0)
                     stack.BottomFrom = page.Children.Count;
             }
             bool framed = wrap != null && run.Title != null;
-            bool own = run.Columns > 1 || framed;
+            bool holds = run.Added && everywhere.Any(r => r.In == run.Id && r.Tab == run.Tab);
+            bool own = run.Columns > 1 || framed || holds;
             into = own ? new FieldStack() : (Panel)page;
             heading = null;
             sectionFields.Clear();
@@ -551,6 +651,9 @@ public static class SchemaPage
             var drawn = new List<Setting>();
             foreach (Setting setting in run.Fields)
             {
+                // The place of a section the user added shows only while nothing is in it.
+                if (setting.Stub && run.Added && (holds || run.Fields.Count > 1))
+                    continue;
                 FrameworkElement element = Render(ctx, setting);
                 if (element == null)
                     continue;
@@ -561,26 +664,21 @@ public static class SchemaPage
                 drawn.Add(setting);
             }
             // Which fields share a line hangs on the fields around them, so it is read once all are drawn.
-            List<(string Kind, int Most)> kinds = LinesOf(drawn, run.Columns);
-            for (int i = 0; i < drawn.Count; i++)
-            {
-                FrameworkElement element = sectionFields[i];
-                (string kind, int max) = kinds[i];
-                if (kind.StartsWith("row ", StringComparison.Ordinal))
-                    InRow(element);
-                if (kind == "single" || (rowKind != null && rowKind != kind) || row.Count >= rowMax)
-                    Flush();
-                rowKind = kind;
-                rowMax = max;
-                row.Add(element);
-                if (kind == "single")
-                    Flush();
-            }
-            Flush();
+            List<FieldSpot> spots = Spots(drawn, run.Parts);
+            foreach (IGrouping<int, int> line in Enumerable.Range(0, drawn.Count).GroupBy(i => spots[i].Line))
+                DrawLine(line.Select(i => (drawn[i], sectionFields[i], spots[i])).ToList());
+            if (holds)
+                sectionFields.AddRange(Fill(ctx, (StackPanel)into, settings, wrap, pageId, run));
+            all.AddRange(sectionFields);
             WatchSection();
             if (!own)
                 continue;
             FrameworkElement cell = framed ? Customize.WrapSection(ctx, run, into) : into;
+            if (holds && !framed)
+            {
+                cell = Box((StackPanel)into);
+                VisibilityWatch.ShowWhileAnyVisible(cell, sectionFields.ToList());
+            }
             if (run.Columns > 1 && run.Under && beside.Count > 0)
                 InColumn(beside, cell);
             else if (run.Columns > 1)
@@ -593,7 +691,32 @@ public static class SchemaPage
                 page.Children.Add(cell);
         }
         EndLine();
+        return all;
     }
+
+    /// <summary>The frame around a section that holds others, which shows what stands in it.</summary>
+    private static Border Box(StackPanel content)
+    {
+        var box = new Border
+        {
+            Tag = BoxTag,
+            Child = content,
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(Theme.Line),
+            Padding = new Thickness(12, 9, 12, 12)
+        };
+        // The room above the heading goes outside the frame.
+        if (content.Children.Count > 0 && content.Children[0] is FrameworkElement heading)
+        {
+            box.Margin = new Thickness(0, heading.Margin.Top, 0, 0);
+            heading.Margin = new Thickness(heading.Margin.Left, 0, heading.Margin.Right, heading.Margin.Bottom);
+        }
+        return box;
+    }
+
+    /// <summary>What the frame around a section that holds others is marked with.</summary>
+    public const string BoxTag = "uiframework.sectionBox";
 
     /// <summary>What a column of sections one under the other is marked with, for the customise mode to find them.</summary>
     public const string ColumnTag = "uiframework.column";
@@ -804,7 +927,7 @@ public static class SchemaPage
                     }
                 case "note":
                     {
-                        // The place of a pinned section without fields: the heading alone.
+                        // The place of a section without fields: the heading alone.
                         if (s.Stub)
                         {
                             element = new Border();
@@ -1771,6 +1894,28 @@ public static class SchemaPage
             TableWidth.KeepWithin(grid);
         }
 
+        // A click on a header sorts by what the cells are worth, not by their text (TableSort). The grid's own sort
+        // would put 10 before 2. The order stays when the rows are read again.
+        List<Dictionary<string, string>> sent = [];
+        int sortedBy = -1;
+        ListSortDirection direction = ListSortDirection.Ascending;
+        void Show()
+        {
+            grid.ItemsSource = sortedBy < 0 ? sent
+                : TableSort.Sorted(sent, columns[sortedBy].Key, direction, decimals: columns[sortedBy].Kind == "double");
+            // New rows clear the column's direction.
+            if (sortedBy >= 0)
+                grid.Columns[sortedBy].SortDirection = direction;
+        }
+        grid.Sorting += (sender, e) =>
+        {
+            e.Handled = true;
+            int clicked = grid.Columns.IndexOf(e.Column);
+            direction = clicked == sortedBy && direction == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+            sortedBy = clicked;
+            Show();
+        };
+
         // What a table without rows says ("Nothing here yet", "Loading") stands under the column headers, inside the
         // table's frame. Laid over the grid it covered them: a grid without rows is no taller than its headers.
         TextBlock empty = Ui.Note(Text.T("table.empty"));
@@ -1816,7 +1961,8 @@ public static class SchemaPage
                 }
                 if (failed != null)
                     ctx.Log?.Warn($"{ctx.Spec.LogPrefix} Table '{s.Key}' could not be read: {failed}");
-                grid.ItemsSource = rows;
+                sent = rows;
+                Show();
                 empty.Text = failed != null ? Text.T("table.noAnswer") : Text.T("table.empty");
                 empty.Foreground = failed != null ? new SolidColorBrush(Theme.DangerText) : Theme.MutedFg;
                 empty.ToolTip = string.IsNullOrEmpty(failed) ? null : failed;

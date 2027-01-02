@@ -101,7 +101,7 @@ namespace UIFramework.Tests
         }
 
         private static string[] Order(WindowSpec spec, string pageId) =>
-            spec.ResolvedSettings.Where(s => s.Page == pageId).OrderBy(s => s.Order).Select(s => s.Key).ToArray();
+            spec.ResolvedSettings.Where(s => s.Page == pageId && s.Key[0] != '~').OrderBy(s => s.Order).Select(s => s.Key).ToArray();
 
         private static Setting Field(WindowSpec spec, string key) => spec.ResolvedSettings.First(s => s.Key == key);
 

@@ -23,6 +23,8 @@ Click the pen at the bottom left, then:
 |----|---------|
 | move a field or a section | Drag it by its handle `⋮⋮`. Dropped on a page in the list at the left, it moves to that page. |
 | put two side by side | Drop one on the left or right edge of the other. |
+| move a field left or right on its line | Drop it on an empty place there, a faint frame. Nothing else moves. A field as wide as its line gets such a place with *Half width* in its menu. |
+| group sections and fields under a heading of your own | Right-click a free spot of the page, *New empty section*, and drag them into it. |
 | swap two | Drop one on the other with Ctrl held. |
 | rename a field, a section or a page | Double-click it, or press F2. |
 | hide a field or a page, or show it again | Right-click it, *Hide* or *Show*. In the mode, hidden things stay in view, half-transparent. |
@@ -42,24 +44,35 @@ The rest of this page has every detail: what goes where, and what the files hold
 - **Fields** have a handle `⋮⋮`. The page shows them as the window places them, side by side where they share a
   line. Dropped on the left or right edge of another field, a field goes beside it on the same line (an accent
   edge shows which side); dropped on its top or bottom half, above or below it on a line of its own. Over a
-  heading or a gap it lands between the fields there, below the last field at the end. Near the top or bottom
+  heading or a gap it lands between the lines there, below the last field at the end. The other fields stay where they
+  are: what leaves a line leaves its place there empty (*Empty places* below). Near the top or bottom
   edge the page scrolls slowly along. A field dropped among the fields of another section joins that section, so
   no heading shows twice. Dropped on a page in the rail, it moves there as *Move to page* moves it: behind the last
   field of its own section there, else to the end of the page, on a line of its own if it sat in a row. Dropped above,
   below or beside a field before the first heading, it stands under no heading either. Pages
   the extension draws itself take no fields; *Move to page* leaves them out too.
   Right-click: *Rename* (a double click or F2 does the same), *Hide* / *Show*, *Half width*, *Move to page*,
-  *Move to section*, *Move up*, *Move down*, *Swap with*, *Style*, *Reset this field*. *Style* writes
+  *Move to section*, *Move up*, *Move down*, *Move left*, *Move right*, *Close the gap*, *Swap with*, *Style*, *Reset this field*. *Style* writes
   the label *Bold*, *Italic*, *Underlined* or *Struck through*, any of them together; a section's heading has it too.
   *Half width* gives the field half its line with
   nothing beside it; two such fields one after the other share a line. Dropped on the top or bottom half of
-  another, a field of half the width gets a line of its own, so halves can stand one under the other. A number
+  another, a field of half the width gets a line of its own, on the side it was dropped on, so halves can stand one
+  under the other. A number
   with no other number beside it is half the width by itself, and its item is ticked; taken off, the number gets
   the whole line. A field with others beside it in a row has the row's width, and the item is greyed for it. *Move to section* lists the other sections of the field's page (on a
   page with tabs, of its tab) and puts the field at the end of the one picked; *New section…* asks for a name and
-  starts a section with the field, right under the section it was in. The name of a section the extension
+  starts a section with the field, right under the section it was in: one of your own, which stays when the field leaves it. The name of a section the extension
   declares, as it is shown or as declared, brings that section back, even one whose fields were all moved out of it.
   Values cannot be edited in the mode.
+- **Empty places** on a line show as faint frames in the mode: beside a field of half the width, behind the last of a few
+  numbers, and where a field was taken away. A field dropped on one goes just there, in the width of that place, and
+  nothing else on the page moves; a field of that line can go to the other side so, as with *Move left* and *Move right* in its
+  menu, which also change places with a field that stands there. Dropped beside a field on a line with an empty place, a
+  field takes that place, and those in between move over; on a full line all get narrower. Right-click an empty place,
+  *Close the gap*, and the fields of the line share its whole width; the entry is in the menu of those fields, too. Outside the
+  mode an empty place is just room, and a line whose fields are all hidden takes none. A button dropped on an empty place has that place to
+  itself, and the fields beside it stay as wide as they were. Dropped beside a field on a line without one, it takes only the
+  width it needs, and no empty place stays behind when a field leaves such a line.
 - **Sections** stand in a light frame, which shows the fields that belong to them, and have a handle `⋮⋮` at their
   heading, which moves the heading with every field under it. Dropped on
   the left or right edge of another section, a section goes beside it, the two in columns of the same width (an
@@ -73,12 +86,27 @@ The rest of this page has every detail: what goes where, and what the files hold
   of that page with all its fields. In a section that stands beside another, two numbers share a line instead of
   three and a switch has a line to itself; beside two others a number has one too. A window too narrow for the
   columns (less than about 180 pixels each) shows the sections under each other until there is room again.
-  Right-click the heading: *Rename* (a double click or F2 does the same), *Style*, *Move to page*, *Move up*, *Move down*
+  Right-click the heading: *Rename* (a double click or F2 does the same), *Style*, *Move to page*, *Move to section*,
+  *New empty section* (right below this one), *Move up*, *Move down*
   (one line at a time; out of a line it shares first), *Swap with*, *Beside the section above* (in a column of its own at the
   end of that line), *On a line of its own*, *Half width*, *Pin to the top*,
   *Pin to the bottom*, *Keep its fields in it*, *Reset this section*. The messages on the Messages page have no sections to move.
+- **A section of your own** starts empty: right-click a free spot of the page (beside or below the sections, or in the frame
+  of one), *New empty section*, and give it a name no other section there has. It goes where the click was. Fields and
+  whole sections can be dragged into it. A section in it keeps its heading and all that can be done with it, now within that
+  frame: sorted, put side by side, swapped, pinned to its line. Dropped on the strip along the frame's edge, a section goes beside,
+  above or below the whole instead. *Move to section* in a heading's menu does the same: it lists the sections of your own,
+  takes the section out of the one it is in, and has *New section*, which puts a new one around it. A section of your own can
+  stand in another one.
+  - It moves with everything in it, to another page as well. *Keep its fields in it* keeps its sections, too, and the fields
+    of those: within it they can be moved, out of it they cannot.
+  - In the normal window it is a frame around its sections, with its heading; one with fields alone looks like every
+    other section. With nothing to show in it, it does not show, unless it is pinned.
+  - *Delete this section*, in place of *Reset this section*, is greyed until it is empty. *Reset layout* takes it away, and what was in it goes back to where the
+    extension declares it.
+  - The pages the window draws itself (Messages, Log, Help, About) have none.
 - **Swap two fields or two sections** with *Swap with* in the menu, or by dropping one on the other with Ctrl held. Each
-  takes the other's place: its section, its line and its width there. A section that keeps its fields swaps them only
+  takes the other's place: its section, its line and its width there, and nothing else moves. A section that keeps its fields swaps them only
   among themselves, and a pinned section stays.
 - **Messages, Help and Log** take fields and sections too, above what they show themselves. A message text stays on
   Messages, and a `template` field of another page does not go there.
@@ -134,13 +162,15 @@ The rest of this page has every detail: what goes where, and what the files hold
   keeps its heading in the mode, to drop a page on.
 - **Without the mouse:** Tab reaches every field, every section's heading and every page. The Menu key (or
   Shift+F10) opens its menu, F2 renames it;
-  Alt+Up and Alt+Down move it one place and leave the keyboard on it, so it can be moved further. A field next to a
+  Alt+Up and Alt+Down move it one place and leave the keyboard on it, so it can be moved further; Alt+Left and
+  Alt+Right move a field along its line, where that has room. *New empty section* is in the menu of every heading. A field next to a
   section heading crosses it in one step, by key or menu alike: the first field of a section moves up into the
   section above, the last one down into the next. In the rail, Up and Down step through the pages and Enter or
   Space opens one, in the mode and outside it.
 - **Hidden things** stay in view in the mode, half-transparent, so they can be shown again: a hidden field with
   the note `hidden`, a hidden page in the rail. Fields the extension hides by itself are among them and can be
-  shown the same way. A hidden field keeps its value in the settings file.
+  shown the same way. A hidden field keeps its value in the settings file, and its place on a line once a field there was
+  moved: in the normal window that place is empty.
 - **The bar at the top** holds, in one row, the accent colour, the language, five icon buttons named by their
   tooltips, and *Done*. The accent colour tints the blue buttons, switches that are on, the active page in the
   rail, links and the bar itself. It holds for this extension's windows, since it is kept in the extension's
@@ -151,7 +181,7 @@ The rest of this page has every detail: what goes where, and what the files hold
   them by the name the user gave it, and a right-click on the language has *New language*, *Rename this language*,
   *Open its file* and *Delete this language*. The buttons: *Undo* (Ctrl+Z) takes back the last change, see
   below. *Reset layout* takes back
-  every moved and hidden page and field, every moved section, every changed icon, the names the layout file keeps
+  every moved and hidden page and field, every moved or new section, every changed icon, the names the layout file keeps
   and the help under the fields, while the theme, the accent colour, the language and the names in a language of
   the user's own stay; it is greyed while there is nothing to take back. *Export* and
   *Import* handle the settings (see docs/Schema.md), *Open file* opens the layout file. Under the row sit the
@@ -290,9 +320,13 @@ is moved there when the window opens; a file the folder has already is not repla
 | `sections.<page>.<name>.pin`   | `"top"`, `"bottom"` or `"here"`: the section is pinned to that end of the page (of its tab), or to the line in `at`; `"none"`: the user let go of one the extension pins. Left out: as declared |
 | `sections.<page>.<name>.at`    | for `"pin": "here"`: the line of sections it stays on, counted from 0, the fields before the first heading being a line too |
 | `sections.<page>.<name>.column`, `.columns`, `.depth` | for a pinned section beside others: the column it stands in, counted from 0, how many columns its line keeps, and how many sections may stand above it in its column. Left out: as the line is |
-| `sections.<page>.<name>.order` | for a section without fields that a pin keeps: its place among the page's fields |
+| `sections.<page>.<name>.order` | for a section without fields that a pin keeps, and for one the user added, with fields or without: its place among the page's fields |
+| `sections.<page>.<name>.added` | `true`: a section the user added. It stays without a field, and other sections can stand in it |
+| `sections.<page>.<name>.in`    | the section it stands in, one with `added` on the same page (and tab), by its name here. Left out, or one that is not there: on the page itself |
 | `fields.<key>.style`, `sections.<page>.<name>.style` | how the label or the heading is written: `bold`, `italic`, `underline`, `strikethrough`, or several in one text (`"bold italic"`); `""`: as usual, where the extension gives it a style. Left out: as declared |
 | `fields.<key>.half`            | `true`: the field takes half the width of its line, with nothing beside it; two such fields one after the other share a line, one with `"row": ""` has its line alone. `false`: a number with no other number beside it, half the width by itself, takes the whole line. Not taken while the field shares a row with others |
+| `fields.<key>.column`          | the place on its line the field stands in, counted from 0; with `"half": true`, 1 puts it on the right. Left out: where the fields before it leave it |
+| `fields.<key>.columns`         | how many places that line has, empty ones included, from 2 to 12; the fields of one `row` need the same number to share the line. Left out: two for a field of half the width, else as many as the line has fields |
 | `fields.<key>.hidden`          | `true`: the field is gone, its value stays in the settings file; `false`: a field the extension hides is shown |
 
 A value of the wrong type (`"order": "2"`, `"theme": "dark"`) is read as not set. A file that is not JSON at all
