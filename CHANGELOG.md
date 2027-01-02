@@ -9,11 +9,14 @@ settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and 
 
 ## [Unreleased]
 
-The docs start where a newcomer does, and the demo's import compiles wherever Streamer.bot is installed. The DLL, the
-settings action and the host block are unchanged.
+A read-only table sorts its numbers by their value. The docs start where a newcomer does, and the demo's import compiles
+wherever Streamer.bot is installed. The settings action and the host block are unchanged.
 
 ### Fixed
 
+- **A click on a header of a read-only table (`table`) sorts numbers by their value.** The cells were compared as text: a rank
+  column went 1, 10, 11, 2, and 52.468 stood behind 45.494.356. Numbers with separators for thousands count as numbers, rows that are
+  equal in the column keep the order the project sent them in, and the order stays when the table is read again.
 - **The demo's import compiles wherever Streamer.bot is installed.** Streamer.bot 1.0.7 had written the paths to Windows' DLLs
   relative to its own folder, and they only led somewhere with Streamer.bot directly under `C:\`. `tools/build-import.ps1`
   now writes them in full, for a project's own export too, and `-Check` names an import that still has the short ones.

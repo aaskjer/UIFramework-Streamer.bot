@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -1771,6 +1772,28 @@ public static class SchemaPage
             TableWidth.KeepWithin(grid);
         }
 
+        // A click on a header sorts by what the cells are worth, not by their text (TableSort). The grid's own sort
+        // would put 10 before 2. The order stays when the rows are read again.
+        List<Dictionary<string, string>> sent = [];
+        int sortedBy = -1;
+        ListSortDirection direction = ListSortDirection.Ascending;
+        void Show()
+        {
+            grid.ItemsSource = sortedBy < 0 ? sent
+                : TableSort.Sorted(sent, columns[sortedBy].Key, direction, decimals: columns[sortedBy].Kind == "double");
+            // New rows clear the column's direction.
+            if (sortedBy >= 0)
+                grid.Columns[sortedBy].SortDirection = direction;
+        }
+        grid.Sorting += (sender, e) =>
+        {
+            e.Handled = true;
+            int clicked = grid.Columns.IndexOf(e.Column);
+            direction = clicked == sortedBy && direction == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+            sortedBy = clicked;
+            Show();
+        };
+
         // What a table without rows says ("Nothing here yet", "Loading") stands under the column headers, inside the
         // table's frame. Laid over the grid it covered them: a grid without rows is no taller than its headers.
         TextBlock empty = Ui.Note(Text.T("table.empty"));
@@ -1816,7 +1839,8 @@ public static class SchemaPage
                 }
                 if (failed != null)
                     ctx.Log?.Warn($"{ctx.Spec.LogPrefix} Table '{s.Key}' could not be read: {failed}");
-                grid.ItemsSource = rows;
+                sent = rows;
+                Show();
                 empty.Text = failed != null ? Text.T("table.noAnswer") : Text.T("table.empty");
                 empty.Foreground = failed != null ? new SolidColorBrush(Theme.DangerText) : Theme.MutedFg;
                 empty.ToolTip = string.IsNullOrEmpty(failed) ? null : failed;
