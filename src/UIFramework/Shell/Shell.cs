@@ -564,6 +564,22 @@ public sealed class Shell
                     _problems.Add($"Page wiring failed: {ex.Message}");
                 }
             }
+            // A Hide or Show of the user's ends where the field's condition says the same with the saved values, and goes out
+            // of the layout file.
+            void SettleHidden()
+            {
+                if (!HiddenState.Settle(parts) || Capture != null)
+                    return;
+                try
+                {
+                    layout.Save();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
+                {
+                    _log.Warn($"{_spec.LogPrefix} {LayoutFile.FileName} not written (which fields a condition shows again): {ex.Message}");
+                }
+            }
+            SettleHidden();
             // A list whose file could not be read is not written, so it is not to be edited either: rows typed into it
             // were dropped by a save that said "Saved".
             foreach (string key in _unreadableLists)
@@ -943,6 +959,11 @@ public sealed class Shell
             HashSet<string> corrected = FieldBinding.Repaired(settings, pageHost, shownOtherwise: true);
             int Changes() => FieldBinding.CountChanged(pageHost, baseline);
             changes = () => { parts.CommitNames(); return Changes(); };
+            parts.OnActions(() =>
+            {
+                if (Changes() == 0)
+                    SettleHidden();
+            });
             currentPage = () => (pages[current].Spec.Id, PageTabs.ScrollerOf(pages[current].Page)?.VerticalOffset ?? 0);
             // The pages with tabs: each tab that holds unsaved changes has a dot.
             var tabbed = pages.Select(p => PageTabs.Of(p.Page)).Where(t => t != null && t.Stops.Count > 0).ToList();
@@ -1104,6 +1125,7 @@ public sealed class Shell
                     // Nothing is unsaved: no tab keeps a dot, and the pills read the saved values.
                     ShowDots(0);
                     DrawPills();
+                    SettleHidden();
                     SetStatus(Text.T("status.saved"), Theme.SuccessText);
                 }
                 return true;
@@ -1417,10 +1439,10 @@ public sealed class Shell
                 if (confirm != MessageBoxResult.Yes)
                     return;
                 // As Reset all: a list in a file of its own (its own Restore defaults button resets it), a list with
-                // fixed rows, a transient and a read-only setting and a value kept in a global of Streamer.bot keep
-                // what they show.
+                // fixed rows, a transient and a read-only setting, a field the user hides and a value kept in a global of
+                // Streamer.bot keep what they have.
                 var resettable = new JObject(defaults.Properties()
-                    .Where(p => _spec.ResolvedSettings.FirstOrDefault(x => x.Key == p.Name) is var st && (st == null || (!SettingsStore.KeptByReset(st) && !st.Transient && !st.ReadOnly && st.Global == null)))
+                    .Where(p => _spec.ResolvedSettings.FirstOrDefault(x => x.Key == p.Name) is var st && (st == null || (!SettingsStore.KeptByReset(st) && !st.Transient && !st.ReadOnly && st.Global == null && st.ByHand != true)))
                     .Select(p => new JProperty(p.Name, p.Value?.DeepClone())));
                 history.Together(() => FieldBinding.Apply(pages[current].Page, resettable, true));
                 parts.Refresh(pages[current].Spec.Id);
@@ -1884,9 +1906,9 @@ public sealed class Shell
                     else if (parts.Elements.TryGetValue(target, out FrameworkElement field))
                     {
                         int index = pages.FindIndex(p => Inside(field, p.Page));
-                        if (index < 0)
-                            continue;
                         Setting setting = _spec.ResolvedSettings.FirstOrDefault(s => s.Key == target);
+                        if (index < 0 || setting?.ByHand == true)
+                            continue;
                         shown.Target = () => field;
                         shown.Show = () => { ShowPage(index); PageTabs.Reveal(field); };
                         shown.Title = shown.Title ?? setting?.Label ?? Conventions.Humanize(target);

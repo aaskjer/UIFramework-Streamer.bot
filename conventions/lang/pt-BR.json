@@ -431,7 +431,6 @@
     "action.missing": "A ação '{0}' não existe neste Streamer.bot.",
     "import.why.global": "fica nas variáveis globais do Streamer.bot, em nenhum arquivo",
     "cust.hidden": "oculto",
-    "cust.hidden.condition": "Uma condição mostra e oculta este campo por si só.",
     "cust.emptyPage": "Nenhum campo nesta página. Solte aqui um campo de outra página ou mova um pelo menu dele.",
     "field.colour.tip": "Digite um código hexadecimal ou clique na amostra para escolher uma cor.",
     "field.path.tip": "Um caminho relativo começa na pasta do Streamer.bot.",

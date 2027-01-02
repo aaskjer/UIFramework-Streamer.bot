@@ -221,16 +221,17 @@ public static class SchemaPage
         var runs = new List<SectionRun>();
         foreach (IGrouping<string, Setting> space in ordered.GroupBy(s => s.TabId).SelectMany(tab => tab.GroupBy(s => s.SectionIn).OrderBy(g => g.Key == null ? 0 : 1)))
         {
-            string section = null;
+            string section = null, known = null;
             SectionRun run = null;
             foreach (Setting setting in space)
             {
-                // One the user added may show the same heading as the one before it, and is another section all the same.
-                if (run == null || (setting.Section != null && (setting.Section != section || ((setting.SectionAdded || run.Added) && setting.SectionId != run.Id)))
+                // Two may show the same heading, the user's own beside another or two the user gave one name, and are two
+                // sections all the same.
+                if (run == null || (setting.Section != null && (setting.Section != section || setting.SectionKey != known || ((setting.SectionAdded || run.Added) && setting.SectionId != run.Id)))
                     || (setting.Headless && run.Id != null))
                 {
                     bool headed = setting.Section != null;
-                    section = headed || setting.Headless ? setting.Section : section;
+                    (section, known) = headed || setting.Headless ? (setting.Section, setting.SectionKey) : (section, known);
                     run = new SectionRun
                     {
                         Id = headed ? setting.SectionId ?? setting.Section : null,
@@ -551,9 +552,10 @@ public static class SchemaPage
                     {
                         // A field with its help line under it is looked at through that wrapper.
                         FrameworkElement cell = Core(cells[i]);
-                        if (cell is StackPanel stack && stack.Children.Count == 2 && stack.Children[0] is Button
-                            && stack.Children[1] is Border box && Equals(box.Tag, AnswerBox))
+                        if (AnsweringButton(cell) != null)
                         {
+                            var stack = (StackPanel)cell;
+                            UIElement box = stack.Children[1];
                             stack.Children.Remove(box);
                             // Under the row, the answer still follows its action: hidden while the action is. The
                             // action's conditions hide the cell, its help-line wrapper when it has one.
@@ -760,9 +762,21 @@ public static class SchemaPage
             else
                 Ui.Held(button);
         }
+        else if (AnsweringButton(core) is Button asks)
+        {
+            // Its answer goes under the whole line (DrawLine).
+            if (ReferenceEquals(core, element))
+                core.VerticalAlignment = VerticalAlignment.Bottom;
+            else
+                Ui.Held(asks);
+        }
         else
             SwitchesOf(core).ForEach(toggle => Ui.Held(toggle));
     }
+
+    /// <summary>The button of an action whose answer goes into a box under it, null for any other field.</summary>
+    private static Button AnsweringButton(FrameworkElement core) =>
+        core is StackPanel stack && stack.Children.Count == 2 && stack.Children[1] is Border { Tag: AnswerBox } ? stack.Children[0] as Button : null;
 
     /// <summary>A switch, also the one bound to an action with its stand-in; nothing for any other field.</summary>
     private static List<CheckBox> SwitchesOf(FrameworkElement core) =>
@@ -1050,12 +1064,13 @@ public static class SchemaPage
         // In the customise mode every field stays in view, and its frame says what a condition hides (Customize.Wrap).
         if (InFrame(ctx, s))
             return element;
-        if (grey != null || show != null)
-            KnowChoices(ctx);
         if (grey != null)
+        {
+            KnowChoices(ctx);
             ctx.AfterBuild.Add(() => Requirement.Wire(ctx.Fields, ctx.Parts, grey, on => Grey(target, !on)));
+        }
         if (show != null)
-            ctx.AfterBuild.Add(() => Requirement.Wire(ctx.Fields, ctx.Parts, show, on => target.Visibility = on ? Visibility.Visible : Visibility.Collapsed));
+            HiddenState.Follow(ctx, s, show, (hidden, _) => target.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible);
         return element;
     }
 

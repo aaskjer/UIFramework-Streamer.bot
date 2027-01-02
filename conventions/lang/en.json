@@ -285,7 +285,6 @@
     "action.missing": "The action '{0}' is not in this Streamer.bot.",
     "import.why.global": "kept in Streamer.bot's global variables, in no file",
     "cust.hidden": "hidden",
-    "cust.hidden.condition": "A condition shows and hides this field by itself.",
     "cust.emptyPage": "No fields on this page. Drop one here from another page, or move one with its menu.",
     "field.colour.tip": "Type a hex code, or click the swatch to pick one.",
     "field.path.tip": "A relative path starts in the Streamer.bot folder.",
