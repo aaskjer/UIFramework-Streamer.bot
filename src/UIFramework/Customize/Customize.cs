@@ -1571,9 +1571,10 @@ public static class Customize
         lines[lines.Count - 1].Put(setting, 0);
         lines[lines.Count - 1].Own(Now(ctx, setting), joins?.Parts ?? 1);
         var keys = there.Select(s => s.Key).ToList();
-        // Out of a section the user added, one of that name begins there.
-        Dictionary<string, SectionRun> arriving = joins == null && setting.SectionAdded ? Begin(ctx, pageId, lands, section, keys, setting.Key) : null;
-        if (arriving != null)
+        // Out of a section the user added, one of that name begins there, and so does one the project puts others into there.
+        bool given = ctx.Spec.DeclaredHolder(section, pageId, lands);
+        Dictionary<string, SectionRun> arriving = joins == null && (given || (setting.SectionAdded && !setting.SectionGiven)) ? Begin(ctx, pageId, lands, section, keys, setting.Key) : null;
+        if (arriving != null && !given)
             ctx.Layout.SetSection(pageId, lands, section, "title", ctx.Layout.SectionOf(setting.Page, setting.TabId, section)?.Title);
         WriteOrders(ctx, pageId, keys, setting, null, arriving);
         Hold(ctx, stay, parts);
@@ -1663,9 +1664,10 @@ public static class Customize
         int after = last == null || last == setting.Key ? -1 : onPage.IndexOf(last);
         onPage.Insert(after >= 0 ? after + 1 : Math.Max(0, Math.Min(was, onPage.Count)), setting.Key);
         ctx.Layout.SetField(setting.Key, "section", id);
-        Dictionary<string, SectionRun> arriving = ctx.Spec.Schema?.Settings.Any(s => s.Section == id) == true ? null : Begin(ctx, pageId, setting.TabId, id, onPage, setting.Key);
+        Dictionary<string, SectionRun> arriving = ctx.Spec.Schema?.Settings.Any(s => s.Section == id) == true && !ctx.Spec.DeclaredHolder(id, pageId, setting.TabId)
+            ? null : Begin(ctx, pageId, setting.TabId, id, onPage, setting.Key);
         // Right under the one it was in, in the section that one stands in.
-        ctx.Layout.SetSection(pageId, setting.TabId, id, "in", own?.In);
+        ctx.Layout.SetSection(pageId, setting.TabId, id, "in", InEntry(ctx, pageId, setting.TabId, id, own?.In));
         if (SchemaPage.SharesRow(setting.Row))
             ctx.Layout.SetField(setting.Key, "row", "");
         if (shared)
@@ -1675,14 +1677,15 @@ public static class Customize
         return true;
     }
 
-    /// <summary>A section of the user's own that starts with a field: written as <see cref="AddSection"/> writes one, its
-    /// place put in front of the field's in <paramref name="keys"/>. Returns it by the key of that place; null on a page
+    /// <summary>A section of the user's own that starts with a field, or one the project puts others into that had nothing left
+    /// in it: written as <see cref="AddSection"/> writes one, its place put in front of the field's in <paramref name="keys"/>. Returns it by the key of that place; null on a page
     /// whose sections are not the window's to draw.</summary>
     private static Dictionary<string, SectionRun> Begin(PageContext ctx, string pageId, string tab, string id, List<string> keys, string first)
     {
         if (!Resolve.TakesPins(pageId))
             return null;
-        ctx.Layout.SetSection(pageId, tab, id, "added", true);
+        if (!ctx.Spec.DeclaredHolder(id, pageId, tab))
+            ctx.Layout.SetSection(pageId, tab, id, "added", true);
         string place = Resolve.PlaceKey(pageId, tab, id);
         keys.Insert(keys.IndexOf(first), place);
         return new Dictionary<string, SectionRun>(StringComparer.Ordinal) { [place] = new SectionRun { Id = id, Tab = tab, Added = true } };
@@ -1694,7 +1697,8 @@ public static class Customize
     {
         Lang lang = ctx.Spec.Conventions?.Lang;
         var known = ctx.Spec.ResolvedSettings.Where(s => s.SectionId != null).Select(s => (Id: s.SectionId, Title: s.Section))
-            .Concat((ctx.Spec.Schema?.Settings ?? []).Where(s => s.Section != null).Select(s => (Id: s.Section, Title: lang?.Section(s.Section) ?? s.Section)))
+            .Concat((ctx.Spec.Schema?.Settings ?? []).Where(s => s.Section != null).Select(s => s.Section).Concat(ctx.Spec.NestedSections.Select(n => n.Inside))
+                .Select(id => (Id: id, Title: lang?.Section(id) ?? id)))
             .ToList();
         return known.Where(k => k.Id == name).Select(k => k.Id).FirstOrDefault()
             ?? known.Where(k => string.Equals(k.Title, name, StringComparison.CurrentCultureIgnoreCase) || string.Equals(k.Id, name, StringComparison.CurrentCultureIgnoreCase))
@@ -2220,12 +2224,23 @@ public static class Customize
         foreach (SectionRun run in line.Where(r => r.Id != null))
         {
             ctx.Layout.SetSection(pageId, run.Tab, run.Id, "row", row ?? OwnLine(ctx, pageId, run.Tab, run.Id));
-            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "in", run.In);
+            ctx.Layout.SetSection(pageId, run.Tab, run.Id, "in", InEntry(ctx, pageId, run.Tab, run.Id, run.In));
             ctx.Layout.SetSection(pageId, run.Tab, run.Id, "under", run.Under ? true : null);
             ctx.Layout.SetSection(pageId, run.Tab, run.Id, "half", run.Half ? true : null);
             if (!run.Held)
                 ctx.Layout.SetSection(pageId, run.Tab, run.Id, "column", run.Half && run.Column > 0 ? run.Column : null);
         }
+    }
+
+    // What the layout file says for the section another one stands in, null for the page itself: nothing where the project
+    // has it so, "" for the page against a section the project puts it into. With a line or a pin of the user's it names the
+    // section all the same: without it, those are from before the project had it so, and were on the page.
+    private static string InEntry(PageContext ctx, string pageId, string tab, string id, string holder)
+    {
+        if (holder != ctx.Spec.DeclaredInsideOf(id, pageId, tab))
+            return holder ?? "";
+        LayoutSection its = ctx.Layout.SectionOf(pageId, tab, id);
+        return its?.Row != null || Array.IndexOf(PinnedSection.Places, its?.Pin?.Trim().ToLowerInvariant()) >= 0 ? holder : null;
     }
 
     // What the layout file says for a section on a line of its own: "" against a row the project declares, else nothing.
@@ -2556,6 +2571,7 @@ public static class Customize
                 ctx.Layout.SetSection(targetPage, tab, moved.Id, "title", title);
             // At the end of the page, on a line of its own, whatever row the project declares for it there.
             ctx.Layout.SetSection(targetPage, tab, moved.Id, "row", OwnLine(ctx, targetPage, tab, moved.Id));
+            ctx.Layout.SetSection(targetPage, tab, moved.Id, "in", InEntry(ctx, targetPage, tab, moved.Id, null));
             ctx.Layout.SetSection(targetPage, tab, moved.Id, "half", moved.Columns > 1 ? true : null);
         }
         bool keeps = moved.KeepsFields || (last >= 0 && there[last].SectionKeepsFields);
@@ -2573,13 +2589,17 @@ public static class Customize
         SchemaPage.Whole(runs, run).SelectMany(r => r.Fields).All(f => Fits(f, pageId));
 
     /// <summary>Moves a section the user added to the end of another page or tab, with the fields and the sections in it as
-    /// they stand there. Of a section whose name that tab has already, the fields go to the end of that one.</summary>
+    /// they stand there. Of a section whose name that tab has already, the fields go to the end of that one; so does what is
+    /// in one the project puts others into on both.</summary>
     private static void MoveAdded(PageContext ctx, string pageId, List<SectionRun> runs, SectionRun moved, string targetPage, string targetTab)
     {
         var whole = SchemaPage.Whole(runs, moved).ToList();
         HoldPlaces(ctx, pageId, runs);
         KeepSections(ctx, runs, null);
         LeaveLine(ctx, pageId, runs, moved);
+        // The lines in it go along, those too that the project declares for this page.
+        foreach (List<SectionRun> line in SectionLines(runs).Where(l => !l.Contains(moved) && l.All(whole.Contains)))
+            WriteLine(ctx, pageId, line);
         Setting first = whole.SelectMany(r => r.Fields).FirstOrDefault(f => !f.Stub);
         string tab = targetTab ?? ctx.Spec.TabOf?.Invoke((first ?? moved.Fields[0]).Key, targetPage);
         var fields = new HashSet<Setting>(whole.SelectMany(r => r.Fields));
@@ -2590,19 +2610,23 @@ public static class Customize
         var arriving = new Dictionary<string, SectionRun>(StringComparer.Ordinal);
         foreach (SectionRun run in whole)
         {
-            int last = run.Added ? -1 : there.FindLastIndex(s => s.SectionId == run.Id && s.TabId == tab);
-            string id = names[run.Id] = run.Added ? FreeId(ctx, targetPage, tab, run.Id, others) : run.Id;
+            bool joins = !run.Added || others.Any(r => r.Given && r.Tab == tab && r.Id == run.Id);
+            int last = joins ? there.FindLastIndex(s => s.SectionId == run.Id && s.TabId == tab) : -1;
+            string id = names[run.Id] = joins ? run.Id : FreeId(ctx, targetPage, tab, run.Id, others);
             if (last < 0)
             {
                 ctx.Layout.CopySection(pageId, run.Tab, run.Id, targetPage, tab, id);
-                ctx.Layout.SetSection(targetPage, tab, id, "in", run == moved ? null : names[run.In]);
+                ctx.Layout.SetSection(targetPage, tab, id, "in", InEntry(ctx, targetPage, tab, id, run == moved ? null : names[run.In]));
+                if (run.Added)
+                    ctx.Layout.SetSection(targetPage, tab, id, "added", ctx.Spec.DeclaredHolder(id, targetPage, tab) ? null : true);
                 if (id != run.Id && ctx.Layout.SectionOf(targetPage, tab, id)?.Title == null)
                     ctx.Layout.SetSection(targetPage, tab, id, "title", run.Title);
             }
-            if (run == moved)
+            if (run == moved && !joins)
             {
-                // On a line of its own there.
-                foreach (string property in new[] { "row", "under", "column" })
+                // On a line of its own there, whatever row the project declares for it.
+                ctx.Layout.SetSection(targetPage, tab, id, "row", OwnLine(ctx, targetPage, tab, id));
+                foreach (string property in new[] { "under", "column" })
                     ctx.Layout.SetSection(targetPage, tab, id, property, null);
                 ctx.Layout.SetSection(targetPage, tab, id, "half", moved.Columns > 1 ? true : null);
             }
@@ -2613,7 +2637,7 @@ public static class Customize
             foreach (Setting field in run.Fields)
             {
                 string key = field.Key;
-                if (field.Stub && run.Added)
+                if (field.Stub && !joins)
                 {
                     key = Resolve.PlaceKey(targetPage, tab, id);
                     arriving[key] = new SectionRun { Id = id, Tab = tab };
@@ -2661,6 +2685,7 @@ public static class Customize
         }
         ctx.Layout.SetSection(pageId, run.Tab, run.Id, "pin", pin == ctx.Spec.DeclaredPinOf(run.Id, pageId, run.Tab) ? null : pin ?? PinnedSection.Loose);
         ctx.Layout.SetSection(pageId, run.Tab, run.Id, "at", pin == PinnedSection.Here ? at : null);
+        ctx.Layout.SetSection(pageId, run.Tab, run.Id, "in", InEntry(ctx, pageId, run.Tab, run.Id, run.In));
         HoldColumn(ctx, pageId, run, pin != null);
         if (pin != null)
             return true;
@@ -2951,7 +2976,7 @@ public static class Customize
                 menu.Items.Add(frame);
             }
             menu.Items.Add(new Separator());
-            if (run.Added)
+            if (run.Added && !run.Given)
             {
                 // The extension declares nothing for it to go back to: it goes, once nothing is in it.
                 MenuItem delete = Item(Text.T("cust.deleteSection"), () =>

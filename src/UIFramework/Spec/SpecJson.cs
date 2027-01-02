@@ -304,6 +304,9 @@ public static class SpecJson
                 // Side by side with the sections that name the same row, one after the other.
                 if (!string.IsNullOrWhiteSpace(Str(section["row"])))
                     spec.SectionRows.Add(new DeclaredRow { Name = name, Page = page, Tab = tab, Row = Str(section["row"]).Trim(), Under = section["under"]?.Type == JTokenType.Boolean && (bool)section["under"] });
+                // Below the heading of another one, which needs no field of its own.
+                if (!string.IsNullOrWhiteSpace(Str(section["inside"])))
+                    spec.NestedSections.Add(new NestedSection { Name = name, Page = page, Tab = tab, Inside = Str(section["inside"]).Trim() });
                 // Its heading in bold, italic, underlined or struck through.
                 if (!string.IsNullOrWhiteSpace(Str(section["style"])))
                     spec.StyledSections.Add(new StyledSection { Name = name, Page = page, Tab = tab, Style = Str(section["style"]).Trim() });

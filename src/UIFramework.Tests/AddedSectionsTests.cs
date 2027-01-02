@@ -347,6 +347,26 @@ namespace UIFramework.Tests
         });
 
         [Fact]
+        public void Sections_the_project_puts_side_by_side_stay_so_on_another_page() => Sta(() =>
+        {
+            string json = Json.Replace(@"""title"": ""Demo"",", @"""title"": ""Demo"", ""sections"": [ { ""name"": ""B"", ""page"": ""p"", ""row"": ""r"" }, { ""name"": ""C"", ""page"": ""p"", ""row"": ""r"" } ],");
+            var spec = Window(out var schema, @"{ ""sections"": { ""p"": { ""G"": { ""added"": true, ""order"": 3 }, ""B"": { ""in"": ""G"" }, ""C"": { ""in"": ""G"" } } } }", json: json);
+            Assert.Equal("-[h1] ; A[a1 a2] ; G[]{B[b1] | C[c1]}", Shape(spec));
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "p", "~p/G", "q"));
+            Again(spec, schema);
+            Assert.Equal("A[q1] ; G[]{B[b1] | C[c1]}", Shape(spec, "q"));
+        });
+
+        [Fact]
+        public void A_section_moved_to_a_page_goes_into_none_it_once_stood_in_there() => Sta(() =>
+        {
+            var spec = Window(out var schema, @"{ ""sections"": { ""q"": { ""G"": { ""added"": true, ""order"": 30 }, ""B"": { ""in"": ""G"" } } } }");
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "p", "b1", "q"));
+            Again(spec, schema);
+            Assert.Equal("A[q1] ; G[] ; B[b1]", Shape(spec, "q"));
+        });
+
+        [Fact]
         public void The_frame_goes_around_fields_alone_too_and_along_to_another_page() => Sta(() =>
         {
             var spec = Window(out var schema);

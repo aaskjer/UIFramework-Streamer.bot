@@ -7,6 +7,27 @@ pre-release can be marked stable afterwards, as 3.5.0 and 4.0.1 were. `lib/v3/la
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [4.2.0] - 2027-01-02
+
+An extension can put its sections into another one, under one heading. The host block has the new `inside` for it; the settings action
+is unchanged.
+
+### Added
+
+- **Sections inside another one, declared by the extension.** `.Section("Filter", page: "game", row: "board", inside: "Scoreboard")`
+  puts a section below the heading "Scoreboard", as the customise mode does with a section of the user's own (`inside` in
+  `window.sections`). The section around needs no setting and no declaration of its own. In the normal window it is a heading
+  over the others, gone while none of them shows (unless it is pinned); in the customise mode it is a frame around them that can be moved, taken apart and reset.
+  The user's layout has the last word, and one of their own by the same name stays the only one. An older window
+  passes over `inside` and shows the sections without the common heading. `uiframework.layout.default.json` names it as `in`.
+
+### Fixed
+
+- **A section of the user's own keeps its lines on another page.** Sections in it that only the extension puts side by side (`row`) stood one
+  under the other once the whole was moved to another page.
+- **A section moved to another page stands on that page.** Where it had once stood in a section of the user's own there, it went
+  back into that one.
+
 ## [4.1.1] - 2027-01-02
 
 A condition and the user's *Hide* and *Show* switch the same thing, and sections with the same heading stay apart. The settings action
