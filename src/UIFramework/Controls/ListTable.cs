@@ -19,10 +19,10 @@ namespace UIFramework;
 /// The table layout of a list with many or long columns (a question editor): every row one line of a grid,
 /// edited where it stands. A click into a cell edits it, a switch column is a checkbox in every row that toggles
 /// with one click, a read-only column only shows. A search box sits above; Add row, Remove row (the picked rows,
-/// or Delete) and Restore defaults below. A row keeps every property it came with, so keys the game writes and no
-/// column shows (a timestamp) survive a save. With fixed rows there is no Add row, Remove row or Restore defaults,
-/// and Delete removes nothing; a filter (<see cref="RowFilter"/>) says which rows show, and the search and the
-/// count work on those. A JSON array in a read-only cell shows as "a, b" and stays the array it is.
+/// as Delete and a row's right-click menu do) and Restore defaults below. A row keeps every property it came with, so
+/// keys the game writes and no column shows (a timestamp) survive a save. With fixed rows there is no Add row, Remove
+/// row, Restore defaults or menu, and Delete removes nothing; a filter (<see cref="RowFilter"/>) says which rows show,
+/// and the search and the count work on those. A JSON array in a read-only cell shows as "a, b" and stays the array it is.
 /// </summary>
 public sealed class ListTable
 {
@@ -185,6 +185,12 @@ public sealed class ListTable
             if (s is DataGridCell cell && !cell.IsEditing && !cell.IsReadOnly && !(cell.Column is DataGridTemplateColumn))
                 _grid.BeginEdit();
         })));
+        ContextMenu menu = _fixedRows ? null : new ContextMenu();
+        if (menu != null)
+        {
+            cellStyle.Setters.Add(new Setter(FrameworkElement.ContextMenuProperty, menu));
+            cellStyle.Setters.Add(new EventSetter(FrameworkElement.ContextMenuOpeningEvent, new ContextMenuEventHandler((s, e) => FillMenu(menu, (DataGridCell)s))));
+        }
         _grid.CellStyle = cellStyle;
 
         var shown = new Style(typeof(TextBlock));
@@ -199,6 +205,9 @@ public sealed class ListTable
         editing.Setters.Add(new Setter(TextBoxBase.CaretBrushProperty, new SolidColorBrush(Theme.InputFg)));
         editing.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
         editing.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(3, 3, 3, 3)));
+        // In place of a text box's own, which knows nothing of rows.
+        if (menu != null)
+            editing.Setters.Add(new Setter(FrameworkElement.ContextMenuProperty, menu));
 
         // The rows as they are shown, counted in a first column; left out where the rows carry a number of their own.
         if (rowNumbers)
@@ -497,6 +506,37 @@ public sealed class ListTable
         var record = new Record(data, _columns, (row, column) => Changed((row, column))) { Out = loaded && _rowFilter != null && !_rowFilter(data) };
         _records.Insert(at < 0 ? _records.Count : at, record);
         return record;
+    }
+
+    /// <summary>Fills the right-click menu of the rows as it opens on a cell: it removes the cell's row, or all picked ones
+    /// where that is one of them. In a cell being typed in, what a text box offers comes first.</summary>
+    private void FillMenu(ContextMenu menu, DataGridCell cell)
+    {
+        // A table one cannot change (greyed out, in the customise mode) hears of the click, too.
+        if (!cell.IsEnabled)
+            return;
+        // Picked here, before the grid does it: it would put the focus into the cell too, and that starts an edit.
+        if (!_grid.SelectedItems.Contains(cell.DataContext))
+            _grid.SelectedItem = cell.DataContext;
+        menu.Items.Clear();
+        if (cell.Content is TextBox typed)
+        {
+            menu.Items.Add(new MenuItem { Header = Text.T("edit.cut"), Command = ApplicationCommands.Cut, CommandTarget = typed });
+            menu.Items.Add(new MenuItem { Header = Text.T("edit.copy"), Command = ApplicationCommands.Copy, CommandTarget = typed });
+            menu.Items.Add(new MenuItem { Header = Text.T("edit.paste"), Command = ApplicationCommands.Paste, CommandTarget = typed });
+            menu.Items.Add(new Separator());
+        }
+        int picked = _grid.SelectedItems.Count;
+        var remove = new MenuItem { Header = picked == 1 ? Text.T("list.remove") : Text.T("list.removeMany", picked) };
+        remove.Click += (s, e) =>
+        {
+            // What is typed right now is written first, as it is when a click on the button takes the focus away: it stays in
+            // its row, and where that is the one to go, undo brings it back too.
+            if (FocusManager.GetFocusedElement(FocusManager.GetFocusScope(_grid)) is TextBox box && box.IsDescendantOf(_grid))
+                box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            RemoveSelected();
+        };
+        menu.Items.Add(remove);
     }
 
     private void RemoveSelected()

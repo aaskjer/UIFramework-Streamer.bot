@@ -754,7 +754,6 @@ public static class Ui
         track.SetValue(FrameworkElement.HeightProperty, 18.0);
         track.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
         track.SetValue(Border.BackgroundProperty, new SolidColorBrush(Theme.ToggleOff));
-        track.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         var knob = new FrameworkElementFactory(typeof(Ellipse), "Knob");
         knob.SetValue(FrameworkElement.WidthProperty, 14.0);
         knob.SetValue(FrameworkElement.HeightProperty, 14.0);
@@ -765,12 +764,10 @@ public static class Ui
         track.AppendChild(knob);
         var content = new FrameworkElementFactory(typeof(ContentPresenter));
         content.SetValue(FrameworkElement.MarginProperty, new Thickness(8, 0, 0, 0));
-        content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        // A dock, not a row: the label gets the width that is left and wraps in it. In a row it was measured without
-        // a limit and cut at the window's edge with no "…" (long German and Spanish labels in a narrow window).
-        var root = new FrameworkElementFactory(typeof(DockPanel));
+        // The label gets the width that is left and wraps in it, and the track stays beside its first line.
+        var root = new FrameworkElementFactory(typeof(FirstLinePanel));
+        root.SetValue(FirstLinePanel.LabelProperty, 1);
         root.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
-        track.SetValue(DockPanel.DockProperty, Dock.Left);
         root.AppendChild(track);
         root.AppendChild(content);
         var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = root };
@@ -796,7 +793,6 @@ public static class Ui
         box.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         box.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Theme.InputBorder));
         box.SetValue(Border.BackgroundProperty, new SolidColorBrush(Theme.InputBg));
-        box.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         var tick = new FrameworkElementFactory(typeof(System.Windows.Shapes.Path), "Tick");
         tick.SetValue(System.Windows.Shapes.Path.DataProperty, Geometry.Parse("M 3,7.5 L 6,10.5 L 11,4"));
         tick.SetValue(System.Windows.Shapes.Shape.StrokeProperty, new SolidColorBrush(Theme.OnAccent));
@@ -808,10 +804,9 @@ public static class Ui
         box.AppendChild(tick);
         var content = new FrameworkElementFactory(typeof(ContentPresenter), "Label");
         content.SetValue(FrameworkElement.MarginProperty, new Thickness(7, 0, 0, 0));
-        content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        var root = new FrameworkElementFactory(typeof(DockPanel), "Root");
+        var root = new FrameworkElementFactory(typeof(FirstLinePanel), "Root");
+        root.SetValue(FirstLinePanel.LabelProperty, 1);
         root.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
-        box.SetValue(DockPanel.DockProperty, Dock.Left);
         root.AppendChild(box);
         root.AppendChild(content);
         var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = root };

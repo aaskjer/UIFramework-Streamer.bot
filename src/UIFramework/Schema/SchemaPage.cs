@@ -577,6 +577,8 @@ public static class SchemaPage
                             }
                         }
                     }
+                if (wrap != null || !(named || HasCells(kind)))
+                    LevelSwitches(fields.Select(f => (f.Field, Core(ctx.Parts.Elements[f.Field.Key]))).ToList());
                 // Fields the user put beside each other stay so for as long as they fit at all.
                 Add(Ui.Row(weights, cells, c => Ui.ControlOf(Core(c)), fields.Any(f => IsPlaced(f.Field))));
                 foreach (FrameworkElement line in lines)
@@ -758,8 +760,26 @@ public static class SchemaPage
             else
                 Ui.Held(button);
         }
-        else if (core is CheckBox toggle)
-            Ui.Held(toggle);
+        else
+            SwitchesOf(core).ForEach(toggle => Ui.Held(toggle));
+    }
+
+    /// <summary>A switch, also the one bound to an action with its stand-in; nothing for any other field.</summary>
+    private static List<CheckBox> SwitchesOf(FrameworkElement core) =>
+        core is CheckBox toggle ? [toggle] : core is StackPanel { Tag: ActionSwitchTag } bound ? bound.Children.OfType<CheckBox>().ToList() : [];
+
+    private const string ActionSwitchTag = "uiframework.actionSwitch";
+
+    /// <summary>Has the switches of a line stand on one height, however many lines their labels take: beside labelled
+    /// fields where <see cref="InRow"/> has them, else at the top of the line.</summary>
+    private static void LevelSwitches(List<(Setting Field, FrameworkElement Core)> line)
+    {
+        bool labelled = line.Any(f => SwitchesOf(f.Core).Count == 0 && f.Field.Kind is not ("action" or "note"));
+        foreach (CheckBox toggle in line.SelectMany(f => SwitchesOf(f.Core)))
+            if (labelled)
+                Ui.Held(toggle);
+            else
+                toggle.VerticalAlignment = VerticalAlignment.Top;
     }
 
     /// <summary>The field inside a help-line wrapper, or the element itself.</summary>
@@ -1159,7 +1179,7 @@ public static class SchemaPage
         TextBlock why = Ui.Note("");
         why.Tag = ActionLineTag;
         why.Visibility = Visibility.Collapsed;
-        var stack = new StackPanel();
+        var stack = new StackPanel { Tag = ActionSwitchTag };
         stack.Children.Add(toggle);
         CheckBox standIn = null;
         if (sets)
