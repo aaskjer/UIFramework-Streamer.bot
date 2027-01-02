@@ -48,6 +48,8 @@ public sealed class SectionRun
     /// <summary>Whether the user added it in the customise mode: it stays without a field, and takes whole sections
     /// (<see cref="In"/>) besides fields.</summary>
     public bool Added;
+    /// <summary>Whether one the user added has a frame around it in the normal window.</summary>
+    public bool Framed;
     /// <summary>The section it stands in, by that one's <see cref="Id"/>; null for one on the page itself. The sections
     /// in another one have lines of their own there, as those of a tab have.</summary>
     public string In;
@@ -237,6 +239,7 @@ public static class SchemaPage
                         Under = headed && setting.SectionUnder,
                         Tab = setting.TabId,
                         Added = headed && setting.SectionAdded,
+                        Framed = headed && setting.SectionFramed,
                         In = setting.SectionIn,
                         KeepsFields = headed && setting.SectionKeepsFields,
                         Pin = headed ? setting.SectionPin : null,
@@ -628,7 +631,9 @@ public static class SchemaPage
             }
             bool framed = wrap != null && run.Title != null;
             bool holds = run.Added && everywhere.Any(r => r.In == run.Id && r.Tab == run.Tab);
-            bool own = run.Columns > 1 || framed || holds;
+            // A frame of its own in the normal window; in the customise mode every section has one.
+            bool boxed = run.Framed && wrap == null;
+            bool own = run.Columns > 1 || framed || holds || boxed;
             into = own ? new FieldStack() : (Panel)page;
             heading = null;
             sectionFields.Clear();
@@ -674,7 +679,7 @@ public static class SchemaPage
             if (!own)
                 continue;
             FrameworkElement cell = framed ? Customize.WrapSection(ctx, run, into) : into;
-            if (holds && !framed)
+            if (boxed)
             {
                 cell = Box((StackPanel)into);
                 VisibilityWatch.ShowWhileAnyVisible(cell, sectionFields.ToList());
@@ -694,7 +699,7 @@ public static class SchemaPage
         return all;
     }
 
-    /// <summary>The frame around a section that holds others, which shows what stands in it.</summary>
+    /// <summary>The frame around a section the user gave one, which shows what stands in it.</summary>
     private static Border Box(StackPanel content)
     {
         var box = new Border
@@ -715,7 +720,7 @@ public static class SchemaPage
         return box;
     }
 
-    /// <summary>What the frame around a section that holds others is marked with.</summary>
+    /// <summary>What the frame around a section in the normal window is marked with.</summary>
     public const string BoxTag = "uiframework.sectionBox";
 
     /// <summary>What a column of sections one under the other is marked with, for the customise mode to find them.</summary>

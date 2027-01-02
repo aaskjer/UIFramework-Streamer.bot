@@ -461,6 +461,7 @@
     "cust.deleteSection.full": "Empty it first: only an empty section can be deleted.",
     "cust.drag.kept": "Drag to another place in the section '{0}'. Its fields stay in it.",
     "cust.keepFields": "Keep its fields in it",
+    "cust.frame": "Frame in the normal window",
     "cust.kept.tip": "Keeps its fields in it; the section only moves as a whole.",
     "cust.pin.here": "Pin it where it is",
     "cust.pin.top": "Pin to the top",

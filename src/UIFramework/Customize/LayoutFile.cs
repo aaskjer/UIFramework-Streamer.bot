@@ -506,6 +506,7 @@ public sealed class LayoutFile
             Order = Int(e, "order"),
             Style = Str(e, "style"),
             Added = Bool(e, "added") == true,
+            Frame = Bool(e, "frame") == true,
             In = Str(e, "in")
         };
     }
@@ -560,7 +561,7 @@ public sealed class LayoutFile
     /// The file is not written here.</summary>
     public void ResetSection(string page, string tab, string id)
     {
-        string[] properties = ["row", "under", "half", "title", "keepFields", "pin", "at", "column", "columns", "depth", "order", "style", "added", "in"];
+        string[] properties = ["row", "under", "half", "title", "keepFields", "pin", "at", "column", "columns", "depth", "order", "style", "added", "frame", "in"];
         foreach (string property in properties)
         {
             SetSection(page, tab, id, property, null);
@@ -694,6 +695,8 @@ public sealed class LayoutSection
     public string Style;
     /// <summary>The user added the section: it stays without a field, and other sections can stand in it.</summary>
     public bool Added;
+    /// <summary>For a section the user added: it has a frame around it in the normal window.</summary>
+    public bool Frame;
     /// <summary>The section it stands in, one the user added on the same page and tab. Null, or one that is not there:
     /// on the page itself.</summary>
     public string In;

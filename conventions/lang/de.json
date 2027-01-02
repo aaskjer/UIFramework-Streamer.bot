@@ -607,6 +607,7 @@
     "cust.deleteSection.full": "Erst ausräumen: Nur ein leerer Abschnitt lässt sich löschen.",
     "cust.drag.kept": "An eine andere Stelle im Abschnitt „{0}“ ziehen. Seine Felder bleiben darin.",
     "cust.keepFields": "Felder an den Abschnitt binden",
+    "cust.frame": "Rahmen im normalen Fenster",
     "cust.kept.tip": "Behält seine Felder; der Abschnitt bewegt sich nur als Ganzes.",
     "cust.pin.here": "Hier anpinnen",
     "cust.pin.top": "Oben anpinnen",

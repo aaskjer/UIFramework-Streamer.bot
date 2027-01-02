@@ -324,6 +324,9 @@ public sealed class Setting
     /// <summary>The field's section is one the user added (<c>sections.&lt;page&gt;.&lt;id&gt;.added</c>): it takes whole
     /// sections too. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     internal bool SectionAdded;
+    /// <summary>That section has a frame around it in the normal window (<c>sections.&lt;page&gt;.&lt;id&gt;.frame</c>).
+    /// Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    internal bool SectionFramed;
     /// <summary>The section the field's section stands in, one the user added (<c>sections.&lt;page&gt;.&lt;id&gt;.in</c>);
     /// null where it stands on the page itself. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     internal string SectionIn;
