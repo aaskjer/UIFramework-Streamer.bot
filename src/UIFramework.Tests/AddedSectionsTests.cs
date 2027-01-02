@@ -277,10 +277,15 @@ namespace UIFramework.Tests
         });
 
         [Fact]
-        public void The_normal_window_frames_what_stands_in_it() => Sta(() =>
+        public void The_normal_window_frames_it_only_where_the_user_says_so() => Sta(() =>
         {
             var spec = Window(out var schema);
             Assert.True(Customize.PutSectionInNew(Context(spec), "p", "a1", "G"));
+            Again(spec, schema, false);
+            FrameworkElement plain = Page(spec);
+            Assert.DoesNotContain(In<Border>(plain), b => (b.Tag as string) == SchemaPage.BoxTag);
+            Assert.Equal(new[] { "G", "A", "B" }, In<TextBlock>(plain).Select(t => t.Text).Where(t => t == "G" || t == "A" || t == "B"));
+            spec.Layout.SetSection("p", "G", "frame", true);
             Again(spec, schema, false);
             Border box = In<Border>(Page(spec)).Single(b => (b.Tag as string) == SchemaPage.BoxTag);
             Assert.Equal(new[] { "G", "A" }, In<TextBlock>(box).Select(t => t.Text).Where(t => t == "G" || t == "A" || t == "B"));
@@ -294,6 +299,73 @@ namespace UIFramework.Tests
                 spec.Layout.SetField(key, "hidden", true);
             Again(spec, schema, false);
             Assert.Equal("-[h1] ; B[b1] ; C[c1]", Shape(spec));
+        });
+
+        [Fact]
+        public void The_menu_of_its_heading_turns_the_frame_on_and_off() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            List<MenuItem> Entries() => In<FrameworkElement>(Page(spec)).Where(e => e.ContextMenu != null)
+                .SelectMany(e => e.ContextMenu.Items.OfType<MenuItem>()).Where(i => (i.Header as string) == Text.T("cust.frame")).ToList();
+            // A section the extension declares has none to turn on.
+            Assert.Empty(Entries());
+            Assert.True(Customize.PutSectionInNew(Context(spec), "p", "a1", "G"));
+            Again(spec, schema);
+            foreach (bool on in new[] { true, false })
+            {
+                MenuItem entry = Assert.Single(Entries());
+                Assert.Equal(!on, entry.IsChecked);
+                entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, entry));
+                Assert.Equal(on, spec.Layout.SectionOf("p", "G").Frame);
+                Again(spec, schema);
+            }
+            // Turned off, the file says nothing about it.
+            Assert.DoesNotContain("frame", File.ReadAllText(spec.Layout.Path));
+        });
+
+        [Fact]
+        public void It_takes_no_room_while_conditions_hide_all_that_is_in_it() => Sta(() =>
+        {
+            const string json = @"{ ""host"": ""demo"", ""settings"": [ { ""key"": ""on"", ""default"": false, ""page"": ""p"" },
+                { ""key"": ""s1"", ""default"": """", ""page"": ""p"", ""section"": ""S"", ""showWhen"": ""on"" } ],
+                ""window"": { ""title"": ""Demo"", ""pages"": [ { ""id"": ""p"", ""title"": ""P"" } ] } }";
+            double Height(string sections)
+            {
+                var spec = Window(out _, @"{ ""sections"": { ""p"": {" + sections + "} } }", false, json);
+                PageContext ctx = Context(spec);
+                var page = (FrameworkElement)spec.Pages.First(p => p.Id == "p").Build(ctx);
+                foreach (Action wire in ctx.AfterBuild.ToList())
+                    wire();
+                var content = (FrameworkElement)In<ScrollViewer>(page).First().Content;
+                content.Measure(new Size(800, double.PositiveInfinity));
+                Assert.Equal(Visibility.Collapsed, ctx.Parts.Elements["s1"].Visibility);
+                return content.DesiredSize.Height;
+            }
+            double none = Height("");
+            Assert.Equal(none, Height(@"""G"": { ""added"": true, ""order"": 5000 }, ""S"": { ""in"": ""G"" }"), 1);
+            Assert.Equal(none, Height(@"""G"": { ""added"": true, ""order"": 5000, ""frame"": true }, ""S"": { ""in"": ""G"" }"), 1);
+        });
+
+        [Fact]
+        public void The_frame_goes_around_fields_alone_too_and_along_to_another_page() => Sta(() =>
+        {
+            var spec = Window(out var schema);
+            Assert.True(Customize.PutSectionInNew(Context(spec), "p", "a1", "G"));
+            spec.Layout.SetSection("p", "G", "frame", true);
+            Again(spec, schema);
+            Assert.True(Customize.MoveSectionToPage(Context(spec), "p", "~p/G", "q"));
+            Again(spec, schema);
+            Assert.True(spec.Layout.SectionOf("q", "G").Frame);
+            // The page has a section A, which took A's fields: G is empty there.
+            Field(spec, schema, "q1", "~q/G", false, false, "q");
+            Assert.Equal("A[a1 a2] ; G[q1]", Shape(spec, "q"));
+            Again(spec, schema, false);
+            Border box = In<Border>(Page(spec, "q")).Single(b => (b.Tag as string) == SchemaPage.BoxTag);
+            Assert.Contains("G", In<TextBlock>(box).Select(t => t.Text));
+            // One the extension declares gets none, whatever the file says.
+            spec.Layout.SetSection("p", "B", "frame", true);
+            Again(spec, schema, false);
+            Assert.DoesNotContain(In<Border>(Page(spec)), b => (b.Tag as string) == SchemaPage.BoxTag);
         });
 
         [Fact]

@@ -607,6 +607,7 @@
     "cust.deleteSection.full": "Videz-la d'abord : seule une section vide peut être supprimée.",
     "cust.drag.kept": "Faites glisser vers un autre endroit de la section « {0} ». Ses champs y restent.",
     "cust.keepFields": "Attacher ses champs à la section",
+    "cust.frame": "Cadre dans la fenêtre normale",
     "cust.kept.tip": "Garde ses champs ; la section ne se déplace qu'en entier.",
     "cust.pin.here": "Épingler ici",
     "cust.pin.top": "Épingler en haut",

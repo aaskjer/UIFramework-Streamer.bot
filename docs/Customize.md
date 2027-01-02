@@ -100,8 +100,9 @@ The rest of this page has every detail: what goes where, and what the files hold
   stand in another one.
   - It moves with everything in it, to another page as well. *Keep its fields in it* keeps its sections, too, and the fields
     of those: within it they can be moved, out of it they cannot.
-  - In the normal window it is a frame around its sections, with its heading; one with fields alone looks like every
-    other section. With nothing to show in it, it does not show, unless it is pinned.
+  - In the normal window it looks like every other section, the sections in it below its heading. *Frame in the normal window* in
+    its menu puts a frame around the whole (from 4.0.2). With nothing to show in it, it does not show. Pinned, it stays while it
+    is empty or its fields are hidden, but not while `showWhen` hides them all.
   - *Delete this section*, in place of *Reset this section*, is greyed until it is empty. *Reset layout* takes it away, and what was in it goes back to where the
     extension declares it.
   - The pages the window draws itself (Messages, Log, Help, About) have none.
@@ -322,6 +323,7 @@ is moved there when the window opens; a file the folder has already is not repla
 | `sections.<page>.<name>.column`, `.columns`, `.depth` | for a pinned section beside others: the column it stands in, counted from 0, how many columns its line keeps, and how many sections may stand above it in its column. Left out: as the line is |
 | `sections.<page>.<name>.order` | for a section without fields that a pin keeps, and for one the user added, with fields or without: its place among the page's fields |
 | `sections.<page>.<name>.added` | `true`: a section the user added. It stays without a field, and other sections can stand in it |
+| `sections.<page>.<name>.frame` | `true`: one with `added` has a frame around it in the normal window (from 4.0.2). Left out: none |
 | `sections.<page>.<name>.in`    | the section it stands in, one with `added` on the same page (and tab), by its name here. Left out, or one that is not there: on the page itself |
 | `fields.<key>.style`, `sections.<page>.<name>.style` | how the label or the heading is written: `bold`, `italic`, `underline`, `strikethrough`, or several in one text (`"bold italic"`); `""`: as usual, where the extension gives it a style. Left out: as declared |
 | `fields.<key>.half`            | `true`: the field takes half the width of its line, with nothing beside it; two such fields one after the other share a line, one with `"row": ""` has its line alone. `false`: a number with no other number beside it, half the width by itself, takes the whole line. Not taken while the field shares a row with others |

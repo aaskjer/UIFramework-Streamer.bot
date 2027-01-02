@@ -2919,6 +2919,19 @@ public static class Customize
             keep.IsCheckable = true;
             keep.IsChecked = run.KeepsFields;
             menu.Items.Add(keep);
+            if (run.Added)
+            {
+                // The mode frames every section, so the entry says which window it is about.
+                MenuItem frame = Item(Text.T("cust.frame"), () =>
+                {
+                    ctx.Layout.SetSection(pageId, run.Tab, run.Id, "frame", run.Framed ? null : true);
+                    _focusSection = head;
+                    Commit(ctx, pageId);
+                });
+                frame.IsCheckable = true;
+                frame.IsChecked = run.Framed;
+                menu.Items.Add(frame);
+            }
             menu.Items.Add(new Separator());
             if (run.Added)
             {

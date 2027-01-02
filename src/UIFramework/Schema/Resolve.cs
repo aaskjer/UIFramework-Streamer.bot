@@ -763,6 +763,7 @@ public static class Resolve
             LayoutSection its = Its(id);
             setting.SectionId = id;
             setting.SectionAdded = added.Contains(id);
+            setting.SectionFramed = setting.SectionAdded && its.Frame;
             setting.SectionPin = PinOf(id);
             setting.SectionAt = its?.At;
             setting.SectionColumn = its?.Column;

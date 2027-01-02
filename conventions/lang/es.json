@@ -607,6 +607,7 @@
     "cust.deleteSection.full": "Vacíala primero: solo se puede eliminar una sección vacía.",
     "cust.drag.kept": "Arrástralo a otro lugar de la sección '{0}'. Sus campos se quedan en ella.",
     "cust.keepFields": "Fijar sus campos a la sección",
+    "cust.frame": "Marco en la ventana normal",
     "cust.kept.tip": "Conserva sus campos; la sección solo se mueve entera.",
     "cust.pin.here": "Fijar aquí",
     "cust.pin.top": "Fijar arriba",

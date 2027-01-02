@@ -7,6 +7,17 @@ pre-release can be marked stable afterwards, as 3.5.0 and 4.0.1 were. `lib/v3/la
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [4.0.2] - 2027-01-02
+
+A section of the user's own has a frame in the normal window only where the user turns it on. The settings action and the host
+block are unchanged.
+
+### Changed
+
+- **A section of the user's own has no frame in the normal window.** One with other sections in it had a frame there that nothing
+  took away. *Frame in the normal window* in its heading's menu puts one around it, with fields alone in it too; the layout file
+  keeps that as `sections.<page>.<name>.frame`.
+
 ## [4.0.1] - 2027-01-02
 
 In the customise mode, a section of the user's own holds other sections, and a field goes anywhere on its line without moving
