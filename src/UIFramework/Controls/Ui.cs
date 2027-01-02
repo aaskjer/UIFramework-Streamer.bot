@@ -127,8 +127,9 @@ public static class Ui
     /// <param name="weights">Per cell, its share of the width; 0: as wide as its field.</param>
     /// <param name="cells">The fields, in the order they read.</param>
     /// <param name="sizedBy">For a cell, the part whose natural width it needs.</param>
-    internal static Grid Row(double[] weights, FrameworkElement[] cells, Func<FrameworkElement, FrameworkElement> sizedBy) =>
-        new FieldRow(weights, cells, sizedBy);
+    /// <param name="together">Whether the line stays one as long as its fields fit beside each other at all.</param>
+    internal static Grid Row(double[] weights, FrameworkElement[] cells, Func<FrameworkElement, FrameworkElement> sizedBy, bool together = false) =>
+        new FieldRow(weights, cells, sizedBy, together);
 
     /// <summary>Sections side by side, each in a column of the same width. In a window too narrow for that
     /// (less than <paramref name="least"/> per column) they go under each other instead, and back beside each

@@ -139,8 +139,8 @@ public static class SchemaPage
         return new PageTabs(ctx, pageId, tabs, preview, panels);
     }
 
-    /// <summary>The customise mode: one field per line, each in a draggable frame with its menu; hidden ones
-    /// dimmed so they can be shown again.</summary>
+    /// <summary>The customise mode: every field in a draggable frame with its menu; those the normal window does not
+    /// show, hidden by the user, the extension or a condition, dimmed.</summary>
     private static void FillCustomizing(PageContext ctx, StackPanel page, List<Setting> settings, string ofPage = null)
     {
         // The page as the window shows it, rows and all, every field in a draggable frame; hidden ones dimmed.
@@ -461,6 +461,9 @@ public static class SchemaPage
     /// <summary>Whether a kind of <see cref="LineOf"/> is a line whose fields have the places the user gave them.</summary>
     internal static bool HasCells(string kind) => kind?.StartsWith(CellsKind, StringComparison.Ordinal) ?? false;
 
+    /// <summary>Whether the user gave a field its line: a row of their own, half the width or a place on it.</summary>
+    private static bool IsPlaced(Setting field) => field.Cells != null || field.Half || field.Row != field.DeclaredRow;
+
     /// <summary>Where the fields of one section are drawn, in the order given: the line, counted from 0, the cell there and
     /// how many cells the line has, empty ones included.</summary>
     internal static List<FieldSpot> Spots(IList<Setting> fields, int columns)
@@ -574,7 +577,8 @@ public static class SchemaPage
                             }
                         }
                     }
-                Add(Ui.Row(weights, cells, c => Ui.ControlOf(Core(c))));
+                // Fields the user put beside each other stay so for as long as they fit at all.
+                Add(Ui.Row(weights, cells, c => Ui.ControlOf(Core(c)), fields.Any(f => IsPlaced(f.Field))));
                 foreach (FrameworkElement line in lines)
                     AddUnder(line);
                 foreach (FrameworkElement box in answers)
@@ -842,7 +846,10 @@ public static class SchemaPage
                             Fields.TwitchOnly(toggle);
                         string bound = !string.IsNullOrWhiteSpace(s.SetsAction) ? s.SetsAction : s.FollowsAction;
                         bool watched = !string.IsNullOrWhiteSpace(bound) && (ctx.Spec?.Actions?.Any(a => a.Name == bound.Trim()) ?? false);
-                        element = watched && !ctx.Customizing ? ActionSwitch(ctx, s, toggle, label, bound.Trim()) : toggle;
+                        element = watched && !InFrame(ctx, s) ? ActionSwitch(ctx, s, toggle, label, bound.Trim()) : toggle;
+                        // What shows while it is on shows as such in the customise mode, too.
+                        if (watched && InFrame(ctx, s) && !string.IsNullOrWhiteSpace(s.SetsAction))
+                            ShowState(ctx, toggle, bound.Trim());
                         break;
                     }
                 case "int":
@@ -1017,30 +1024,39 @@ public static class SchemaPage
         // All of the hiding conditions must hold to show the field. A `requires` with "hide:" in front is no
         // longer read (the red i says so): such a field shows, and is not greyed by a key that is none.
         FrameworkElement target = element;
-        string grey = null;
-        var show = new List<string>();
+        string grey = null, show = ShownWhile(s);
         if (!string.IsNullOrWhiteSpace(s.Requires) && !s.Requires.Trim().StartsWith("hide:", StringComparison.OrdinalIgnoreCase))
             grey = s.Requires.Trim();
-        if (!string.IsNullOrWhiteSpace(s.ShowWhen))
-            show.Add(s.ShowWhen.Trim());
-        if (!string.IsNullOrWhiteSpace(s.SectionShowWhen))
-            show.Add(s.SectionShowWhen.Trim());
-        if (ctx.Customizing)
+        // In the customise mode every field stays in view, and its frame says what a condition hides (Customize.Wrap).
+        if (InFrame(ctx, s))
             return element;
-        // A condition on a multi field asks whether a value is ticked, also while that field is hidden and its
-        // saved text is read: every multi setting's choices are known to the conditions, shown or not.
-        if (grey != null || show.Count > 0)
-            foreach (Setting multi in ctx.Spec?.ResolvedSettings?.Where(x => x.Kind == "multi") ?? [])
-                if (!ctx.Parts.Choices.ContainsKey(multi.Key) && Fields.MultiChoices(multi.Options) is var choices && choices.Count > 0)
-                    ctx.Parts.Choices[multi.Key] = choices.Select(o => o.Value).ToArray();
+        if (grey != null || show != null)
+            KnowChoices(ctx);
         if (grey != null)
             ctx.AfterBuild.Add(() => Requirement.Wire(ctx.Fields, ctx.Parts, grey, on => Grey(target, !on)));
-        if (show.Count > 0)
-        {
-            string all = string.Join(" && ", show);
-            ctx.AfterBuild.Add(() => Requirement.Wire(ctx.Fields, ctx.Parts, all, on => target.Visibility = on ? Visibility.Visible : Visibility.Collapsed));
-        }
+        if (show != null)
+            ctx.AfterBuild.Add(() => Requirement.Wire(ctx.Fields, ctx.Parts, show, on => target.Visibility = on ? Visibility.Visible : Visibility.Collapsed));
         return element;
+    }
+
+    /// <summary>Whether a field stands in a frame of the customise mode. Those of the About page have none there: they
+    /// show as in the normal window.</summary>
+    private static bool InFrame(PageContext ctx, Setting s) => ctx.Customizing && s.Page != Resolve.AboutId;
+
+    /// <summary>The condition a field shows under, its own and its section's in one; null where it has neither.</summary>
+    internal static string ShownWhile(Setting s)
+    {
+        string all = string.Join(" && ", new[] { s.ShowWhen, s.SectionShowWhen }.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()));
+        return all.Length == 0 ? null : all;
+    }
+
+    /// <summary>Tells the conditions the choices of every <c>multi</c> setting, shown or not: a condition on one asks
+    /// whether a value is ticked, also while that field is hidden and its saved text is read.</summary>
+    internal static void KnowChoices(PageContext ctx)
+    {
+        foreach (Setting multi in ctx.Spec?.ResolvedSettings?.Where(x => x.Kind == "multi") ?? [])
+            if (!ctx.Parts.Choices.ContainsKey(multi.Key) && Fields.MultiChoices(multi.Options) is var choices && choices.Count > 0)
+                ctx.Parts.Choices[multi.Key] = choices.Select(o => o.Value).ToArray();
     }
 
     /// <summary>What a country field offers, by the names of the window's language: every country, or the ones its
@@ -1212,6 +1228,19 @@ public static class SchemaPage
             ctx.Parts.OnActions(Apply);
         });
         return stack;
+    }
+
+    /// <summary>Has a switch that sets an action of Streamer.bot show whether that action is on, and no more: it is not
+    /// worked in the customise mode.</summary>
+    private static void ShowState(PageContext ctx, CheckBox toggle, string action)
+    {
+        FieldBinding.MarkTransient(toggle);
+        void Apply() => toggle.IsChecked = (ctx.Parts.Actions?.State(action) ?? ActionWatch.On) == ActionWatch.On;
+        ctx.AfterBuild.Add(() =>
+        {
+            Apply();
+            ctx.Parts.OnActions(Apply);
+        });
     }
 
     /// <summary>The Tag of a help line under a field, for tests and the tour.</summary>
