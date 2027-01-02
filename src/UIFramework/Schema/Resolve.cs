@@ -149,6 +149,7 @@ public static class Resolve
             // The user's layout has the last word on where a field sits and what it is called. A section it names
             // by a name the game declared reads in the window's language, as the game's own sections do.
             LayoutField mine = UserField(setting.Key);
+            setting.DeclaredRow = setting.Row;
             // "" is no section: the user put the field among those before the first heading.
             bool headless = mine?.Section is { Length: 0 };
             setting.SectionId = headless ? null : mine?.Section ?? declaredSection;
@@ -160,17 +161,13 @@ public static class Resolve
                 setting.Section = headless ? null : mine.Section != null ? lang.Section(mine.Section) : setting.Section;
                 if (mine.Hidden.HasValue)
                     setting.Hidden = mine.Hidden.Value;
-                setting.Half = mine.Half;
-                setting.FullWidth = mine.FullWidth;
                 setting.Style = mine.Style ?? setting.Style;
                 if (mine.Order.HasValue)
                 {
                     setting.Order = mine.Order.Value;
                     placedByUser.Add(setting.Key);
                 }
-                // "" is a line of its own: a row nobody else names.
-                if (mine.Row != null)
-                    setting.Row = mine.Row.Length == 0 ? $"~{setting.Key}" : mine.Row;
+                PutOnLine(setting, mine);
             }
             // A section shown only on a condition: its fields carry it, the section they sit in after the user's
             // layout, by the declared name or its translation.
@@ -425,11 +422,14 @@ public static class Resolve
             LayoutSection its = setting.SectionId == null || setting.Page == AboutId ? null : layout?.SectionOf(setting.Page, tab, setting.SectionId);
             return its?.Row ?? (its?.OwnLine == true ? null : spec.DeclaredRowOf(setting.SectionId, setting.Page, tab));
         }
+        // What a place among a tab's fields is once they are numbered anew, for the sections that have one of their own.
+        var renumbered = new Dictionary<(string Page, string Tab), Func<int, int>>();
         // A field the user never placed on a page the user sorted: by the page the field ends up on, hidden ones
         // included, as the customise mode counts a page's fields; not by what the Messages and Log pages draw.
         foreach (IGrouping<string, Setting> page in settings.Where(s => !drawn.Contains(s.Key) && s.Key != spec.Log.WriteLogKey && !(s.Kind == "template" && s.Page == "messages"))
             .GroupBy(s => s.Page))
-            PlaceUnsorted(page.ToList(), placedByUser, movedByUser, declaredOrder, s => TabOf(s.Key, s.Page), s => RowOf(s, TabOf(s.Key, s.Page)));
+            PlaceUnsorted(page.ToList(), placedByUser, movedByUser, declaredOrder, s => TabOf(s.Key, s.Page), s => RowOf(s, TabOf(s.Key, s.Page)),
+                (tab, placeOf) => renumbered[(page.Key, tab)] = placeOf);
 
         // The tab each field ends up on, by the page it ends up on: a field the user moved to another page goes on
         // that page's tab of its name, or its first.
@@ -453,15 +453,38 @@ public static class Resolve
             foreach (SpecTab tab in pair.Value.Where(t => t.Preview == null && !declaredOn.Contains((pair.Key, t.Id))))
                 spec.Problems.Add($"The tab '{tab.Id}' of the page '{pair.Key}' has no setting on it; it is left out.");
 
+        // A section the user added before its page had tabs goes to those with something in it, an empty one to the first.
+        var toTabs = new List<(string Page, string Id, List<string> Tabs)>();
+        foreach (KeyValuePair<string, List<SpecTab>> pair in pageTabs.Where(p => layout != null && p.Value.Count > 0))
+            foreach (string id in layout.SectionIds(pair.Key, null).Where(id => layout.SectionOf(pair.Key, id)?.Added == true))
+            {
+                bool Inside(Setting setting)
+                {
+                    var passed = new HashSet<string>(StringComparer.Ordinal);
+                    for (string at = setting.SectionId; at != null && passed.Add(at); at = layout.SectionOf(pair.Key, setting.TabId, at)?.In)
+                        if (at == id)
+                            return true;
+                    return false;
+                }
+                var on = settings.Where(s => s.Page == pair.Key && s.TabId != null && Inside(s)).Select(s => s.TabId).Distinct(StringComparer.Ordinal).ToList();
+                if (on.Count == 0)
+                    on.Add((pair.Value.Find(t => t.Preview != null || declaredOn.Contains((pair.Key, t.Id))) ?? pair.Value[0]).Id);
+                toTabs.Add((pair.Key, id, on));
+            }
+
         // The user's layout for the sections, by the page and the tab each field ended up on: the line a section
         // shares with others and its column there, whether its fields stay in it, and a heading of the user's where the names go into no
         // language of their own. In the customise mode, where every field has its tab and the file is written, what
         // the file says about a section of a page with tabs by the page alone goes to the section of that name on each
         // tab, so that two sections of one name on two tabs are kept apart from then on.
         if (customizing && layout != null)
+        {
+            foreach ((string page, string id, List<string> tabs) in toTabs)
+                layout.SectionToTabs(page, id, tabs);
             foreach (IGrouping<(string Page, string Id), Setting> named in settings.Where(s => s.SectionId != null && s.TabId != null && s.Page != null)
                 .GroupBy(s => (s.Page, s.SectionId)))
                 layout.SectionToTabs(named.Key.Page, named.Key.Id, named.Select(s => s.TabId));
+        }
         foreach (Setting setting in settings)
         {
             LayoutSection its = setting.SectionId == null || setting.Page == AboutId ? null : layout?.SectionOf(setting.Page, setting.TabId, setting.SectionId);
@@ -490,7 +513,12 @@ public static class Resolve
             List<string> tabs = pageTabs.TryGetValue(pageId, out List<SpecTab> has) ? has.Select(t => t.Id).ToList() : [null];
             var onPage = settings.Where(s => s.Page == pageId && !drawn.Contains(s.Key) && s.Key != spec.Log.WriteLogKey).ToList();
             foreach (string tab in tabs)
-                foreach (Setting stub in Pinned(spec, layout, lang, pageId, tab, onPage.Where(s => TabOf(s.Key, pageId) == tab), homes, s => RowOf(s, tab), customizing ? null : hiddenByGame))
+            {
+                var sections = (layout?.SectionIds(pageId, tab) ?? []).Concat(toTabs.Where(t => t.Page == pageId && t.Tabs.Contains(tab)).Select(t => t.Id))
+                    .Distinct(StringComparer.Ordinal).ToList();
+                Func<int, int> placeOf = renumbered.TryGetValue((pageId, tab), out Func<int, int> moved) ? moved : order => order;
+                foreach (Setting stub in Pinned(spec, layout, lang, pageId, tab, onPage.Where(s => TabOf(s.Key, pageId) == tab), homes, s => RowOf(s, tab), customizing ? null : hiddenByGame,
+                    sections, placeOf))
                 {
                     spec.ResolvedSettings.Add(stub);
                     if (!pageFields.TryGetValue(pageId, out List<Setting> shown))
@@ -501,6 +529,7 @@ public static class Resolve
                     }
                     shown.Add(stub);
                 }
+            }
         }
 
         // Standard pages the spec did not name: messages when there are templates, help when there are help
@@ -670,21 +699,60 @@ public static class Resolve
         }
     }
 
-    /// <summary>Whether sections can be pinned on a page: one the window draws from its fields.</summary>
+    /// <summary>Where on a line the user's layout puts a field: its row, its width and its place there.</summary>
+    internal static void PutOnLine(Setting setting, LayoutField mine)
+    {
+        // "" is a line of its own: a row nobody else names.
+        setting.Row = mine.Row == null ? setting.DeclaredRow : mine.Row.Length == 0 ? $"~{setting.Key}" : mine.Row;
+        setting.Half = mine.Half;
+        setting.FullWidth = mine.FullWidth;
+        // Half the width on the right is the second of two places. A number no line has is none.
+        setting.Cells = mine.Columns is >= 2 and <= SchemaPage.MostCells ? mine.Columns : mine.Columns == null && mine.Half && mine.Column == 1 ? 2 : null;
+        setting.Cell = setting.Cells is int cells ? Math.Max(0, Math.Min(mine.Column ?? 0, cells - 1)) : 0;
+    }
+
+    /// <summary>The key of what stands for a section without fields, which no setting has.</summary>
+    internal static string PlaceKey(string pageId, string tab, string id) => $"~{LayoutFile.SectionsOf(pageId, tab)}/{id}";
+
+    /// <summary>Whether sections can be pinned on a page, and added: one the window draws from its fields.</summary>
     internal static bool TakesPins(string pageId) => pageId != "messages" && Array.IndexOf(TrailingPages, pageId) < 0;
 
     /// <summary>Puts the pinned sections of one tab (<paramref name="tab"/> null: of a page without tabs) in their places,
     /// by a new order for its fields, hidden ones included, so that a line counts the same in the customise mode and out of
-    /// it. Nothing changes on a tab without a pin. <paramref name="hiddenByProject"/>: the fields the project hides, null in
-    /// the customise mode. Returns what stands for the pinned sections there that have no field to show: they stay all
-    /// the same.</summary>
+    /// it; and those in a section the user added right behind that one. Nothing changes on a tab with neither. <paramref name="hiddenByProject"/>: the fields the project hides, null in
+    /// the customise mode. Returns what stands for the pinned sections there that have no field to show, which stay all the
+    /// same, and for those the user added. <paramref name="sections"/>: those the file has an entry for there.
+    /// <paramref name="placeOf"/>: what the place the file gives a section is among the fields as they are numbered now.</summary>
     private static List<Setting> Pinned(WindowSpec spec, LayoutFile layout, Lang lang, string pageId, string tab, IEnumerable<Setting> fields,
-        List<(string Page, string Tab, string Section, int Order)> homes, Func<Setting, string> rowOf, HashSet<string> hiddenByProject)
+        List<(string Page, string Tab, string Section, int Order)> homes, Func<Setting, string> rowOf, HashSet<string> hiddenByProject,
+        List<string> sections, Func<int, int> placeOf)
     {
         var here = fields.OrderBy(s => s.Order).ToList();
         foreach (Setting field in here)
             field.TabId = tab;
         LayoutSection Its(string id) => layout?.SectionOf(pageId, tab, id);
+        // The sections the user added here, each with a place of its own whether it has fields or not, and what stands
+        // in them: a section in one that is not there, or in itself by way of others, stands on the page.
+        var added = new HashSet<string>(sections.Where(id => Its(id)?.Added == true), StringComparer.Ordinal);
+        string HolderOf(string id) => Its(id)?.In is string holder && holder != id && added.Contains(holder) ? holder : null;
+        string InOf(string id)
+        {
+            var passed = new HashSet<string>(StringComparer.Ordinal);
+            for (string holder = HolderOf(id); holder != null && passed.Add(holder); holder = HolderOf(holder))
+                if (holder == id)
+                    return null;
+            return HolderOf(id);
+        }
+        bool Keeps(string id) => Its(id)?.KeepFields ?? spec.KeptSections.Any(k => k.Is(id, pageId, tab));
+        // Those around a section that keep what is in them, from the inside out.
+        string KeptIn(string id)
+        {
+            var keepers = new List<string>();
+            for (string holder = InOf(id); holder != null; holder = InOf(holder))
+                if (Keeps(holder))
+                    keepers.Add(holder);
+            return keepers.Count == 0 ? null : string.Join("\n", keepers);
+        }
         string PinOf(string id)
         {
             string pin = Its(id)?.Pin?.Trim().ToLowerInvariant() ?? spec.DeclaredPinOf(id, pageId, tab);
@@ -694,6 +762,7 @@ public static class Resolve
         {
             LayoutSection its = Its(id);
             setting.SectionId = id;
+            setting.SectionAdded = added.Contains(id);
             setting.SectionPin = PinOf(id);
             setting.SectionAt = its?.At;
             setting.SectionColumn = its?.Column;
@@ -706,7 +775,7 @@ public static class Resolve
             LayoutSection its = Its(id);
             var stub = new Setting
             {
-                Key = $"~{LayoutFile.SectionsOf(pageId, tab)}/{id}",
+                Key = PlaceKey(pageId, tab, id),
                 Kind = "note",
                 Label = title,
                 Stub = true,
@@ -717,7 +786,7 @@ public static class Resolve
                 Order = order,
                 SectionHalf = its?.Half == true,
                 SectionUnder = its?.Under == true || (its?.Row == null && its?.OwnLine != true && spec.DeclaredUnder(id, pageId, tab)),
-                SectionKeepsFields = its?.KeepFields ?? spec.KeptSections.Any(k => k.Is(id, pageId, tab)),
+                SectionKeepsFields = Keeps(id),
                 SectionShowWhen = spec.SectionConditions.TryGetValue(id, out string condition) ? condition : null
             };
             stub.SectionRow = rowOf(stub);
@@ -727,22 +796,38 @@ public static class Resolve
 
         // The sections without a field: pinned ones, and those the customise mode kept a place for.
         var homesHere = homes.Where(h => h.Page == pageId && h.Tab == tab).ToList();
-        var stubs = new List<Setting>();
-        foreach (string id in homesHere.Select(h => h.Section).Concat(layout?.SectionIds(pageId, tab) ?? []).Distinct(StringComparer.Ordinal))
+        var places = new List<(int Place, Setting Stub)>();
+        foreach (string id in homesHere.Select(h => h.Section).Concat(sections).Distinct(StringComparer.Ordinal))
         {
             int? order = Its(id)?.Order;
-            if (here.Any(s => s.SectionId == id) || (PinOf(id) == null && order == null))
+            if (!added.Contains(id) && (here.Any(s => s.SectionId == id) || (PinOf(id) == null && order == null)))
                 continue;
             int place = order ?? (homesHere.Any(h => h.Section == id) ? homesHere.Where(h => h.Section == id).Min(h => h.Order) : int.MaxValue);
-            stubs.Add(Stub(id, Its(id)?.Title ?? (lang.Translates ? lang.Section(id) : id), place));
+            places.Add((place, Stub(id, Its(id)?.Title ?? (lang.Translates ? lang.Section(id) : id), order is int own ? placeOf(own) : place)));
         }
-        if (stubs.All(s => s.SectionPin == null) && here.All(s => s.SectionId == null || PinOf(s.SectionId) == null))
+        // Two with no field left between them keep the order they had.
+        var stubs = places.OrderBy(p => p.Place).Select(p => p.Stub).ToList();
+        if (added.Count == 0 && stubs.All(s => s.SectionPin == null) && here.All(s => s.SectionId == null || PinOf(s.SectionId) == null))
             return [];
         foreach (Setting field in here.Where(s => s.SectionId != null))
             Fill(field, field.SectionId);
+        // One the user added stands where its own place is, its fields behind that.
+        if (added.Count > 0)
+        {
+            ILookup<string, Setting> its = here.Where(s => s.SectionAdded).ToLookup(s => s.SectionId);
+            int at = 0;
+            foreach (Setting setting in stubs.Concat(here).OrderBy(s => s.Order).ToList())
+            {
+                if (setting.SectionAdded && !setting.Stub)
+                    continue;
+                setting.Order = at++;
+                foreach (Setting field in setting.SectionAdded ? its[setting.SectionId] : [])
+                    field.Order = at++;
+            }
+        }
         List<SectionRun> Runs() => SchemaPage.Runs(stubs.Concat(here).OrderBy(s => s.Order));
-        // Without its pin and without a field a section is gone.
-        var loose = new HashSet<string>(Runs().Where(r => !r.Held).Select(r => r.Id).Where(id => id != null), StringComparer.Ordinal);
+        // Without its pin and without a field a section is gone, unless the user added it.
+        var loose = new HashSet<string>(Runs().Where(r => !r.Held && !r.Added).Select(r => r.Id).Where(id => id != null), StringComparer.Ordinal);
         stubs.RemoveAll(s => loose.Contains(s.SectionId));
         List<SectionRun> runs = Runs();
         foreach (SectionRun run in runs)
@@ -763,26 +848,40 @@ public static class Resolve
                 field.SectionKeepsFields = first.SectionKeepsFields;
                 Fill(field, run.Id);
             }
+        // Each field knows its section now: those that stand in another one get lines of their own there.
+        if (added.Count > 0)
+        {
+            foreach (Setting setting in stubs.Concat(here).Where(s => s.SectionId != null))
+                (setting.SectionIn, setting.SectionKeptIn) = (InOf(setting.SectionId), KeptIn(setting.SectionId));
+            runs = Runs();
+        }
         // Told from all fields, so a pinned section is as wide with the one beside it hidden.
         void Hold(Setting setting, SectionRun run) => (setting.SectionColumn, setting.SectionColumns, setting.SectionDepth) = (run.Column, run.Columns, run.Depth);
         foreach (SectionRun run in runs.Where(r => r.Held))
             foreach (Setting field in run.Fields)
                 Hold(field, run);
         int next = 0;
-        foreach (List<SectionRun> line in SchemaPage.Arrange(runs.GroupBy(r => r.Line).Select(l => l.ToList()).ToList()))
-            foreach (SectionRun run in line)
+        var arranged = runs.GroupBy(r => r.In).SelectMany(space => SchemaPage.Arrange(space.GroupBy(r => r.Line).Select(l => l.ToList()).ToList())).SelectMany(l => l).ToList();
+        foreach (SectionRun run in SchemaPage.Reading(arranged))
+        {
+            foreach (Setting field in run.Fields)
+                field.Order = next++ * 10;
+            // Outside the customise mode, which shows hidden fields: with every field of it hidden by the user, the
+            // heading stays. A section the project hides does not show.
+            if (hiddenByProject != null && run.Held && run.Id != null && run.Fields.All(f => f.Hidden) && run.Fields.Any(f => !f.Stub && !hiddenByProject.Contains(f.Key)))
             {
-                foreach (Setting field in run.Fields)
-                    field.Order = next++ * 10;
-                // Outside the customise mode, which shows hidden fields: with every field of it hidden by the user, the
-                // heading stays. A section the project hides does not show.
-                if (hiddenByProject != null && run.Held && run.Id != null && run.Fields.All(f => f.Hidden) && run.Fields.Any(f => !f.Stub && !hiddenByProject.Contains(f.Key)))
-                {
-                    Setting stub = Stub(run.Id, run.Title, run.Fields[0].Order);
-                    Hold(stub, run);
-                    stubs.Add(stub);
-                }
+                Setting stub = Stub(run.Id, run.Title, run.Fields[0].Order);
+                stub.SectionIn = run.In;
+                Hold(stub, run);
+                stubs.Add(stub);
             }
+        }
+        // Out of the mode, one the user added shows once something in it does, and while it is pinned, as every pinned one.
+        if (hiddenByProject != null)
+        {
+            bool Shows(string id) => stubs.Concat(here).Any(s => (s.SectionId == id && !s.Hidden && (!s.Stub || s.SectionPin != null)) || (s.SectionIn == id && Shows(s.SectionId)));
+            stubs.RemoveAll(s => s.SectionAdded && !Shows(s.SectionId));
+        }
         return stubs;
     }
 
@@ -1592,8 +1691,10 @@ public static class Resolve
     /// <param name="declared">Each key's order as the project declares it.</param>
     /// <param name="tabOf">The tab a field is on; null on a page without tabs.</param>
     /// <param name="rowOf">The line a field's section shares with others; null for a line of its own.</param>
+    /// <param name="renumbered">Told for each tab what a place among its fields is in the new numbers: in front of the same
+    /// sorted field as before, and of those that came above it in its section.</param>
     private static void PlaceUnsorted(List<Setting> page, ISet<string> placed, ISet<string> moved, IDictionary<string, int> declared,
-        Func<Setting, string> tabOf, Func<Setting, string> rowOf)
+        Func<Setting, string> tabOf, Func<Setting, string> rowOf, Action<string, Func<int, int>> renumbered)
     {
         if (!page.Any(s => placed.Contains(s.Key)) || page.All(s => placed.Contains(s.Key)))
             return;
@@ -1615,8 +1716,20 @@ public static class Resolve
                 if (!byUser)
                     before.Add(setting);
             }
+            var sorted = new List<(int Was, int Now)>();
+            for (int i = 0; i < order.Count; i++)
+            {
+                if (!placed.Contains(order[i].Key))
+                    continue;
+                int first = i;
+                while (first > 0 && order[i].Section != null && order[first - 1].Section == order[i].Section && !placed.Contains(order[first - 1].Key))
+                    first--;
+                sorted.Add((order[i].Order, number + first));
+            }
             foreach (Setting setting in order)
                 setting.Order = number++;
+            int end = number;
+            renumbered(tab.Key, place => sorted.Where(s => s.Was >= place).Select(s => s.Now).DefaultIfEmpty(end).First());
         }
     }
 

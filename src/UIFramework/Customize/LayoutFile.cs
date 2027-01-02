@@ -434,6 +434,8 @@ public sealed class LayoutFile
             Hidden = Bool(e, "hidden"),
             Half = Bool(e, "half") == true,
             FullWidth = Bool(e, "half") == false,
+            Column = Int(e, "column"),
+            Columns = Int(e, "columns"),
             Style = Str(e, "style")
         };
     }
@@ -502,7 +504,9 @@ public sealed class LayoutFile
             Columns = Int(e, "columns"),
             Depth = Int(e, "depth"),
             Order = Int(e, "order"),
-            Style = Str(e, "style")
+            Style = Str(e, "style"),
+            Added = Bool(e, "added") == true,
+            In = Str(e, "in")
         };
     }
 
@@ -548,21 +552,30 @@ public sealed class LayoutFile
             Root.Remove("sections");
     }
 
-    /// <summary>Takes back the row, the place in a column, the pin, the heading and the bond to its fields the user gave a
-    /// section. The file is not written here.</summary>
+    /// <summary>Takes back the row, the place in a column or in another section, the pin, the heading and the bond to its
+    /// fields the user gave a section; one the user added goes. The file is not written here.</summary>
     public void ResetSection(string page, string id) => ResetSection(page, null, id);
 
     /// <summary>Takes back what the user gave a section on a tab, and what the file says about it by its page alone.
     /// The file is not written here.</summary>
     public void ResetSection(string page, string tab, string id)
     {
-        string[] properties = ["row", "under", "half", "title", "keepFields", "pin", "at", "column", "columns", "depth", "order", "style"];
+        string[] properties = ["row", "under", "half", "title", "keepFields", "pin", "at", "column", "columns", "depth", "order", "style", "added", "in"];
         foreach (string property in properties)
         {
             SetSection(page, tab, id, property, null);
             if (!string.IsNullOrEmpty(tab))
                 SetSection(page, null, id, property, null);
         }
+    }
+
+    /// <summary>Gives a section of another page or tab what the file says about this one. The file is not written
+    /// here.</summary>
+    internal void CopySection(string page, string tab, string id, string toPage, string toTab, string toId)
+    {
+        JObject from = SectionEntry(SectionsOf(page, tab), id) ?? (string.IsNullOrEmpty(tab) ? null : SectionEntry(page, id));
+        foreach (JProperty property in from?.Properties().ToList() ?? [])
+            SetSection(toPage, toTab, toId, property.Name, property.Value.DeepClone());
     }
 
     /// <summary>Hands what the file says about a section by its page alone (<c>sections.&lt;page&gt;.&lt;id&gt;</c>, as a
@@ -671,7 +684,7 @@ public sealed class LayoutSection
     /// one the extension pins. Null leaves it as declared.</summary>
     public string Pin;
     /// <summary>At: the line a section pinned where it is stays on, counted from 0. Order: the place of a section whose
-    /// fields are all gone, as a field's order.</summary>
+    /// fields are all gone, or of one the user added, as a field's order.</summary>
     public int? At, Order;
     /// <summary>For a pinned section beside others: the column it stands in, counted from 0, how many columns its line
     /// has, and how many sections may stand above it in its column. Column also for one of half the width: 1 is the right side.</summary>
@@ -679,6 +692,11 @@ public sealed class LayoutSection
     /// <summary>How the heading is written (<see cref="LabelStyle"/>), "" for as usual where the extension gives it a style.
     /// Null leaves it as declared.</summary>
     public string Style;
+    /// <summary>The user added the section: it stays without a field, and other sections can stand in it.</summary>
+    public bool Added;
+    /// <summary>The section it stands in, one the user added on the same page and tab. Null, or one that is not there:
+    /// on the page itself.</summary>
+    public string In;
 }
 
 /// <summary>What the user changed about a group of pages, as <see cref="LayoutFile.Group"/> reads it.</summary>
@@ -706,6 +724,9 @@ public sealed class LayoutField
     /// <summary>A number with no other number beside it takes the whole width of its line, not half of it
     /// (<c>"half": false</c>).</summary>
     public bool FullWidth;
+    /// <summary>Column: the place of its line the field stands in, counted from 0. Columns: how many places that line has,
+    /// empty ones included; not written for a field of half the width, whose line has two.</summary>
+    public int? Column, Columns;
     /// <summary>How the label is written (<see cref="LabelStyle"/>), "" for as usual where the extension gives it a style.
     /// Null leaves it as declared.</summary>
     public string Style;

@@ -9,11 +9,30 @@ settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and 
 
 ## [Unreleased]
 
-The docs start where a newcomer does, and the demo's import compiles wherever Streamer.bot is installed. The DLL, the
+In the customise mode, a section of the user's own holds other sections, and a field goes anywhere on its line without moving
+the rest. The docs start where a newcomer does, and the demo's import compiles wherever Streamer.bot is installed. The
 settings action and the host block are unchanged.
+
+### Added
+
+- **Sections of the user's own.** A right-click on a free spot of a page, *New empty section*, adds one that stays without a field. It takes
+  single fields and whole sections, which keep their heading in it and can be taken out again, by dragging or by *Move to
+  section* in a heading's menu. *Delete this section* takes an empty one away.
+- **Free places on a line.** The empty half beside a field of half the width, and the empty third behind two numbers, take a
+  dropped field, the one on that line too. *Move left* and *Move right* (Alt+Left, Alt+Right) do it without the mouse, and *Close
+  the gap* gives the room back to the fields of the line.
+- The layout file has `fields.<key>.column` and `.columns`, and `sections.<page>.<name>.added` and `.in`. An earlier version passes over
+  them: a field of half the width stands on the left there, and the sections stand one under the other.
+
+### Changed
+
+- **Moving a field leaves the others where they are.** What leaves a line in the customise mode leaves its place empty, where the
+  fields behind it moved up before, and a field dropped between two lines gets one of its own.
+- ***New section* in a field's menu** makes a section of the user's own as well: it stays when its field leaves, and takes others.
 
 ### Fixed
 
+- **A field of half the width that `showWhen` hides leaves no blank strip.** The empty half beside it kept its height.
 - **The demo's import compiles wherever Streamer.bot is installed.** Streamer.bot 1.0.7 had written the paths to Windows' DLLs
   relative to its own folder, and they only led somewhere with Streamer.bot directly under `C:\`. `tools/build-import.ps1`
   now writes them in full, for a project's own export too, and `-Check` names an import that still has the short ones.
