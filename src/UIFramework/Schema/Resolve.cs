@@ -177,6 +177,9 @@ public static class Resolve
             setting.SectionShowWhen = sectionName != null && spec.SectionConditions.TryGetValue(sectionName, out string sectionCondition) ? sectionCondition : null;
             settings.Add(setting);
         }
+        // A section others are put into counts as declared, with fields and without.
+        var sectionsWithFields = new HashSet<string>(declaredSections, StringComparer.Ordinal);
+        declaredSections.UnionWith(spec.NestedSections.Select(n => n.Inside));
         // What a section is known by, told by the name it has in the schema or the layout file.
         string KeyOf(string id)
         {
@@ -203,7 +206,7 @@ public static class Resolve
         settings.ForEach(FollowCondition);
         spec.ResolvedSettings.Clear();
         spec.ResolvedSettings.AddRange(settings);
-        Check(spec, settings, declaredSections);
+        Check(spec, settings, declaredSections, sectionsWithFields);
         CheckCooldowns(spec, schema, settings);
         foreach (HeaderPill pill in spec.HeaderPills)
             pill.Tooltip = lang.Text(pill.Declared);
@@ -477,21 +480,25 @@ public static class Resolve
             foreach (SpecTab tab in pair.Value.Where(t => t.Preview == null && !declaredOn.Contains((pair.Key, t.Id))))
                 spec.Problems.Add($"The tab '{tab.Id}' of the page '{pair.Key}' has no setting on it; it is left out.");
 
-        // A section the user added before its page had tabs goes to those with something in it, an empty one to the first.
+        // A section the user added before its page had tabs goes to those with something in it, an empty one to the first. So
+        // does what the file says about one the project puts others into, which may have no field that tells its tab.
         var toTabs = new List<(string Page, string Id, List<string> Tabs)>();
         foreach (KeyValuePair<string, List<SpecTab>> pair in pageTabs.Where(p => layout != null && p.Value.Count > 0))
-            foreach (string id in layout.SectionIds(pair.Key, null).Where(id => layout.SectionOf(pair.Key, id)?.Added == true))
+            foreach (string id in layout.SectionIds(pair.Key, null))
             {
+                bool own = layout.SectionOf(pair.Key, id)?.Added == true;
+                if (!own && !pair.Value.Any(t => spec.DeclaredHolder(id, pair.Key, t.Id)))
+                    continue;
                 bool Inside(Setting setting)
                 {
                     var passed = new HashSet<string>(StringComparer.Ordinal);
-                    for (string at = setting.SectionId; at != null && passed.Add(at); at = layout.SectionOf(pair.Key, setting.TabId, at)?.In)
+                    for (string at = setting.SectionId; at != null && passed.Add(at); at = layout.SectionOf(pair.Key, setting.TabId, at)?.In ?? spec.DeclaredInsideOf(at, pair.Key, setting.TabId))
                         if (at == id)
                             return true;
                     return false;
                 }
                 var on = settings.Where(s => s.Page == pair.Key && s.TabId != null && Inside(s)).Select(s => s.TabId).Distinct(StringComparer.Ordinal).ToList();
-                if (on.Count == 0)
+                if (on.Count == 0 && own)
                     on.Add((pair.Value.Find(t => t.Preview != null || declaredOn.Contains((pair.Key, t.Id))) ?? pair.Value[0]).Id);
                 toTabs.Add((pair.Key, id, on));
             }
@@ -756,10 +763,61 @@ public static class Resolve
         foreach (Setting field in here)
             field.TabId = tab;
         LayoutSection Its(string id) => layout?.SectionOf(pageId, tab, id);
+        var homesHere = homes.Where(h => h.Page == pageId && h.Tab == tab).ToList();
+        // What the section of a field is like goes for one that names none and stands behind it.
+        static void Join(Setting field, Setting first)
+        {
+            field.Section = first.Section;
+            field.SectionRow = first.SectionRow;
+            field.SectionUnder = first.SectionUnder;
+            field.SectionHalf = first.SectionHalf;
+            field.SectionKeepsFields = first.SectionKeepsFields;
+        }
+        // Where the project puts sections into others, their fields move up behind that one's place: a field that names no
+        // section stays with the one it is declared behind.
+        if (here.Any(s => spec.DeclaredInsideOf(s.SectionId, pageId, tab) != null))
+            foreach (SectionRun run in SchemaPage.Runs(here).Where(r => r.Id != null))
+                foreach (Setting field in run.Fields.Where(f => f.Section == null))
+                {
+                    Join(field, run.Fields[0]);
+                    (field.SectionId, field.SectionKey) = (run.Id, run.Fields[0].SectionKey);
+                }
         // The sections the user added here, each with a place of its own whether it has fields or not, and what stands
         // in them: a section in one that is not there, or in itself by way of others, stands on the page.
         var added = new HashSet<string>(sections.Where(id => Its(id)?.Added == true), StringComparer.Ordinal);
-        string HolderOf(string id) => Its(id)?.In is string holder && holder != id && added.Contains(holder) ? holder : null;
+        bool Given(string id) => spec.DeclaredHolder(id, pageId, tab);
+        // Those the project puts others into here, by the place of the first declared in them.
+        var holders = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach ((string _, string _, string section, int order) in homesHere)
+        {
+            var passed = new HashSet<string>(StringComparer.Ordinal) { section };
+            for (string at = spec.DeclaredInsideOf(section, pageId, tab); at != null && passed.Add(at); at = spec.DeclaredInsideOf(at, pageId, tab))
+                holders[at] = holders.TryGetValue(at, out int known) ? Math.Min(known, order) : order;
+        }
+        // The sections with a field here, and those that stay without one.
+        var there = new HashSet<string>(here.Select(s => s.SectionId).Where(id => id != null).Concat(added)
+            .Concat(homesHere.Select(h => h.Section).Concat(holders.Keys).Concat(sections).Where(id => PinOf(id) != null)), StringComparer.Ordinal);
+        // Where the file does not say what a section stands in, the project does. Not for one the user pinned, or put on a
+        // line with one that stands elsewhere, before the project had it so: the mode names the section around those.
+        string Alone(string id) => Its(id)?.In ?? (Its(id)?.Pin != null && PinOf(id) != null ? null : spec.DeclaredInsideOf(id, pageId, tab));
+        string Around(string id)
+        {
+            LayoutSection its = Its(id);
+            string around = Alone(id);
+            bool beside = its?.In == null && its?.Row != null && there.Any(other => other != id && Its(other)?.Row == its.Row && Alone(other) != around);
+            return beside ? null : around;
+        }
+        // One the project puts others into is there as long as it has a field or a section in it.
+        foreach (string id in there.ToList())
+        {
+            var passed = new HashSet<string>(StringComparer.Ordinal);
+            for (string at = id; at != null && passed.Add(at); at = Around(at))
+                if (Given(at))
+                    added.Add(at);
+                else if (at != id && !added.Contains(at))
+                    break;
+        }
+        string HolderOf(string id) => Around(id) is string holder && holder != id && added.Contains(holder) ? holder : null;
         string InOf(string id)
         {
             var passed = new HashSet<string>(StringComparer.Ordinal);
@@ -789,7 +847,8 @@ public static class Resolve
             setting.SectionId = id;
             setting.SectionKey = keyOf(id);
             setting.SectionAdded = added.Contains(id);
-            setting.SectionFramed = setting.SectionAdded && its.Frame;
+            setting.SectionGiven = setting.SectionAdded && Given(id);
+            setting.SectionFramed = setting.SectionAdded && its?.Frame == true;
             setting.SectionPin = PinOf(id);
             setting.SectionAt = its?.At;
             setting.SectionColumn = its?.Column;
@@ -821,15 +880,27 @@ public static class Resolve
             return stub;
         }
 
+        // The fields of a section and of those that stand in it.
+        IEnumerable<Setting> Within(string id)
+        {
+            bool Holds(string section)
+            {
+                for (string at = section; at != null; at = InOf(at))
+                    if (at == id)
+                        return true;
+                return false;
+            }
+            return here.Where(s => s.SectionId != null && Holds(s.SectionId));
+        }
+
         // The sections without a field: pinned ones, and those the customise mode kept a place for.
-        var homesHere = homes.Where(h => h.Page == pageId && h.Tab == tab).ToList();
         var places = new List<(int Place, Setting Stub)>();
-        foreach (string id in homesHere.Select(h => h.Section).Concat(sections).Distinct(StringComparer.Ordinal))
+        foreach (string id in homesHere.Select(h => h.Section).Concat(sections).Concat(added).Distinct(StringComparer.Ordinal).ToList())
         {
             int? order = Its(id)?.Order;
             if (!added.Contains(id) && (here.Any(s => s.SectionId == id) || (PinOf(id) == null && order == null)))
                 continue;
-            int place = order ?? (homesHere.Any(h => h.Section == id) ? homesHere.Where(h => h.Section == id).Min(h => h.Order) : int.MaxValue);
+            int place = order ?? (Given(id) ? Within(id).Select(s => (int?)s.Order).Min() ?? (holders.TryGetValue(id, out int home) ? home : null) : null) ?? (homesHere.Any(h => h.Section == id) ? homesHere.Where(h => h.Section == id).Min(h => h.Order) : int.MaxValue);
             places.Add((place, Stub(id, Its(id)?.Title ?? (lang.Translates ? lang.Section(id) : id), order is int own ? placeOf(own) : place)));
         }
         // Two with no field left between them keep the order they had.
@@ -867,12 +938,7 @@ public static class Resolve
                     field.Headless = true;
                     continue;
                 }
-                Setting first = run.Fields[0];
-                field.Section = first.Section;
-                field.SectionRow = first.SectionRow;
-                field.SectionUnder = first.SectionUnder;
-                field.SectionHalf = first.SectionHalf;
-                field.SectionKeepsFields = first.SectionKeepsFields;
+                Join(field, run.Fields[0]);
                 Fill(field, run.Id);
             }
         // Each field knows its section now: those that stand in another one get lines of their own there.
@@ -907,7 +973,9 @@ public static class Resolve
         if (hiddenByProject != null)
         {
             bool Shows(string id) => stubs.Concat(here).Any(s => (s.SectionId == id && !s.Hidden && (!s.Stub || s.SectionPin != null)) || (s.SectionIn == id && Shows(s.SectionId)));
-            stubs.RemoveAll(s => s.SectionAdded && !Shows(s.SectionId));
+            // Pinned, one the project puts others into goes all the same where the project hides all that is in it.
+            bool Withheld(Setting stub) => stub.SectionGiven && Within(stub.SectionId).Any() && Within(stub.SectionId).All(s => s.Hidden && hiddenByProject.Contains(s.Key));
+            stubs.RemoveAll(s => s.SectionAdded && (!Shows(s.SectionId) || Withheld(s)));
         }
         return stubs;
     }
@@ -1193,15 +1261,28 @@ public static class Resolve
 
     /// <summary>What a host's author got wrong, in words: an unknown kind, a requirement on a key that is not
     /// there, a page or pill naming a setting that does not exist.</summary>
-    private static void Check(WindowSpec spec, List<Setting> settings, ISet<string> declaredSections)
+    private static void Check(WindowSpec spec, List<Setting> settings, ISet<string> declaredSections, ISet<string> withFields)
     {
         var keys = new HashSet<string>(settings.Select(s => s.Key), StringComparer.Ordinal);
         var byKey = settings.GroupBy(s => s.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         foreach (KeyValuePair<string, string> section in spec.SectionConditions)
         {
             CheckCondition(spec, byKey, $"The section '{section.Key}'", "is shown when", section.Value);
-            if (!declaredSections.Contains(section.Key))
+            if (!withFields.Contains(section.Key))
                 spec.Problems.Add($"The section '{section.Key}' has a condition, but no setting is in a section of that name.");
+        }
+        foreach (NestedSection nested in spec.NestedSections)
+        {
+            if (!declaredSections.Contains(nested.Name))
+                spec.Problems.Add($"The section '{nested.Name}' stands inside '{nested.Inside}', but no setting is in a section of that name.");
+            if (nested.Page != null && !TakesPins(nested.Page))
+                spec.Problems.Add($"The section '{nested.Name}' stands inside '{nested.Inside}' on the page '{nested.Page}', which the framework draws; it stands there by itself.");
+            var passed = new HashSet<string>(StringComparer.Ordinal) { nested.Name };
+            string around = nested.Inside;
+            while (around != null && passed.Add(around))
+                around = spec.DeclaredInsideOf(around, nested.Page, nested.Tab);
+            if (around == nested.Name)
+                spec.Problems.Add($"The section '{nested.Name}' stands inside itself; it stands on the page.");
         }
         foreach (KeptSection kept in spec.KeptSections.Where(k => !declaredSections.Contains(k.Name)))
             spec.Problems.Add($"The section '{kept.Name}' keeps its fields, but no setting is in a section of that name.");

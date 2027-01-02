@@ -92,6 +92,8 @@ public static class LayoutDefault
                 var section = new JObject { ["name"] = run.Title, ["row"] = run.Row ?? "" };
                 if (run.Under)
                     section["under"] = true;
+                if (run.In != null)
+                    section["in"] = run.In;
                 section["keepFields"] = run.KeepsFields;
                 if (run.Pin != null)
                     section["pin"] = run.Pin;

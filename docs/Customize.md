@@ -108,6 +108,9 @@ The rest of this page has every detail: what goes where, and what the files hold
     is empty or its fields are hidden, but not where they have a condition (`showWhen`).
   - *Delete this section*, in place of *Reset this section*, is greyed until it is empty. *Reset layout* takes it away, and what was in it goes back to where the
     extension declares it.
+  - An extension can put its sections into another one, too (`inside`, docs/Schema.md, from 4.2.0). That one is handled the same, but
+    has *Reset this section* instead of *Delete this section*, and is gone once nothing is in it, unless it is pinned or you had added one
+    of that name. Moved to a page the extension does not declare it for, it is one of your own there.
   - The pages the window draws itself (Messages, Log, Help, About) have none.
 - **Swap two fields or two sections** with *Swap with* in the menu, or by dropping one on the other with Ctrl held. Each
   takes the other's place: its section, its line and its width there, and nothing else moves. A section that keeps its fields swaps them only
@@ -328,10 +331,10 @@ is moved there when the window opens; a file the folder has already is not repla
 | `sections.<page>.<name>.pin`   | `"top"`, `"bottom"` or `"here"`: the section is pinned to that end of the page (of its tab), or to the line in `at`; `"none"`: the user let go of one the extension pins. Left out: as declared |
 | `sections.<page>.<name>.at`    | for `"pin": "here"`: the line of sections it stays on, counted from 0, the fields before the first heading being a line too |
 | `sections.<page>.<name>.column`, `.columns`, `.depth` | for a pinned section beside others: the column it stands in, counted from 0, how many columns its line keeps, and how many sections may stand above it in its column. Left out: as the line is |
-| `sections.<page>.<name>.order` | for a section without fields that a pin keeps, and for one the user added, with fields or without: its place among the page's fields |
+| `sections.<page>.<name>.order` | for a section without fields that a pin keeps, and for one the user added or the extension puts others into, with fields or without: its place among the page's fields |
 | `sections.<page>.<name>.added` | `true`: a section the user added. It stays without a field, and other sections can stand in it |
-| `sections.<page>.<name>.frame` | `true`: one with `added` has a frame around it in the normal window (from 4.0.2). Left out: none |
-| `sections.<page>.<name>.in`    | the section it stands in, one with `added` on the same page (and tab), by its name here. Left out, or one that is not there: on the page itself |
+| `sections.<page>.<name>.frame` | `true`: one with `added`, or one the extension puts others into, has a frame around it in the normal window (from 4.0.2). Left out: none |
+| `sections.<page>.<name>.in`    | the section it stands in, by its name here: one with `added`, or one the extension puts others into, on the same page (and tab). `""`, or one that is not there: on the page itself. Left out: as declared, but on the page where the file pins the section or has it on a line with one that stands elsewhere |
 | `fields.<key>.style`, `sections.<page>.<name>.style` | how the label or the heading is written: `bold`, `italic`, `underline`, `strikethrough`, or several in one text (`"bold italic"`); `""`: as usual, where the extension gives it a style. Left out: as declared |
 | `fields.<key>.half`            | `true`: the field takes half the width of its line, with nothing beside it; two such fields one after the other share a line, one with `"row": ""` has its line alone. `false`: a number with no other number beside it, half the width by itself, takes the whole line. Not taken while the field shares a row with others |
 | `fields.<key>.column`          | the place on its line the field stands in, counted from 0; with `"half": true`, 1 puts it on the right. Left out: where the fields before it leave it |
@@ -391,6 +394,7 @@ belongs in `uiframework.layout.json`. Copy the entry over and change it there.
   declares it in its section.
 - `row` is there for a field the extension puts on a line with others. A section's is the row the extension puts it
   on beside others, else empty: a line of its own.
+- `in` is there for a section the extension puts into another one.
 - On a page with tabs the sections stand under `<page>/<tab>`, each tab's on its own. `keepFields` says whether a
   section keeps its fields.
 - A page has a `group` in a window with groups in the rail; `""` is in none, and `groups` lists them.

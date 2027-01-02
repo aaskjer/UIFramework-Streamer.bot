@@ -78,6 +78,19 @@ public sealed class WindowSpec
     internal bool DeclaredUnder(string name, string page, string tab) =>
         name != null && SectionRows.LastOrDefault(r => r.Is(name, page, tab))?.Under == true;
 
+    /// <summary>Sections the project puts into another one (<c>inside</c>), below that one's heading, as the customise mode
+    /// puts them into a section of the user's own. The one around them needs no field. The user's layout has the last
+    /// word.</summary>
+    public readonly List<NestedSection> NestedSections = [];
+
+    /// <summary>The section the project puts the one of that name into on that page and tab; null where it stands on the
+    /// page itself. The last declaration that fits wins.</summary>
+    internal string DeclaredInsideOf(string name, string page, string tab) =>
+        name == null ? null : NestedSections.LastOrDefault(n => n.Is(name, page, tab))?.Inside;
+
+    /// <summary>Whether the project puts sections into the one of that name on that page and tab.</summary>
+    internal bool DeclaredHolder(string name, string page, string tab) => NestedSections.Any(n => n.Inside == name && n.Is(n.Name, page, tab));
+
     /// <summary>Sections the project pins to a place on their page (<c>pin</c>): to its top, to its bottom, or where
     /// they are. The user's layout has the last word.</summary>
     public readonly List<PinnedSection> PinnedSections = [];
@@ -792,6 +805,18 @@ public sealed class DeclaredRow
     /// <summary>The section's declared name, the page it is declared for (null: every page), the tab of that page
     /// (null: every tab) and the row: sections naming the same one, one after the other, stand side by side.</summary>
     public string Name, Page, Tab, Row;
+
+    /// <summary>Whether this is the section of that name on that page and tab.</summary>
+    public bool Is(string name, string page, string tab) =>
+        name == Name && (Page == null || Page == page) && (Tab == null || Tab == tab);
+}
+
+/// <summary>A section the project puts into another one (<c>inside</c> in <c>window.sections</c>).</summary>
+public sealed class NestedSection
+{
+    /// <summary>The section's declared name, the page it is declared for (null: every page), the tab of that page
+    /// (null: every tab) and the name of the section around it.</summary>
+    public string Name, Page, Tab, Inside;
 
     /// <summary>Whether this is the section of that name on that page and tab.</summary>
     public bool Is(string name, string page, string tab) =>

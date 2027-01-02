@@ -485,6 +485,24 @@ own, or `""` for a line of its own. *Reset this section* and *Reset layout* brin
 `uiframework.layout.default.json` carries it. A name no setting declares is listed under the red "i". Before 3.3.0
 the window takes no `tab` and no `row` and shows the sections one under the other.
 
+Sections can stand inside another one, below its heading: `inside` names it, as the customise mode puts them into a section of
+the user's own.
+
+```csharp
+    .Section("Filter", page: "game", row: "board", inside: "Scoreboard")
+    .Section("Monthly reset", page: "game", row: "board", inside: "Scoreboard")
+```
+
+In the schema `{ "name": "Filter", "page": "game", "row": "board", "inside": "Scoreboard" }`, with `page` and `tab` as above. The
+section around them needs no setting and no declaration of its own; settings it has stand above the sections in it. It is where
+the first of what is in it is declared, can stand inside another one itself, and a `.Section("Scoreboard", …)` gives it a `row`,
+a `pin`, a `style` or another `title` while a condition holds. A `pin` of a section in it means the top or the bottom of the section
+around it. Its heading is translated like any other. In the normal window that heading is all there is of it,
+and it shows while something in it does (pinned, it stays like any pinned one the user emptied); a `showWhen` belongs to the sections in it, since one on "Scoreboard" counts for that section's own
+settings only. The user's layout has the last word: a section they took out stays out, and one of their own by that name is the same
+section, not a second one. A section inside itself, or one with neither a setting nor a section in it, is listed under the red "i". From 4.2.0; an older window passes over it
+and shows the sections without the common heading.
+
 A section can be pinned: to the bottom of its page (links, say, that stand at the window's lower edge however tall the
 window is, and at the end of a page longer than it), to the top, or to the line it is on.
 

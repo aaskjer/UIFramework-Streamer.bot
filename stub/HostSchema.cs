@@ -691,9 +691,11 @@ public sealed class UiWindow
     /// row, one after the other, stand side by side; the user's layout has the last word. under: below the section
     /// before it in that row, in its column, instead of in one of its own (from 3.8.5). pin: "top" or "bottom" of the
     /// page, or "here" for the line it is on: it stays there whatever the user moves, until they let go of it (from
-    /// 3.8.5). style: the heading in "bold", "italic", "underline", "strikethrough", or several ("bold italic"; from 3.8.5).</remarks>
+    /// 3.8.5). style: the heading in "bold", "italic", "underline", "strikethrough", or several ("bold italic"; from 3.8.5).
+    /// inside: the name of another section this one stands in, below its heading; that one needs no setting of its own (from
+    /// 4.2.0).</remarks>
     public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null, bool keepFields = false,
-        string tab = null, string row = null, bool under = false, string pin = null, string style = null)
+        string tab = null, string row = null, bool under = false, string pin = null, string style = null, string inside = null)
     {
         var section = new Newtonsoft.Json.Linq.JObject { ["name"] = name };
         if (showWhen != null) section["showWhen"] = showWhen;
@@ -706,6 +708,7 @@ public sealed class UiWindow
         if (under) section["under"] = true;
         if (pin != null) section["pin"] = pin;
         if (style != null) section["style"] = style;
+        if (inside != null) section["inside"] = inside;
         SectionList.Add(section);
         return this;
     }

@@ -45,9 +45,11 @@ public sealed class SectionRun
     public int? At;
     /// <summary>How its heading is written (<see cref="LabelStyle"/>).</summary>
     public string Style;
-    /// <summary>Whether the user added it in the customise mode: it stays without a field, and takes whole sections
-    /// (<see cref="In"/>) besides fields.</summary>
+    /// <summary>Whether it takes whole sections (<see cref="In"/>) besides fields and needs none: one the user added in the
+    /// customise mode, or one the project puts others into.</summary>
     public bool Added;
+    /// <summary>Whether the project puts others into it (<c>inside</c>): it can be reset, not deleted.</summary>
+    public bool Given;
     /// <summary>Whether one the user added has a frame around it in the normal window.</summary>
     public bool Framed;
     /// <summary>The section it stands in, by that one's <see cref="Id"/>; null for one on the page itself. The sections
@@ -240,6 +242,7 @@ public static class SchemaPage
                         Under = headed && setting.SectionUnder,
                         Tab = setting.TabId,
                         Added = headed && setting.SectionAdded,
+                        Given = headed && setting.SectionGiven,
                         Framed = headed && setting.SectionFramed,
                         In = setting.SectionIn,
                         KeepsFields = headed && setting.SectionKeepsFields,

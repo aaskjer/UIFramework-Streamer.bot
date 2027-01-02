@@ -331,14 +331,18 @@ public sealed class Setting
     /// <summary>For a pinned section: the column of its line it stands in, how many columns that line has and how many
     /// sections may stand above it in its column. The column also for one of half the width by itself. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     internal int? SectionColumn, SectionColumns, SectionDepth;
-    /// <summary>The field's section is one the user added (<c>sections.&lt;page&gt;.&lt;id&gt;.added</c>): it takes whole
-    /// sections too. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    /// <summary>The field's section is one the user added (<c>sections.&lt;page&gt;.&lt;id&gt;.added</c>) or one the project
+    /// puts others into (<see cref="SectionGiven"/>): it takes whole sections too. Filled in by <see cref="Resolve"/>; not part
+    /// of the schema.</summary>
     internal bool SectionAdded;
+    /// <summary>The project puts sections into the field's section (<c>inside</c>). Filled in by <see cref="Resolve"/>; not
+    /// part of the schema.</summary>
+    internal bool SectionGiven;
     /// <summary>That section has a frame around it in the normal window (<c>sections.&lt;page&gt;.&lt;id&gt;.frame</c>).
     /// Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     internal bool SectionFramed;
-    /// <summary>The section the field's section stands in, one the user added (<c>sections.&lt;page&gt;.&lt;id&gt;.in</c>);
-    /// null where it stands on the page itself. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
+    /// <summary>The section the field's section stands in (<c>sections.&lt;page&gt;.&lt;id&gt;.in</c>, else the
+    /// project's <c>inside</c>); null where it stands on the page itself. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>
     internal string SectionIn;
     /// <summary>The sections around the field's section that keep what is in them in the customise mode, one to a line from
     /// the inside out; null where none does. Filled in by <see cref="Resolve"/>; not part of the schema.</summary>

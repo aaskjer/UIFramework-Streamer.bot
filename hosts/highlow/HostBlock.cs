@@ -641,7 +641,7 @@ public sealed class UiWindow
     }
 
     public UiWindow Section(string name, string showWhen = null, string title = null, string titleWhen = null, string page = null, bool keepFields = false,
-        string tab = null, string row = null, bool under = false, string pin = null, string style = null)
+        string tab = null, string row = null, bool under = false, string pin = null, string style = null, string inside = null)
     {
         var section = new Newtonsoft.Json.Linq.JObject { ["name"] = name };
         if (showWhen != null) section["showWhen"] = showWhen;
@@ -654,6 +654,7 @@ public sealed class UiWindow
         if (under) section["under"] = true;
         if (pin != null) section["pin"] = pin;
         if (style != null) section["style"] = style;
+        if (inside != null) section["inside"] = inside;
         SectionList.Add(section);
         return this;
     }
