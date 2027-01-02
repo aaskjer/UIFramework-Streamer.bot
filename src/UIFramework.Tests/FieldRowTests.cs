@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -178,6 +179,148 @@ namespace UIFramework.Tests
             var pill = ((Grid)toggle.Content).Children.OfType<Border>().Single();
             Assert.True(pill.ActualWidth >= pill.DesiredSize.Width - pill.Margin.Left - pill.Margin.Right - 0.5);
             Assert.True(pill.TranslatePoint(new Point(pill.ActualWidth, 0), row).X <= 256.5);
+        });
+
+        /// <summary>A line the user put together, of fields that share its width.</summary>
+        private static FieldRow Together(params FrameworkElement[] cells) => Together(cells.Select(_ => 1.0).ToArray(), cells);
+
+        private static FieldRow Together(double[] weights, FrameworkElement[] cells) =>
+            (FieldRow)Activator.CreateInstance(typeof(FieldRow), BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { weights, cells, null, true }, null);
+
+        [Fact]
+        public void A_line_of_the_users_own_wraps_its_labels_before_a_field_goes_below() => Sta(() =>
+        {
+            FrameworkElement[] Cells()
+            {
+                var boost = Switch("Subscriber boost");
+                Fields.TwitchOnly(boost);
+                return [Field(60), boost, Field(60)];
+            }
+            var cells = Cells();
+            var declared = (FieldRow)Ui.Row(cells);
+            Lay(declared, 580);
+            Assert.Equal(2, declared.LineCount);
+            cells = Cells();
+            var mine = Together(cells);
+            Lay(mine, 700);
+            TextBlock label = ((Grid)((CheckBox)cells[1]).Content).Children.OfType<TextBlock>().Single();
+            double oneLine = label.ActualHeight;
+            Lay(mine, 580);
+            Assert.Equal(1, mine.LineCount);
+            Assert.True(label.ActualHeight > oneLine + 5, "the label did not wrap");
+            // Nothing moved: the three still share the width equally.
+            Assert.Equal(188, cells[0].ActualWidth, 1);
+            Assert.Equal(392, cells[2].TranslatePoint(new Point(0, 0), mine).X, 1);
+        });
+
+        [Fact]
+        public void A_line_of_the_users_own_gives_a_wide_field_what_it_needs_before_one_goes_below() => Sta(() =>
+        {
+            var cells = new[] { Field(60), Field(300), Field(60) };
+            var row = Together(cells);
+            Lay(row, 916);
+            Assert.All(cells, c => Assert.Equal(300, c.ActualWidth, 1));
+            Lay(row, 616);
+            Assert.Equal(1, row.LineCount);
+            Assert.Equal(new[] { 150.0, 300, 150 }, cells.Select(c => Math.Round(c.ActualWidth)).ToArray());
+            Lay(row, 436);
+            Assert.Equal(1, row.LineCount);
+            Assert.Equal(new[] { 60.0, 300, 60 }, cells.Select(c => Math.Round(c.ActualWidth)).ToArray());
+            // No room for them beside each other at all: on more lines, as any other line.
+            Lay(row, 420);
+            Assert.True(row.LineCount > 1);
+            Assert.All(cells, c => Assert.True(c.TranslatePoint(new Point(c.ActualWidth, 0), row).X <= 420.5));
+            Lay(row, 916);
+            Assert.All(cells, c => Assert.Equal(300, c.ActualWidth, 1));
+        });
+
+        [Theory]
+        [InlineData("Enabled")]
+        [InlineData("VIP")]
+        [InlineData("Aktiv")]
+        [InlineData("Subscriber boost")]
+        public void No_word_breaks_inside_on_a_line_of_the_users_own(string text) => Sta(() =>
+        {
+            foreach (bool twitch in new[] { true, false })
+            {
+                var toggle = Switch(text);
+                if (twitch)
+                    Fields.TwitchOnly(toggle);
+                TextBlock label = toggle.Content as TextBlock ?? ((Grid)toggle.Content).Children.OfType<TextBlock>().Single();
+                var row = Together(Field(60), toggle, Field(308));
+                Lay(row, 1200);
+                double line = label.ActualHeight;
+                int narrow = 0;
+                for (double width = 800; width > 400; width -= 1.7)
+                {
+                    Lay(row, width);
+                    if (row.LineCount > 1)
+                        break;
+                    narrow++;
+                    Assert.True(label.ActualHeight <= line * text.Split(' ').Length + 0.5, $"{text} breaks inside a word at {width}");
+                }
+                Assert.InRange(narrow, 100, 230);   // it got to the narrowest the line can be, and that is not the end
+            }
+        });
+
+        [Fact]
+        public void A_line_of_the_users_own_leaves_a_number_room_for_its_digits() => Sta(() =>
+        {
+            var numbers = new[] { new TextBox { Text = "1234567" }, new TextBox { Text = "1234567" } };
+            var row = Together(Field(169), Field(169), Ui.Labeled("A", numbers[0]), Ui.Labeled("B", numbers[1]));
+            Lay(row, 510);
+            Assert.Equal(1, row.LineCount);
+            Assert.All(numbers, n => Assert.True(n.ActualWidth >= 70));
+            Lay(row, 480);
+            Assert.Equal(2, row.LineCount);
+            Assert.All(numbers, n => Assert.True(n.ActualWidth >= 200));
+            // What the boxes hold changes nothing, a hint in one neither.
+            Lay(row, 510);
+            double[] widths = numbers.Select(n => n.ActualWidth).ToArray();
+            numbers[0].Text = "";
+            numbers[1].Text = "12345678901234567890";
+            Lay(row, 510);
+            Assert.Equal(widths, numbers.Select(n => n.ActualWidth).ToArray());
+        });
+
+        [Fact]
+        public void A_box_with_a_hint_keeps_its_least_width_on_a_line_of_the_users_own() => Sta(() =>
+        {
+            var box = new TextBox { MinWidth = 180 };
+            var row = Together(Ui.WithHint(box, "Add a name and press Enter"), Field(308));
+            Lay(row, 500);
+            Assert.Equal(1, row.LineCount);
+            Assert.True(((FrameworkElement)row.Children[0]).ActualWidth >= 180);
+            Lay(row, 490);
+            Assert.Equal(2, row.LineCount);
+        });
+
+        [Fact]
+        public void Boxes_that_wrap_by_themselves_stay_on_a_line_of_the_users_own() => Sta(() =>
+        {
+            var boxes = new WrapPanel();
+            for (int i = 0; i < 3; i++)
+                boxes.Children.Add(new Border { Width = 100, Height = 20 });
+            var row = Together(boxes, Field(308));
+            Lay(row, 560);
+            Assert.Equal(1, row.LineCount);
+            Assert.Equal(40, boxes.DesiredSize.Height, 1);
+        });
+
+        [Fact]
+        public void A_button_on_a_line_of_the_users_own_keeps_its_width() => Sta(() =>
+        {
+            var button = new Button { Content = new Border { Width = 90 } };
+            var cells = new FrameworkElement[] { Field(60), Field(200), button };
+            var row = Together(new[] { 1.0, 1.0, 0.0 }, cells);
+            Lay(row, 800);
+            double its = button.ActualWidth;
+            Assert.Equal(cells[0].ActualWidth, cells[1].ActualWidth, 1);
+            Lay(row, 400);
+            Assert.Equal(1, row.LineCount);
+            Assert.Equal(its, button.ActualWidth, 1);
+            Assert.Equal(200, cells[1].ActualWidth, 1);
+            Assert.Equal(400 - 16 - 200 - its, cells[0].ActualWidth, 1);
         });
 
         [Fact]

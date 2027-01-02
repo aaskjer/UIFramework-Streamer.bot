@@ -69,7 +69,10 @@ The rest of this page has every detail: what goes where, and what the files hold
   nothing else on the page moves; a field of that line can go to the other side so, as with *Move left* and *Move right* in its
   menu, which also change places with a field that stands there. Dropped beside a field on a line with an empty place, a
   field takes that place, and those in between move over; on a full line all get narrower. Right-click an empty place,
-  *Close the gap*, and the fields of the line share its whole width; the entry is in the menu of those fields, too. Outside the
+  *Close the gap*, and the fields of the line share its whole width; the entry is in the menu of those fields, too. Fields you
+  put on one line stay there in a narrow window, too: the label of a switch wraps, and a field that needs more than its share
+  takes it from the others; only where they do not fit beside each other at all do they go on more lines, in the mode a little
+  sooner, for the handles take room, too. Outside the
   mode an empty place is just room, and a line whose fields are all hidden takes none. A button dropped on an empty place has that place to
   itself, and the fields beside it stay as wide as they were. Dropped beside a field on a line without one, it takes only the
   width it needs, and no empty place stays behind when a field leaves such a line.
@@ -171,7 +174,9 @@ The rest of this page has every detail: what goes where, and what the files hold
 - **Hidden things** stay in view in the mode, half-transparent, so they can be shown again: a hidden field with
   the note `hidden`, a hidden page in the rail. Fields the extension hides by itself are among them and can be
   shown the same way. A hidden field keeps its value in the settings file, and its place on a line once a field there was
-  moved: in the normal window that place is empty.
+  moved: in the normal window that place is empty. A field that its `showWhen` or its section's hides right now looks the
+  same; the tooltip of the word says that a condition does it. It comes and goes with its condition, so its menu has *Hide*, which hides
+  it for good, and no *Show*. It can be moved and renamed like any other field. The layout file says nothing about it.
 - **The bar at the top** holds, in one row, the accent colour, the language, five icon buttons named by their
   tooltips, and *Done*. The accent colour tints the blue buttons, switches that are on, the active page in the
   rail, links and the bar itself. It holds for this extension's windows, since it is kept in the extension's

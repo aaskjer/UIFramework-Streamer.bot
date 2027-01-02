@@ -139,6 +139,39 @@ namespace UIFramework.Tests
             Again(spec, schema);
         }
 
+        // A number and two switches for Twitch only, each on a line of its own, and a row the extension declares.
+        private const string Boosts = @"{ ""host"": ""demo"", ""settings"": [
+            { ""key"": ""base"", ""default"": 1234, ""label"": ""Base win"", ""page"": ""p"", ""section"": ""A"", ""row"": ""points"" },
+            { ""key"": ""vip"", ""default"": false, ""label"": ""VIP boost"", ""twitchOnly"": true, ""page"": ""p"", ""section"": ""A"", ""row"": ""vip"" },
+            { ""key"": ""sub"", ""default"": false, ""label"": ""Subscriber boost"", ""twitchOnly"": true, ""page"": ""p"", ""section"": ""A"", ""row"": ""sub"" },
+            { ""key"": ""d1"", ""default"": 1, ""page"": ""p"", ""section"": ""B"", ""row"": ""d"" },
+            { ""key"": ""d2"", ""default"": false, ""label"": ""Subscriber boost"", ""twitchOnly"": true, ""page"": ""p"", ""section"": ""B"", ""row"": ""d"" },
+            { ""key"": ""d3"", ""default"": false, ""label"": ""Subscriber boost"", ""twitchOnly"": true, ""page"": ""p"", ""section"": ""B"", ""row"": ""d"" } ],
+            ""window"": { ""title"": ""Demo"", ""pages"": [ { ""id"": ""p"", ""title"": ""P"" } ] } }";
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void A_switch_dropped_into_a_gap_sends_none_of_the_line_below(bool customizing) => Sta(() =>
+        {
+            var spec = Window(out var schema, json: Boosts, layout: @"{ ""fields"": { ""base"": { ""row"": ""x"", ""column"": 0, ""columns"": 3 },
+                ""vip"": { ""row"": ""x"", ""column"": 2, ""columns"": 3 } } }");
+            Assert.StartsWith("A: base _ vip / sub\n", Lines(spec));
+            Cell(spec, schema, "sub", "base", 1);
+            Assert.StartsWith("A: base sub vip\n", Lines(spec));
+            Again(spec, schema, customizing);
+            FrameworkElement page = Page(spec);
+            page.Width = customizing ? 740 : 640;   // a third is too little for the label on one line
+            page.Measure(new Size(page.Width, 2000));
+            page.Arrange(new Rect(0, 0, page.Width, 2000));
+            page.UpdateLayout();
+            FieldRow[] rows = In<FieldRow>(page).ToArray();
+            Assert.Equal(1, rows[0].LineCount);
+            Assert.Equal(3, rows[0].Children.Count);
+            // A row of the extension's own goes on more lines as before.
+            Assert.Equal(2, rows[1].LineCount);
+        });
+
         private const string A = "A: b1 b2 / n1 n2 n3 / n4 n5 _ / t1", B = "B: c1 / t2 / r1 r2 r3";
 
         [Fact]

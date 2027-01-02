@@ -7,6 +7,28 @@ pre-release can be marked stable afterwards, as 3.5.0 and 4.0.1 were. `lib/v3/la
 settings actions from 1.0.0 on read, names the newest release from 3.0.0 on and the newest stable one;
 `lib/v1/latest.json` and `lib/v2/latest.json` name the last 1.x and 2.x for older settings actions.
 
+## [4.0.3] - 2027-01-02
+
+Fields put together on one line stay there, and the customise mode shows what a condition hides. The settings action and the host
+block are unchanged.
+
+### Changed
+
+- **The customise mode shows what a condition hides.** A field that its `showWhen` or its section's hides right now is half-transparent
+  there and has the word *hidden* beside it, where it looked like any other field before. The tooltip of the word says that a condition does
+  it. In the normal window nothing changes.
+
+### Fixed
+
+- **A field put into an empty place no longer sends another one a line down.** Where one field of the line was a little too wide for an
+  equal share of it, a switch with *Twitch only* behind its label for one, the last field went below. On a line the user put together
+  labels wrap now, and a wider field takes what it needs from the others; the fields go on more lines only where they do not fit beside
+  each other that way. The rows an extension declares are as they were.
+- **Fields on the About page keep to their `showWhen` and `requires` in the customise mode.** They stood there whatever the
+  condition said.
+- **A switch that sets an action of Streamer.bot (`setsAction`) shows in the customise mode whether the action is on.** It
+  showed its default there.
+
 ## [4.0.2] - 2027-01-02
 
 A section of the user's own has a frame in the normal window only where the user turns it on. The settings action and the host

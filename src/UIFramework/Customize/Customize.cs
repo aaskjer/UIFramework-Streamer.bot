@@ -72,7 +72,6 @@ public static class Customize
         };
         var tag = new TextBlock
         {
-            Text = setting.Hidden ? Text.T("cust.hidden") : "",
             FontSize = 11,
             Foreground = Theme.MutedFg,
             Margin = new Thickness(8, 0, 0, 0),
@@ -95,13 +94,33 @@ public static class Customize
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Theme.Line),
             Background = new SolidColorBrush(Theme.Surface),
-            Opacity = setting.Hidden ? 0.5 : 1.0,
             AllowDrop = true,
             Cursor = Cursors.Hand,
             ToolTip = setting.Key
         };
-        // A hidden field is faded as a whole, with the disabled controls in it.
-        box.SetValue(Ui.FadedProperty, setting.Hidden);
+        // A field the normal window does not show is faded as a whole, with the disabled controls in it, and a word says
+        // so. Where a condition hides it, the word and the menu's Hide say that, too.
+        MenuItem hide = null;
+        string why = null;
+        void ShowHidden(bool hidden, string reason)
+        {
+            why = reason;
+            tag.Text = hidden ? Text.T("cust.hidden") : "";
+            tag.ToolTip = reason;
+            box.Opacity = hidden ? Ui.DisabledOpacity : 1.0;
+            box.SetValue(Ui.FadedProperty, hidden);
+            if (hide != null)
+                hide.ToolTip = reason;
+        }
+        ShowHidden(setting.Hidden, null);
+        // The normal window offers every message, whatever its condition.
+        string condition = setting.Hidden || IsMessage(setting) ? null : SchemaPage.ShownWhile(setting);
+        if (condition != null)
+        {
+            SchemaPage.KnowChoices(ctx);
+            ctx.AfterBuild.Add(() => Requirement.Wire(ctx.Fields, ctx.Parts, condition,
+                on => ShowHidden(!on, on ? null : Text.T("cust.hidden.condition", Text.T("cust.hide")))));
+        }
         System.Windows.Automation.AutomationProperties.SetName(box, string.IsNullOrWhiteSpace(setting.Label) ? setting.Key : setting.Label);
 
         // Also by a double click and by F2.
@@ -204,11 +223,13 @@ public static class Customize
             MenuItem rename = Item(Text.T("cust.rename"), Rename);
             rename.InputGestureText = "F2";
             menu.Items.Add(rename);
-            menu.Items.Add(Item(setting.Hidden ? Text.T("cust.show") : Text.T("cust.hide"), () =>
+            hide = Item(setting.Hidden ? Text.T("cust.show") : Text.T("cust.hide"), () =>
             {
                 ctx.Layout.SetField(setting.Key, "hidden", HiddenOverride(!setting.Hidden, HiddenByGame(ctx.Spec, setting.Key)));
                 Commit(ctx, pageId);
-            }));
+            });
+            hide.ToolTip = why;
+            menu.Items.Add(hide);
             // Half the width of its line with nothing beside it; two such fields one after the other share a line. A
             // field in a row with others has the row's width. A number with no other number beside it is half the width
             // by itself: taken off, it gets the whole line ("half": false).
@@ -1986,6 +2007,8 @@ public static class Customize
         var box = new Border
         {
             Margin = new Thickness(0, 2, 0, 2),
+            // Something can still be dropped on it where the fields beside it need most of the width.
+            MinWidth = 40,
             MinHeight = 24,
             CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1),
